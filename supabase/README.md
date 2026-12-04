@@ -15,3 +15,5 @@ Ne jamais modifier une migration déjà jouée : en ajouter une nouvelle.
 
 ## Ce qui est prouvé, et ce qui ne l'est pas
 Ces fichiers ont été testés sur un PostgreSQL local (voir `tests/` et `docs/phase2-rapport.md`). Ils n'avaient jamais été joués sur un vrai projet Supabase avant leur déploiement.
+
+_Les migrations sont déployées par l'intégration GitHub de Supabase quand `main` reçoit un changement._
