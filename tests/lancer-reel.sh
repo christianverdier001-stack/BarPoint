@@ -1,6 +1,7 @@
 #!/bin/bash
 # Test RÉEL contre un vrai projet Supabase (vraie bibliothèque, vraie authentification). Crée des comptes et des bars de TEST.
-# Prérequis : « Confirm email » désactivé ; une clé publique (jamais la clé secrète) fournie par l'environnement (en-tête apikey).
+# Prérequis : « Confirm email » désactivé ; la clé PUBLIQUE (jamais la clé secrète) dans la variable SUPABASE_KEY.
+# Ne pas passer la clé par un proxy qui réécrit les en-têtes : l'en-tête Authorization du compte connecté serait perdu (voir docs/reprise.md).
 # Usage : SUPABASE_URL=https://xxxx.supabase.co ./lancer-reel.sh [chemin du projet]
 set -e
 export NODE_USE_ENV_PROXY=1   # le fetch de Node ne lit pas HTTPS_PROXY sans ça (Node 22.21 ou plus)
