@@ -1,5 +1,7 @@
 # Phase 3 : l'app branchée à Supabase (rapport)
 
+> Mis à jour le 4 décembre 2026 : depuis ce rapport, la coupure à 6 h (D14), l'installation sur téléphone avec ouverture sans réseau, le durcissement de la base (nom de bar, 5 bars par compte, nettoyage des données de test) et les en-têtes de sécurité de l'hébergement ont été faits et testés. Pour mettre en ligne : `docs/mise-en-service.md`.
+
 Date : 4 décembre 2026. État : **fonctionne de bout en bout pour un gérant seul, testé sur le vrai projet. Pas encore prêt pour un vrai bar** (voir « Ce qui manque »).
 
 ## Ce qui existe maintenant
@@ -30,7 +32,7 @@ Les « coupures » du test navigateur sont simulées en refusant les requêtes v
 
 ## Ce qui manque (honnête)
 
-1. **Seul le gérant peut ouvrir un bar en ligne.** Un compte serveur ne peut ni être invité ni lire le journal (la base le bloque exprès en V1, et l'app affiche « réservé au gérant »). C'est la phase 4.
+1. **Seul le gérant a un compte** : décision D1 que tu as retenue (les serveurs restent des fiches). La base sait déjà accueillir un rôle « serveur » qui écrit seulement prise et encaissement, mais **aucun écran ne l'utilise et la lecture du journal leur est fermée** : si un jour les serveurs ont leur téléphone, ce sera un vrai chantier (que voit un serveur, comment l'inviter), à décider avec un vrai gérant.
 2. **Le bar déjà noté sur le téléphone n'est pas copié en ligne.** Un bar en ligne démarre vide. L'état local est une photo, pas une suite de gestes : on ne peut pas la convertir sans inventer des opérations.
 3. **Une action refusée par la base est perdue** (la raison est affichée, l'écran se recale sur la base). C'est voulu : la rejouer n'aurait pas de sens (soirée clôturée ailleurs, droit retiré).
 4. ~~La coupure automatique à 6 h (D14)~~ : **faite depuis** (voir `docs/mise-en-service.md`).
