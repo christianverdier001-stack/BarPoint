@@ -43,6 +43,29 @@ const attendre = async (f, ms = 8000) => { const t0 = Date.now(); for (;;) { try
   T('P8 Une requête vers un autre site n’est pas avalée par le service worker (erreur réseau normale)', req === 'echec-reseau', req)
   await ctx.setOffline(false)
   T('P9 Aucune erreur JavaScript', erreurs.length === 0, erreurs.join(' | '))
+  // ---- Mise à jour EN DIRECT : A est ouverte, B vient d'être publiée → bandeau évident → un clic → B s'affiche, et elle marche sans réseau
+  await page.evaluate(() => fetch('/__revenir', { method: 'POST' }).catch(() => {}))
+  const ctx2 = await b.newContext({ viewport: { width: 390, height: 844 } })
+  const p2 = await ctx2.newPage(); const err2 = []; p2.on('pageerror', (e) => err2.push(e.message))
+  const version2 = async () => { const bt = p2.getByRole('button', { name: 'Passer' }).first(); if (await bt.count()) await bt.click().catch(() => {}); await p2.getByRole('button', { name: 'Menu', exact: true }).click(); await p2.waitForTimeout(250); const t = await p2.locator('body').innerText(); await p2.getByRole('button', { name: 'Accueil' }).first().click().catch(() => {}); return (t.match(/BarPoint · version (\S+)/) || [])[1] }
+  await p2.goto(URL)
+  await attendre(async () => p2.evaluate(async () => !!(await navigator.serviceWorker.getRegistration())?.active))
+  await p2.reload(); await p2.waitForTimeout(900)
+  T('P10 Version A ouverte (nouveau téléphone)', (await version2()) === 'démo')
+  const banniere = p2.getByRole('alert').filter({ hasText: 'Nouvelle version disponible' })
+  T('P11 Tant que rien n’est publié : pas de bandeau', (await banniere.count()) === 0)
+  await p2.evaluate(() => fetch('/__basculer', { method: 'POST' }).catch(() => {}))      // on publie B pendant que A est ouverte
+  await p2.evaluate(() => window.dispatchEvent(new Event('focus')))                      // la personne revient dans l'app
+  T('P12 B publiée : le bandeau « Nouvelle version disponible » apparaît sans recharger', !!(await attendre(async () => (await banniere.count()) === 1, 6000)))
+  await p2.getByRole('button', { name: 'Mettre à jour maintenant' }).click()
+  await p2.waitForLoadState('load'); await p2.waitForTimeout(1500)
+  T('P13 Après « Mettre à jour » : la version B s’affiche (pas l’ancienne copie)', (await version2()) === 'B')
+  T('P14 Le bandeau a disparu', (await banniere.count()) === 0)
+  await ctx2.setOffline(true)
+  await p2.reload(); await p2.waitForTimeout(1200)
+  T('P15 Après la mise à jour, B s’ouvre aussi SANS réseau', (await version2().catch(() => 'plantage')) === 'B')
+  await ctx2.setOffline(false)
+  T('P16 Aucune erreur JavaScript pendant la mise à jour', err2.length === 0, err2.join(' | '))
   const ko = res.filter((x) => !x.ok).length
   console.log(`RÉSUMÉ ui-pwa : ${res.length - ko} conformes / ${res.length}`)
   await b.close(); process.exit(ko ? 1 : 0)

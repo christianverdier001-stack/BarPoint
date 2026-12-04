@@ -40,7 +40,7 @@ self.addEventListener('fetch', (e) => {
   if (r.method !== 'GET') return
   const u = new URL(r.url)
   if (u.origin !== self.location.origin) return          // Supabase et le reste : hors de notre contrôle
-  if (u.pathname === '/sw.js') return
+  if (u.pathname === '/sw.js' || u.pathname === '/version.json') return   // jamais une copie : sert justement à savoir s'il y a du nouveau
   if (r.mode === 'navigate') {
     e.respondWith((async () => {
       const c = await caches.open(CACHE)
@@ -67,4 +67,20 @@ self.addEventListener('fetch', (e) => {
   }
   // le reste de nos fichiers (icônes, manifeste) : réseau d'abord, copie si pas de réseau
   e.respondWith(fetch(r).then(async (rep) => { if (rep.ok) (await caches.open(CACHE)).put(r, rep.clone()); return rep }).catch(async () => (await caches.match(r)) || Response.error()))
+})
+
+// L'app a vu qu'une nouvelle version est en ligne et l'annonce à la personne. Au clic sur « Mettre à jour », elle nous demande de
+// rapporter la nouvelle page ET tous ses fichiers AVANT de se recharger (sinon on lui rendrait encore l'ancienne copie).
+self.addEventListener('message', (e) => {
+  if (e.data?.type !== 'RAFRAICHIR') return
+  const port = e.ports && e.ports[0]
+  e.waitUntil((async () => {
+    let ok = false
+    try {
+      const c = await caches.open(CACHE)
+      const rep = await fetch('/', { cache: 'reload' })
+      if (rep.ok) { await garderLesFichiers(c, await rep.clone().text()); await c.put('/', rep); ok = true }
+    } catch { /* pas de réseau : on garde l'ancienne copie, rien n'est cassé */ }
+    if (port) port.postMessage({ ok })
+  })())
 })

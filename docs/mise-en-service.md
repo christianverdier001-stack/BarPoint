@@ -20,6 +20,10 @@ Vercel construit et publie l'app **tout seul** à chaque envoi sur GitHub (branc
 
 Plus tard, pour une adresse à toi (ex. `app.tonbar.bj`) : **Settings**, **Domains**.
 
+## Publier une mise à jour (et ce que voient les gérants)
+
+Tu pousses sur `main` : Vercel reconstruit et publie tout seul. Chaque construction reçoit un identifiant unique, écrit dans l'app et dans le fichier `/version.json` du site. Les téléphones et ordinateurs qui ont BarPoint ouvert (ou installé) redemandent ce fichier peu après l'ouverture, chaque minute tant que l'app est visible, et à chaque retour dans l'app. Si l'identifiant a changé, un bandeau **« Nouvelle version disponible »** apparaît en haut de l'écran, avec **Mettre à jour maintenant** ou **Plus tard** (il revient 10 minutes plus tard). Au clic, l'app récupère la nouvelle version complète puis se relance ; les données ne sont pas touchées (elles sont gardées sur le téléphone et dans le nuage). Ça marche pareil sur Android, iPhone et ordinateur. Sans réseau, rien ne s'affiche. La présentation de la première visite masque le bandeau pour ne pas cacher le bouton « Passer ». Limite : un téléphone qui a une version d'avant cette fonction ne peut pas être prévenu une première fois ; il se met à jour normalement à une ouverture suivante, puis les suivantes seront annoncées.
+
 ## 2. Réglages Supabase
 
 - **Authentication, URL Configuration** : mets **Site URL** = l'adresse de ton site Vercel. Elle servira dès qu'un e-mail contiendra un lien.

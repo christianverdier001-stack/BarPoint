@@ -7,12 +7,15 @@ import '@fontsource/inter/latin-500.css'
 import './index.css'
 import App from './App.jsx'
 import { StoreProvider } from './store.jsx'
+import { surveiller } from './miseAJour.js'
 
 createRoot(document.getElementById('root')).render(
   <StoreProvider>
     <App />
   </StoreProvider>,
 )
+
+if (import.meta.env.PROD) surveiller() // prévient quand une nouvelle version est en ligne
 
 // Installable et utilisable sans réseau : seulement quand l'app est servie en HTTPS (ou localhost), jamais depuis un fichier
 if (import.meta.env.PROD && 'serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {

@@ -16,6 +16,9 @@ class H(http.server.SimpleHTTPRequestHandler):
         if self.path == "/__basculer":
             os.chdir("$W"); shutil.rmtree("$W/serve"); shutil.copytree("$W/B", "$W/serve"); os.chdir("$W/serve")
             self.send_response(200); self.end_headers(); self.wfile.write(b"ok")
+        elif self.path == "/__revenir":
+            os.chdir("$W"); shutil.rmtree("$W/serve"); shutil.copytree("$W/A", "$W/serve"); os.chdir("$W/serve")
+            self.send_response(200); self.end_headers(); self.wfile.write(b"ok")
         else: self.send_response(404); self.end_headers()
     def log_message(self, *a): pass
 http.server.ThreadingHTTPServer(("127.0.0.1", $PORT), H).serve_forever()
