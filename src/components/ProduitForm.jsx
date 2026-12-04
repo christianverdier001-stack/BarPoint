@@ -32,6 +32,7 @@ export default function ProduitForm({ produit, onFermer }) {
   const [recuTxt, setRecuTxt] = useState(produit?.stockId ? String(Math.round((etat.stock[produit.id]?.recu ?? 0) / (produit.taille || 1))) : '')
   const [seuil, setSeuil] = useState(produit?.seuil ?? etat.reglages.seuil)
   const [fournisseurId, setFournisseurId] = useState(produit?.fournisseurId ?? '')
+  const [fournisseurNom, setFournisseurNom] = useState('') // un fournisseur qui n'est pas encore dans la liste : écrit à la main
   const [achatTxt, setAchatTxt] = useState(produit?.achat ? String(produit.achat) : '')
   const [maxC, setMaxC] = useState(produit?.max ?? (produit?.seuil ?? etat.reglages.seuil) * 4)
 
@@ -44,7 +45,7 @@ export default function ProduitForm({ produit, onFermer }) {
 
   const enregistrer = () => {
     if (!ok) return dispatch({ type: 'TOAST', texte: !nom.trim() ? 'Écris le nom du produit.' : !catFinale ? 'Choisis une catégorie.' : 'Écris le prix.', ton: 'erreur' })
-    dispatch({ type: 'PRODUIT_SAUVER', heure: heureMaintenant(), produit: { id: produit?.id, nom, categorie: catFinale, prix: num(prix), art, etiquette: art === 'bouteille' ? couleur : undefined, suivi, taille, recu: recuUnites, seuil, max: Math.max(maxC, seuil + 1), achat: num(achatTxt), fournisseurId } })
+    dispatch({ type: 'PRODUIT_SAUVER', heure: heureMaintenant(), produit: { id: produit?.id, nom, categorie: catFinale, prix: num(prix), art, etiquette: art === 'bouteille' ? couleur : undefined, suivi, taille, recu: recuUnites, seuil, max: Math.max(maxC, seuil + 1), achat: num(achatTxt), fournisseurId, fournisseurNom: fournisseurNom.trim() } })
     onFermer()
   }
 
@@ -90,16 +91,26 @@ export default function ProduitForm({ produit, onFermer }) {
 
 
 
-      {etat.fournisseurs.length > 0 && (
-        <>
-          <div className="mb-1 mt-3 text-lg font-semibold text-white/70">Qui te le vend ?</div>
-          <div className="flex flex-wrap gap-2">
-            {[{ id: '', nom: 'Personne en particulier' }, ...etat.fournisseurs].map((fo) => (
-              <button key={fo.id || 'aucun'} type="button" onClick={() => setFournisseurId(fo.id)} aria-pressed={fournisseurId === fo.id} className={`min-h-10 rounded-full border px-4 text-lg font-semibold ${fournisseurId === fo.id ? 'border-braise bg-braise/15 text-braise' : 'border-white/10 bg-white/5 text-white/70'}`}>{fo.nom}</button>
-            ))}
-          </div>
-        </>
-      )}
+      <div className="mb-1 mt-3 text-lg font-semibold text-white/70">Qui te le vend ?</div>
+      <div className="flex flex-wrap gap-2">
+        {[{ id: '', nom: 'Personne en particulier' }, ...etat.fournisseurs].map((fo) => {
+          const actif = !fournisseurNom.trim() && fournisseurId === fo.id
+          return (
+            <button key={fo.id || 'aucun'} type="button" onClick={() => { setFournisseurId(fo.id); setFournisseurNom('') }} aria-pressed={actif} className={`min-h-10 rounded-full border px-4 text-lg font-semibold ${actif ? 'border-braise bg-braise/15 text-braise' : 'border-white/10 bg-white/5 text-white/70'}`}>{fo.nom}</button>
+          )
+        })}
+      </div>
+      <label htmlFor="p-fournisseur" className="mb-1 mt-2 block text-base text-white/60">{etat.fournisseurs.length > 0 ? 'Pas dans la liste ? Écris son nom ici' : 'Écris le nom de ton fournisseur (facultatif)'}</label>
+      <input
+        id="p-fournisseur"
+        value={fournisseurNom}
+        maxLength={40}
+        onChange={(e) => setFournisseurNom(e.target.value)}
+        placeholder="Ex : Dépôt du Calavi, Mama Rose"
+        autoComplete="off"
+        className="h-12 w-full rounded-xl border-2 border-white/15 bg-white/5 px-3 text-xl font-bold text-white placeholder:text-white/35 focus:border-braise"
+      />
+      {fournisseurNom.trim() && <p className="mt-1 text-base text-white/55">Il sera ajouté à ta liste de fournisseurs (Menu, Fournisseurs).</p>}
       <div className="mt-4 rounded-2xl border border-white/10 bg-white/[0.03] p-3">
         <label htmlFor="p-achat" className="block text-xl font-bold">
           {suivi && taille > 1 ? 'Prix d\u2019un casier chez ton fournisseur' : suivi ? 'Prix d\u2019achat d\u2019une unité' : 'Ce que te coûte une portion (facultatif)'}

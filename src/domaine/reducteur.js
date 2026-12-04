@@ -803,7 +803,17 @@ export function reducteurMetier(etat, a) {
       const id = existe ? f.id : sid(a, 'p')
       const ancien = existe ? etat.produits.find((p) => p.id === id) : null
       const taille = f.suivi ? f.taille || 1 : undefined
-      const nouveau = { id, nom, prix: montantOk(f.prix), categorie: f.categorie, art: f.art, etiquette: f.etiquette, stockId: f.suivi ? id : undefined, taille, seuil: f.suivi ? f.seuil : undefined, max: f.suivi ? Math.max(f.max ?? 0, (f.seuil ?? 1) + 1) : undefined, achat: f.achat === undefined ? ancien?.achat : f.achat > 0 ? f.achat : undefined, fournisseurId: f.fournisseurId === undefined ? ancien?.fournisseurId : f.fournisseurId || undefined, actif: true }
+      // fournisseur écrit à la main : on retrouve la fiche du même nom, sinon on la crée
+      let fournisseurs = etat.fournisseurs
+      let fournisseurId = f.fournisseurId
+      const nomF = String(f.fournisseurNom || '').trim().slice(0, 40)
+      let nouveauF = null
+      if (nomF) {
+        const deja = fournisseurs.find((x) => cleTable(x.nom) === cleTable(nomF))
+        if (deja) fournisseurId = deja.id
+        else { nouveauF = { id: sid(a, 'f'), nom: nomF, tel: '' }; fournisseurs = [...fournisseurs, nouveauF]; fournisseurId = nouveauF.id }
+      }
+      const nouveau = { id, nom, prix: montantOk(f.prix), categorie: f.categorie, art: f.art, etiquette: f.etiquette, stockId: f.suivi ? id : undefined, taille, seuil: f.suivi ? f.seuil : undefined, max: f.suivi ? Math.max(f.max ?? 0, (f.seuil ?? 1) + 1) : undefined, achat: f.achat === undefined ? ancien?.achat : f.achat > 0 ? f.achat : undefined, fournisseurId: fournisseurId === undefined ? ancien?.fournisseurId : fournisseurId || undefined, actif: true }
       const produits = existe ? etat.produits.map((p) => (p.id === id ? { ...p, ...nouveau } : p)) : [...etat.produits, nouveau]
       const stock = copie(etat.stock)
       let mouvements = etat.mouvements
@@ -814,7 +824,7 @@ export function reducteurMetier(etat, a) {
         if (!existe && recu > 0) mouvements = [{ id: sid(a, 'm'), type: 'reception', produitId: id, n: recu, heure: a.heure, le: a.le }, ...mouvements]
         if (existe && avant !== recu) mouvements = [{ id: sid(a, 'm'), type: 'reception', produitId: id, n: recu - (avant ?? 0), heure: a.heure, le: a.le, correction: true }, ...mouvements]
       }
-      return avecToast({ ...etat, produits, stock, mouvements }, existe ? `${nom} mis à jour.` : `${nom} ajouté à la carte.`, 'ok')
+      return avecToast({ ...etat, produits, stock, mouvements, fournisseurs }, (existe ? `${nom} mis à jour.` : `${nom} ajouté à la carte.`) + (nouveauF ? ` Fournisseur « ${nouveauF.nom} » ajouté.` : ''), 'ok')
     }
     case 'PRODUIT_ACTIF': {
       const p = produit(etat, a.id)

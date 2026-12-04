@@ -428,6 +428,15 @@ const payer = (e, who, lignes, pay = 'especes', extra = {}) => { e = prise(e, wh
   T('P3', 'Le féminin suit le poste', 'Ama = Elle, Koffi = Il', `${c.lignes.find((l) => l.nom === 'Ama').il} ${c.lignes.find((l) => l.nom === 'Koffi').il}`, c.lignes.find((l) => l.nom === 'Ama').il === 'Elle' && c.lignes.find((l) => l.nom === 'Koffi').il === 'Il')
   const g = run(bar(), { type: 'AJOUTER_SERVEUR', nom: 'Yao', role: 'autre', poste: 'Barman' }, { type: 'AJOUTER_SERVEUR', nom: 'Chef', role: 'gerant' }, { type: 'AJOUTER_SERVEUR', nom: 'Sans', role: 'autre', poste: '  ' })
   T('P4', 'Poste libre gardé tel quel ; « autre » sans texte refusé ; gérant reconnu', 'Yao=Barman, Chef=gerant, Sans absent', `${g.serveurs.find((s) => s.nom === 'Yao')?.poste} ${g.serveurs.find((s) => s.nom === 'Chef')?.role} ${g.serveurs.some((s) => s.nom === 'Sans')}`, g.serveurs.find((s) => s.nom === 'Yao')?.poste === 'Barman' && g.serveurs.find((s) => s.nom === 'Chef')?.role === 'gerant' && !g.serveurs.some((s) => s.nom === 'Sans'))
+  // fournisseur écrit à la main dans la fiche produit
+  const prod = { nom: 'Flag', categorie: 'Bières', prix: 700, art: 'bouteille', suivi: false }
+  let fz = run(etatVide('Bar F'), { type: 'PRODUIT_SAUVER', heure: '10:00', produit: { ...prod, fournisseurNom: '  Mama Rose ' } })
+  const f1 = fz.fournisseurs.find((x) => x.nom === 'Mama Rose')
+  T('P5', 'Un fournisseur écrit à la main est créé et lié au produit', '1 fournisseur « Mama Rose », produit lié', `${fz.fournisseurs.length} / ${fz.produits.find((p) => p.nom === 'Flag')?.fournisseurId === f1?.id}`, fz.fournisseurs.length === 1 && !!f1 && fz.produits.find((p) => p.nom === 'Flag').fournisseurId === f1.id)
+  fz = run(fz, { type: 'PRODUIT_SAUVER', heure: '10:05', produit: { ...prod, nom: 'Beaufort', fournisseurNom: 'mama  rose' } })
+  T('P6', 'Le même nom (majuscules, espaces) retrouve la fiche : pas de doublon', 'toujours 1 fournisseur, 2 produits liés', `${fz.fournisseurs.length} / ${fz.produits.filter((p) => p.fournisseurId === f1.id).length}`, fz.fournisseurs.length === 1 && fz.produits.filter((p) => p.fournisseurId === f1.id).length === 2)
+  const sans = run(etatVide('Bar G'), { type: 'PRODUIT_SAUVER', heure: '10:00', produit: { ...prod, fournisseurNom: '   ' } })
+  T('P7', 'Un nom vide ne crée aucun fournisseur', '0 fournisseur', String(sans.fournisseurs.length), sans.fournisseurs.length === 0)
 }
 console.log('\nRÉSUMÉ', res.filter((r) => r.ok).length, 'conformes /', res.length)
 import { writeFileSync } from 'node:fs'; writeFileSync('tests-result.json', JSON.stringify(res, null, 1))
