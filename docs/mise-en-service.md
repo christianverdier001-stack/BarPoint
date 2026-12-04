@@ -6,7 +6,7 @@ Ce que le code fait déjà : voir `docs/phase3-rapport.md`. Ici : ce qu'il faut 
 
 Vercel construit et publie l'app **tout seul** à chaque envoi sur GitHub (branche `main`). Le fichier `vercel.json` du dépôt contient déjà les réglages (commande, dossier, en-têtes de sécurité).
 
-**À savoir avant** : le plan gratuit de Vercel (« Hobby ») est réservé à un usage **non commercial** dans ses conditions d'utilisation. BarPoint vendu à des bars est un usage commercial : il faut le plan **Pro** (environ 20 $ par mois et par membre de l'équipe). Netlify ou Cloudflare Pages autorisent le commercial en gratuit, et le dépôt marche aussi chez eux (`public/_headers`). C'est ton choix ; pour tester seul, Hobby suffit.
+**À savoir avant (plans gratuits conservés, choix du propriétaire)** : le plan Vercel « Hobby » est, dans ses conditions d'utilisation, réservé à un usage **non commercial**. Si BarPoint est vendu à des bars, Vercel peut suspendre le site. Plan de secours : le dépôt se publie à l'identique chez Netlify ou Cloudflare Pages (gratuits, commercial permis, `public/_headers` est déjà prêt) en une dizaine de minutes.
 
 1. Va sur **vercel.com**, connecte-toi avec **GitHub** (**Continue with GitHub**).
 2. **Add New**, **Project**, choisis le dépôt **BarPoint** (**Import**). Si le dépôt n'apparaît pas : **Adjust GitHub App Permissions** et donne l'accès à BarPoint.
@@ -23,7 +23,9 @@ Plus tard, pour une adresse à toi (ex. `app.tonbar.bj`) : **Settings**, **Domai
 ## 2. Réglages Supabase
 
 - **Authentication, URL Configuration** : mets **Site URL** = l'adresse de ton site Vercel. Elle servira dès qu'un e-mail contiendra un lien.
-- **Plan** : le plan gratuit **met le projet en pause après environ une semaine sans activité** et n'a **pas de sauvegarde automatique**. Pour un vrai bar, passe en **Pro** (environ 25 $ par mois : pas de pause, sauvegardes quotidiennes). À faire **avant** le premier bar réel.
+- **Plan gratuit conservé (choix du propriétaire).** Deux conséquences :
+  - **Mise en pause.** Supabase met un projet gratuit en pause après environ une semaine sans activité. Un bar qui sert chaque soir n'est pas concerné : ses requêtes comptent comme de l'activité. Le risque existe en cas de fermeture d'une semaine ou plus, ou pendant les essais. Si le projet est en pause : Supabase, **Restore project** (les données sont conservées 90 jours). Pour l'éviter sans payer, ouvre l'app et connecte-toi au moins une fois par semaine.
+  - **Pas de sauvegarde automatique.** Ce qui la remplace : (1) chaque téléphone garde une copie complète du bar, (2) **Menu, Sauvegarde** exporte un fichier que le gérant range ailleurs (l'app le rappelle après 7 jours), (3) le journal en base ne s'efface jamais. Ce n'est **pas** une vraie sauvegarde : si le projet Supabase était supprimé ou corrompu, seules ces copies sauvent les données. Acceptable pour des essais ; pour un bar qui dépend de BarPoint, le plan **Pro** (environ 25 $ par mois) devient le bon réflexe.
 - **« Confirm email »** : il est **désactivé** aujourd'hui. Conséquence : n'importe qui peut créer un compte avec n'importe quelle adresse, sans la prouver. L'activer est inutile tant qu'il n'y a pas un service d'envoi d'e-mails à toi (le service intégré à Supabase n'envoie qu'aux membres de ton équipe Supabase). Quand tu auras un domaine et un service d'envoi (Resend, Brevo...), on branchera les e-mails, puis on activera la confirmation.
 - **Mot de passe oublié** : pas de réinitialisation automatique pour la même raison. En attendant, tu le fais à la main : **Authentication, Users**, ouvre le compte, **Send password recovery** ou change le mot de passe.
 
