@@ -39,9 +39,9 @@ export default function Accueil({ allerA }) {
   if (calc.ardoiseTotal > 0) alertes.push({ ton: 'braise', titre: `Les clients te doivent ${fcfa(calc.ardoiseTotal)}`, detail: 'Sur leur ardoise.', vers: ['ardoise'] })
   if (calc.dettesFournisseurs > 0) alertes.push({ ton: 'neutre', titre: `Tu dois ${fcfa(calc.dettesFournisseurs)} aux fournisseurs`, detail: 'Livraisons pas encore payées.', vers: ['fournisseurs'] })
   if (calc.nbOuvertes > 0) alertes.push({ ton: 'braise', titre: `${calc.nbOuvertes} commande${calc.nbOuvertes > 1 ? 's' : ''} à encaisser`, detail: `${fcfa(calc.totalAEncaisser)} : les clients n'ont pas encore payé.`, vers: ['caisse', 'encaisser'] })
-  const apayer = calc.lignes.filter((l) => l.doit > 0)
+  const apayer = calc.lignesVente.filter((l) => l.doit > 0)
   if (apayer.length) alertes.push({ ton: 'braise', titre: `${fcfa(calc.especesARecevoir)} à récupérer`, detail: `${apayer.map((l) => l.nom).join(', ')} n'ont pas encore remis leur argent.`, vers: ['equipe'] })
-  const sansFin = calc.lignes.filter((l) => !l.fin && l.vendu > 0)
+  const sansFin = calc.lignesVente.filter((l) => !l.fin && l.vendu > 0)
   if (sansFin.length && !etat.cloture) alertes.push({ ton: 'neutre', titre: `${sansFin.length} service(s) à terminer`, detail: sansFin.map((l) => l.nom).join(', '), vers: ['equipe'] })
   const point = { alerte: 'border-alerte/50 bg-alerte/10', braise: 'border-braise/40 bg-braise/10', neutre: 'border-white/10 bg-white/5' }
 
@@ -64,11 +64,11 @@ export default function Accueil({ allerA }) {
           <b className="text-braise">Promo en cours :</b> <span className="min-w-0 flex-1 truncate">{calc.promosEnCours.map((p) => p.nom).join(', ')}</span> <span className="text-white/40">›</span>
         </button>
       )}
-      {etat.reel && !(etat.serveurs.length > 0 && Object.values(etat.stock).some((s) => s.recu > 0)) && (
+      {etat.reel && !(calc.lignesVente.length > 0 && Object.values(etat.stock).some((s) => s.recu > 0)) && (
         <div className="mb-3 rounded-2xl border border-braise/40 bg-braise/10 p-3">
           <div className="text-xl font-bold text-braise">Pour bien démarrer</div>
           {[
-            [etat.serveurs.length > 0, 'Ajouter tes serveurs', 'equipe'],
+            [calc.lignesVente.length > 0, 'Ajouter tes serveurs', 'equipe'],
             [false, 'Vérifier tes prix et tes prix d’achat', 'produits'],
             [Object.values(etat.stock).some((s) => s.recu > 0), 'Noter le stock que tu as', 'stock'],
             [etat.caisse.fond > 0, 'Noter l’argent du tiroir', 'caissegerant'],

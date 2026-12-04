@@ -5,6 +5,7 @@ import PrisesPanel from '../components/PrisesPanel.jsx'
 import ArgentPanel from '../components/ArgentPanel.jsx'
 import FinService from '../components/FinService.jsx'
 import { fcfa } from '../utils'
+import { libellePoste } from '../domaine/index.js'
 
 export default function ServeurDetail({ serveurId, allerA }) {
   const { calc, dispatch } = useStore()
@@ -22,7 +23,7 @@ export default function ServeurDetail({ serveurId, allerA }) {
           <div className="btn-braise flex h-12 w-12 items-center justify-center rounded-full text-2xl font-bold">{s.nom[0]}</div>
           <div className="min-w-0 flex-1">
             <div className="truncate text-[19px] font-bold leading-tight">{s.nom}</div>
-            <div className="text-lg text-white/65">{s.role}</div>
+            <div className="text-lg text-white/65">{libellePoste(s.role, s.poste)}</div>
           </div>
           <Puce ton={s.fin ? 'neutre' : 'argent'}>{s.fin ? 'Service terminé' : '● En service'}</Puce>
         </div>

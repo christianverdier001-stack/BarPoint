@@ -63,11 +63,11 @@ export default function PointDuSoir({ allerA }) {
   const [corriger, setCorriger] = useState(false)
   const soiree = etat.soirees.find((s) => s.id === etat.soireeId)
   const [remise, setRemise] = useState(null)
-  const debiteurs = calc.lignes.filter((l) => l.doit > 0)
+  const debiteurs = calc.lignesVente.filter((l) => l.doit > 0)
   const benef = useCompteur(calc.benefice)
   const vendu = useCompteur(calc.totalVendu)
   const parts = [
-    { l: 'Espèces', v: calc.lignes.reduce((s, x) => s + x.espece, 0), c: 'bg-braise' },
+    { l: 'Espèces', v: calc.lignesVente.reduce((s, x) => s + x.espece, 0), c: 'bg-braise' },
     { l: 'MoMo', v: calc.momoRecu, c: 'bg-argent' },
   ]
 
@@ -183,7 +183,7 @@ export default function PointDuSoir({ allerA }) {
 
       <h2 className="mb-2 mt-7 text-2xl font-bold tracking-tight">Qui doit te remettre ?</h2>
       <div className="flex flex-col gap-2 grille-pc">
-        {calc.lignes.map((l) =>
+        {calc.lignesVente.map((l) =>
           l.doit > 0 ? (
             <Carte key={l.id} className="flex items-center gap-3 !rounded-2xl !p-3 pl-4">
               <div className="min-w-0 flex-1">
@@ -251,9 +251,9 @@ export default function PointDuSoir({ allerA }) {
               <div className="mt-1 text-lg font-semibold text-white/75">Si tu clôtures maintenant, elles seront notées impayées.</div>
             </div>
           )}
-          {calc.lignes.some((l) => !l.fin && l.vendu > 0) && (
+          {calc.lignesVente.some((l) => !l.fin && l.vendu > 0) && (
             <div className="mt-3 rounded-xl border border-white/10 bg-white/5 p-3 text-lg text-white/75">
-              Fin de service pas faite : {calc.lignes.filter((l) => !l.fin && l.vendu > 0).map((l) => l.nom).join(', ')}
+              Fin de service pas faite : {calc.lignesVente.filter((l) => !l.fin && l.vendu > 0).map((l) => l.nom).join(', ')}
             </div>
           )}
           <Bouton

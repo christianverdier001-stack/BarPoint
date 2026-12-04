@@ -418,5 +418,16 @@ const payer = (e, who, lignes, pay = 'especes', extra = {}) => { e = prise(e, wh
   const relu = lireSauvegarde(exporterSauvegarde(e))
   T('K8', 'L’heure d’ouverture survit à une sauvegarde / restauration', 'ouvertLe identique', `${relu?.etat?.ouvertLe === lundi21}`, relu?.etat?.ouvertLe === lundi21)
 }
+{
+  let e = bar()
+  e = run(e, { type: 'AJOUTER_SERVEUR', nom: 'Koffi', role: 'vigile' }, { type: 'AJOUTER_SERVEUR', nom: 'Ama', role: 'caissiere' }, { type: 'AJOUTER_SERVEUR', nom: 'Zed', role: 'n_importe_quoi' })
+  const c = calculer(e)
+  const noms = (l) => l.map((x) => x.nom).join(',')
+  T('P1', 'Vigile et caissière : dans le personnel, pas dans les ventes', 'lignes 5, lignesVente Jean,Mariam,Zed', `${c.lignes.length} | ${noms(c.lignesVente)}`, c.lignes.length === 5 && noms(c.lignesVente) === 'Jean,Mariam,Zed')
+  T('P2', 'Un poste inconnu devient serveur ; la fiche salaire existe pour tous', 'Zed serveur, 5 fiches', `${e.serveurs.find((s) => s.nom === 'Zed').role} | ${Object.keys(c.personnel).length}`, e.serveurs.find((s) => s.nom === 'Zed').role === 'serveur' && Object.keys(c.personnel).length === 5)
+  T('P3', 'Le féminin suit le poste', 'Ama = Elle, Koffi = Il', `${c.lignes.find((l) => l.nom === 'Ama').il} ${c.lignes.find((l) => l.nom === 'Koffi').il}`, c.lignes.find((l) => l.nom === 'Ama').il === 'Elle' && c.lignes.find((l) => l.nom === 'Koffi').il === 'Il')
+  const g = run(bar(), { type: 'AJOUTER_SERVEUR', nom: 'Yao', role: 'autre', poste: 'Barman' }, { type: 'AJOUTER_SERVEUR', nom: 'Chef', role: 'gerant' }, { type: 'AJOUTER_SERVEUR', nom: 'Sans', role: 'autre', poste: '  ' })
+  T('P4', 'Poste libre gardé tel quel ; « autre » sans texte refusé ; gérant reconnu', 'Yao=Barman, Chef=gerant, Sans absent', `${g.serveurs.find((s) => s.nom === 'Yao')?.poste} ${g.serveurs.find((s) => s.nom === 'Chef')?.role} ${g.serveurs.some((s) => s.nom === 'Sans')}`, g.serveurs.find((s) => s.nom === 'Yao')?.poste === 'Barman' && g.serveurs.find((s) => s.nom === 'Chef')?.role === 'gerant' && !g.serveurs.some((s) => s.nom === 'Sans'))
+}
 console.log('\nRÉSUMÉ', res.filter((r) => r.ok).length, 'conformes /', res.length)
 import { writeFileSync } from 'node:fs'; writeFileSync('tests-result.json', JSON.stringify(res, null, 1))

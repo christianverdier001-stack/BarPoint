@@ -4,6 +4,7 @@ import { useStore } from '../store.jsx'
 import AjoutServeur from '../components/AjoutServeur.jsx'
 import { Retour, Bouton, Feuille, Puce } from '../components/ui.jsx'
 import { fcfa, nombre, heureMaintenant } from '../utils'
+import { libellePoste } from '../domaine/index.js'
 
 const num = (t) => parseInt(String(t).replace(/\D/g, ''), 10) || 0
 
@@ -248,7 +249,7 @@ function Liste({ allerA }) {
                 <div className="btn-braise flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-xl font-bold">{l.nom[0]}</div>
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-xl font-bold">{l.nom}</div>
-                  <div className="text-base text-white/60">{ligneSalaire(pe.salaire)}{pe.present ? ' · présent' : ''}</div>
+                  <div className="text-base text-white/60">{libellePoste(l.role, l.poste)} · {ligneSalaire(pe.salaire)}{pe.present ? ' · présent' : ''}</div>
                 </div>
                 {!pe.salaire ? <Puce ton="neutre">À noter</Puce> : pe.reste > 0 ? <Puce ton="braise">{fcfa(pe.reste)}</Puce> : pe.reste < 0 ? <Puce ton="alerte">Doit {fcfa(-pe.reste)}</Puce> : <Puce ton="argent">À jour</Puce>}
                 <span className="text-2xl text-white/40">›</span>
@@ -258,8 +259,8 @@ function Liste({ allerA }) {
         })}
       </div>
       <Bouton variante="neutre" className="mt-4 !border-braise/60 text-braise lg:max-w-sm" onClick={() => setAjout(true)}>+ Ajouter un personnel</Bouton>
-      <p className="mt-3 rounded-xl bg-white/5 p-3 text-lg text-white/65">Un nouveau membre du personnel apparaît aussi dans Équipe, et inversement.</p>
-      {ajout && <AjoutServeur titre="Ajouter un personnel" onFermer={() => setAjout(false)} />}
+      <p className="mt-3 rounded-xl bg-white/5 p-3 text-lg text-white/65">Serveurs, caissiers, vigiles, agents d'entretien… Seuls les serveurs apparaissent dans la Caisse et l'Équipe.</p>
+      {ajout && <AjoutServeur tous titre="Ajouter un personnel" onFermer={() => setAjout(false)} />}
     </div>
   )
 }

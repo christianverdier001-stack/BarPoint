@@ -21,7 +21,7 @@ export default function ParServeur() {
     const q = sansAccent(recherche.trim())
     const base = []
     if (regroupe === 'serveur') {
-      for (const s of calc.lignes) {
+      for (const s of calc.lignesVente) {
         const prises = trierPrises(etat.journal.filter((c) => c.serveurId === s.id))
         if (prises.length === 0) continue
         base.push({ cle: s.id, nom: s.nom, badge: s.nom[0], prises, nbOuvertes: s.nbOuvertes, aEncaisser: s.aEncaisser, texteRecherche: sansAccent(s.nom) + ' ' + sansAccent(prises.map((c) => c.table).join(' ')) })
@@ -48,13 +48,13 @@ export default function ParServeur() {
       .filter((g) => filtre === 'tous' || g.nbOuvertes > 0)
       .filter((g) => !q || g.texteRecherche.includes(q))
       .sort((a, b) => b.aEncaisser - a.aEncaisser || a.nom.localeCompare(b.nom, 'fr', { numeric: true }))
-  }, [regroupe, calc.lignes, etat.journal, filtre, recherche])
+  }, [regroupe, calc.lignesVente, etat.journal, filtre, recherche])
 
   const nbConcernes = (() => {
-    if (regroupe === 'serveur') return calc.lignes.filter((s) => s.nbOuvertes > 0).length
+    if (regroupe === 'serveur') return calc.lignesVente.filter((s) => s.nbOuvertes > 0).length
     return new Set(etat.journal.filter((c) => c.statut === 'ouverte').map((c) => cleTable(c.table) || '_sans')).size
   })()
-  const nbTotal = regroupe === 'serveur' ? calc.lignes.length : new Set(etat.journal.map((c) => cleTable(c.table) || '_sans')).size
+  const nbTotal = regroupe === 'serveur' ? calc.lignesVente.length : new Set(etat.journal.map((c) => cleTable(c.table) || '_sans')).size
   const mot = regroupe === 'serveur' ? 'Serveurs' : 'Tables'
   const basculer = (id) => setOuverts((o) => ({ ...o, [id]: !o[id] }))
   const toutOuvrir = groupes.some((g) => !ouverts[g.cle])

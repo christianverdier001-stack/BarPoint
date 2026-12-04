@@ -55,15 +55,17 @@ export default function Depenses({ allerA, retour }) {
         ))}
       </div>
 
-      {type === 'autre' && (
-        <input
-          id="nom-depense"
-          value={nomAutre}
-          onChange={(e) => setNomAutre(e.target.value)}
-          placeholder="C'est quoi comme dépense ?"
-          className="mt-3 h-11 w-full rounded-2xl border-2 border-white/15 bg-white/5 px-4 text-xl font-bold text-white placeholder:text-white/40"
-        />
-      )}
+      <label htmlFor="nom-depense" className="mb-1 mt-3 block text-lg font-semibold text-white/70">Ta dépense n'est pas dans la liste ? Écris-la ici</label>
+      <input
+        id="nom-depense"
+        value={nomAutre}
+        maxLength={40}
+        onChange={(e) => { setNomAutre(e.target.value); if (e.target.value.trim()) setType('autre') }}
+        onFocus={() => setType('autre')}
+        placeholder="Ex : Réparation frigo, Transport, Sachets"
+        autoComplete="off"
+        className="h-11 w-full rounded-2xl border-2 border-white/15 bg-white/5 px-4 text-xl font-bold text-white placeholder:text-white/40 focus:border-braise"
+      />
 
       <div className="mt-3 flex items-center gap-2 rounded-2xl border-2 border-white/15 bg-white/5 pr-4 focus-within:border-braise">
         <input

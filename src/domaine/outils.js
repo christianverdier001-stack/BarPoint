@@ -182,3 +182,19 @@ export function annulerCaisseLiee(etat, a, caisseId, motif, depuis) {
   }
   return e
 }
+
+// ---------- Les postes du personnel ----------
+// Un bar n'a pas que des serveurs : caissiers, vigiles, agents d'entretien... Tous ont un salaire, des avances et des jours de présence.
+// Seuls les serveurs (et serveuses) prennent des commandes, encaissent et remettent de l'argent : eux seuls apparaissent en Caisse, Équipe et Point du Soir.
+export const POSTES = [
+  ['serveur', 'Serveur'], ['serveuse', 'Serveuse'],
+  ['caissier', 'Caissier'], ['caissiere', 'Caissière'],
+  ['cuisinier', 'Cuisinier'], ['cuisiniere', 'Cuisinière'],
+  ['gerant', 'Gérant'], ['vigile', 'Vigile'], ['entretien', "Agent d'entretien"], ['autre', 'Autre'],
+]
+const POSTES_FEMININS = new Set(['serveuse', 'caissiere', 'cuisiniere'])
+export const posteValide = (role) => (POSTES.some(([id]) => id === role) ? role : 'serveur')
+export const estVendeur = (s) => !s.role || s.role === 'serveur' || s.role === 'serveuse' // les anciennes fiches sans poste sont des serveurs
+export const estFeminin = (role) => POSTES_FEMININS.has(role)
+// Pour « Autre », le gérant écrit lui-même le poste (ex : « Barman », « Livreur ») : on l'affiche tel quel.
+export const libellePoste = (role, libre) => (role === 'autre' && libre ? libre : POSTES.find(([id]) => id === role)?.[1] || 'Serveur')

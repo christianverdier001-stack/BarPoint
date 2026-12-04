@@ -3,14 +3,15 @@ import { useStore } from '../store.jsx'
 import AjoutServeur from '../components/AjoutServeur.jsx'
 import { Titre, Bouton, Puce } from '../components/ui.jsx'
 import { fcfa } from '../utils'
+import { libellePoste } from '../domaine/index.js'
 
 export default function Equipe({ allerA }) {
   const { calc } = useStore()
   const [ajout, setAjout] = useState(false)
   const [q, setQ] = useState('')
   const norm = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
-  const liste = calc.lignes.filter((s) => !q.trim() || norm(s.nom).includes(norm(q.trim())))
-  const enService = calc.lignes.filter((l) => !l.fin).length
+  const liste = calc.lignesVente.filter((s) => !q.trim() || norm(s.nom).includes(norm(q.trim())))
+  const enService = calc.lignesVente.filter((l) => !l.fin).length
 
   return (
     <div className="flex-1 overflow-y-auto px-4 pb-6 pt-1 sans-barre">
@@ -18,7 +19,7 @@ export default function Equipe({ allerA }) {
 
       <div className="mb-4 grid grid-cols-3 gap-2 text-center">
         {[
-          ['En service', `${enService} / ${calc.lignes.length}`, ''],
+          ['En service', `${enService} / ${calc.lignesVente.length}`, ''],
           ['À récupérer', fcfa(calc.especesARecevoir), calc.especesARecevoir > 0 ? 'text-braise' : 'text-argent'],
           ['Chez les clients', fcfa(calc.totalAEncaisser), calc.totalAEncaisser > 0 ? 'text-braise' : ''],
         ].map(([l, v, t]) => (
@@ -29,7 +30,7 @@ export default function Equipe({ allerA }) {
         ))}
       </div>
 
-      {calc.lignes.length > 5 && (
+      {calc.lignesVente.length > 5 && (
         <div className="mb-3 flex items-center gap-2 rounded-xl border-2 border-white/10 bg-white/5 pl-3 focus-within:border-braise">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="shrink-0 text-white/50" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
           <input id="recherche-equipe" aria-label="Chercher un serveur" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Chercher un serveur" autoComplete="off" className="h-11 min-w-0 flex-1 bg-transparent pr-3 text-xl text-white placeholder:text-white/35 focus:outline-none" />
@@ -44,7 +45,7 @@ export default function Equipe({ allerA }) {
                 <div className="btn-braise flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-xl font-bold">{s.nom[0]}</div>
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-xl font-bold leading-tight">{s.nom}</div>
-                  <div className="text-base text-white/60">{s.role}</div>
+                  <div className="text-base text-white/60">{libellePoste(s.role, s.poste).toLowerCase()}</div>
                 </div>
                 <Puce ton={s.fin ? 'neutre' : aPaye ? 'argent' : 'braise'}>{s.fin ? 'Terminé' : aPaye ? 'À jour' : 'À récupérer'}</Puce>
                 <span className="text-2xl text-white/40">›</span>
@@ -66,7 +67,7 @@ export default function Equipe({ allerA }) {
         })}
       </div>
 
-      {calc.lignes.length === 0 && <p className="carte p-4 text-xl text-white/65">Aucun serveur pour le moment. Ajoute ceux qui travaillent ce soir : leur prénom suffit.</p>}
+      {calc.lignesVente.length === 0 && <p className="carte p-4 text-xl text-white/65">Aucun serveur pour le moment. Ajoute ceux qui travaillent ce soir : leur prénom suffit.</p>}
       <Bouton variante="neutre" className="mt-4 !border-braise/60 text-braise" onClick={() => setAjout(true)}>+ Ajouter un serveur</Bouton>
       {ajout && <AjoutServeur onFermer={() => setAjout(false)} />}
     </div>

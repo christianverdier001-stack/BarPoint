@@ -1,7 +1,7 @@
 // Les règles du bar : chaque geste (PRISE, ENCAISSER, CLÔTURER...) transforme l’état. Pur : pas de React, pas de réseau, pas de stockage.
 import { copie, etatDepart, etatVide } from './etat.js'
 import { verifierEtat } from './sauvegarde.js'
-import { PLAFOND, ajouterTraces, annulerCaisseLiee, appliquerRetours, avecToast, clientPourArdoise, detailCaisse, duClient, ecartOuvert, entier, indiceCourbe, jourDe, maintenant, marque, marquerArdoise, marquerPersonnel, montantOk, motifOk, prixEffectif, produit, resteDe, resteFacture, serveurDe, sid, suiteRetour, totalPanier, vendable, vivante } from './outils.js'
+import { PLAFOND, estFeminin, posteValide, ajouterTraces, annulerCaisseLiee, appliquerRetours, avecToast, clientPourArdoise, detailCaisse, duClient, ecartOuvert, entier, indiceCourbe, jourDe, maintenant, marque, marquerArdoise, marquerPersonnel, montantOk, motifOk, prixEffectif, produit, resteDe, resteFacture, serveurDe, sid, suiteRetour, totalPanier, vendable, vivante } from './outils.js'
 import { calculer } from './calcul.js'
 import { GELEES, toucheLeTiroir } from './droits.js'
 import { cleTable, fcfa, isoJour, libelleJour } from '../utils'
@@ -44,7 +44,7 @@ export function photoSoiree(etat, a, ancienne, auto = false) {
       ardoise: copie(etat.ardoise.filter((l) => l.ceSoir)),
       courbe: copie(etat.courbe),
       presence: Object.fromEntries(c.lignes.map((l) => [l.id, c.personnel[l.id]?.present ?? false])),
-      lignes: c.lignes.map(({ id, nom, vendu, espece, momo, remis, doit, impayes, ardoise, aEncaisser }) => ({ id, nom, vendu, espece, momo, remis, doit, impayes, ardoise, aEncaisser })),
+      lignes: c.lignesVente.map(({ id, nom, vendu, espece, momo, remis, doit, impayes, ardoise, aEncaisser }) => ({ id, nom, vendu, espece, momo, remis, doit, impayes, ardoise, aEncaisser })),
     },
   }
 }
@@ -380,9 +380,12 @@ export function reducteurMetier(etat, a) {
       const nom = (a.nom || '').trim().slice(0, 40)
       if (!nom) return avecToast(etat, 'Écris le nom.', 'erreur')
       const id = sid(a)
-      const serveur = { id, nom, role: a.role }
+      const role = posteValide(a.role)
+      const poste = role === 'autre' ? String(a.poste || '').trim().slice(0, 30) : ''
+      if (role === 'autre' && !poste) return avecToast(etat, 'Écris son poste (ex : barman).', 'erreur')
+      const serveur = poste ? { id, nom, role, poste } : { id, nom, role }
       const ventes = { ...etat.ventes, [id]: { espece: 0, momo: 0, remis: 0, remises: [], fin: null, qte: {} } }
-      return avecToast({ ...etat, serveurs: [...etat.serveurs, serveur], ventes, personnel: { ...etat.personnel, [id]: { salaire: null, jours: 0, ecartDecision: null, mouvements: [] } } }, `${nom} ajouté${a.role === 'serveuse' ? 'e' : ''}.`, 'ok')
+      return avecToast({ ...etat, serveurs: [...etat.serveurs, serveur], ventes, personnel: { ...etat.personnel, [id]: { salaire: null, jours: 0, ecartDecision: null, mouvements: [] } } }, `${nom} ajouté${estFeminin(role) ? 'e' : ''}.`, 'ok')
     }
     case 'REMISE': {
       const montant = montantOk(a.montant)

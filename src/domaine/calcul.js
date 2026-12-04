@@ -1,5 +1,5 @@
 // Tous les chiffres, calculés à un seul endroit : les écrans, la clôture et les Rapports lisent le même calcul.
-import { detailCaisse, duClient, maintenant, momoMort, prixEffectif, promoEnCours, resteFacture, totalPanier, vendusTotal, vivante } from './outils.js'
+import { detailCaisse, duClient, estFeminin, estVendeur, maintenant, momoMort, prixEffectif, promoEnCours, resteFacture, totalPanier, vendusTotal, vivante } from './outils.js'
 
 // ---- Tous les chiffres, calculés à un seul endroit : les écrans, la clôture et les Rapports lisent le même calcul ----
 export function calculer(etat, now = maintenant()) {
@@ -46,7 +46,8 @@ export function calculer(etat, now = maintenant()) {
     const valeurPrises = etat.produits.reduce((t, p) => t + (v.qte?.[p.id] || 0) * p.prix, 0)
     return {
       ...s,
-      il: s.role === 'serveuse' ? 'Elle' : 'Il',
+      il: estFeminin(s.role) ? 'Elle' : 'Il',
+      vend: estVendeur(s),
       vendu: v.espece + v.momo,
       espece: v.espece,
       momo: v.momo,
@@ -118,7 +119,8 @@ export function calculer(etat, now = maintenant()) {
   return {
     produits,
     promosEnCours,
-    lignes,
+    lignes, // tout le personnel
+    lignesVente: lignes.filter((l) => l.vend), // ceux qui prennent des commandes et remettent de l'argent
     totalVendu,
     totalAEncaisser,
     nbOuvertes,

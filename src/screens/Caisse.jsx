@@ -52,18 +52,18 @@ export default function Caisse({ initial, allerA }) {
         <div ref={refServeur} className={`mt-4 rounded-2xl border p-3 transition ${etat.serveurId ? 'border-white/10 bg-white/[0.03]' : 'border-braise/60 bg-braise/10 shadow-[0_0_30px_-10px_rgba(255,122,0,0.7)]'} ${secoue ? 'secoue' : ''}`}>
           <h2 className="text-2xl font-bold tracking-tight">Quel serveur vient prendre ?</h2>
           <p className="mb-2 text-lg text-white/60">{etat.serveurId ? 'Tout ce qui sort du comptoir est noté au nom du serveur.' : 'Obligatoire : choisis le serveur qui demande les boissons.'}</p>
-          {calc.lignes.length === 0 && (
+          {calc.lignesVente.length === 0 && (
             <button onClick={() => allerA('equipe')} className="btn-verre min-h-12 w-full rounded-xl px-3 text-lg font-semibold text-braise active:scale-95">Aucun serveur pour le moment : en ajouter un ›</button>
           )}
-          <div className={calc.lignes.length > 6 ? 'flex gap-2 overflow-x-auto pb-1 sans-barre' : 'grid grid-cols-3 gap-2'}>
-            {calc.lignes.map((s) => {
+          <div className={calc.lignesVente.length > 6 ? 'flex gap-2 overflow-x-auto pb-1 sans-barre' : 'grid grid-cols-3 gap-2'}>
+            {calc.lignesVente.map((s) => {
               const actif = etat.serveurId === s.id
               return (
                 <button
                   key={s.id}
                   onClick={() => dispatch({ type: 'CHOISIR_SERVEUR', id: s.id })}
                   aria-pressed={actif}
-                  className={`flex min-h-[58px] flex-col items-center justify-center gap-1 rounded-xl border-2 py-1 text-lg font-bold transition active:scale-95 ${calc.lignes.length > 6 ? 'min-w-[88px] shrink-0 px-2 ' : ''}${s.fin ? 'opacity-40 ' : ''}${
+                  className={`flex min-h-[58px] flex-col items-center justify-center gap-1 rounded-xl border-2 py-1 text-lg font-bold transition active:scale-95 ${calc.lignesVente.length > 6 ? 'min-w-[88px] shrink-0 px-2 ' : ''}${s.fin ? 'opacity-40 ' : ''}${
                     actif ? 'border-braise bg-braise/15 text-white shadow-[0_0_22px_-8px_rgba(255,122,0,0.8)]' : 'border-white/10 bg-white/5'
                   }`}
                 >
