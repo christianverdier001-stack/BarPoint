@@ -25,7 +25,7 @@ import InstallerApp from './components/InstallerApp.jsx'
 import MiseAJour from './components/MiseAJour.jsx'
 import Offre from './screens/Offre.jsx'
 import Compte, { Pastille } from './screens/Compte.jsx'
-import { IconeAccueil, IconeCaisse, IconeServeurs, IconeStock, IconeSoir, IconeMenu, Logo } from './components/ui.jsx'
+import { IconeAccueil, IconeCaisse, IconeServeurs, IconeStock, IconeSoir, IconeMenu, LogoHorizontal } from './components/ui.jsx'
 import { fcfa } from './utils'
 import { BAR } from './data'
 
@@ -78,8 +78,8 @@ export default function App() {
       <div className="fond-app relative flex h-full w-full max-w-md flex-col overflow-hidden tablette:max-h-[900px] tablette:rounded-[44px] tablette:border tablette:border-white/10 tablette:shadow-[0_40px_120px_-20px_rgba(0,0,0,0.9)] pc:max-h-none pc:max-w-none pc:flex-row pc:rounded-none pc:border-0 pc:shadow-none">
         {/* Ordinateur (écran large) : un menu à gauche à la place de la barre du bas et de l'en-tête */}
         {large && <aside className="flex w-48 shrink-0 lg:w-60 flex-col overflow-y-auto border-r border-white/10 bg-black/25 p-4" aria-label="Navigation principale">
-          <button onClick={() => allerA('accueil')} className="flex items-center gap-2 text-[17px] font-bold leading-tight tracking-tight">
-            <Logo taille={28} /> BarPoint
+          <button onClick={() => allerA('accueil')} className="flex items-center rounded-lg" aria-label="BarPoint, accueil">
+            <LogoHorizontal hauteur={40} />
           </button>
           <div className="mt-3 flex flex-wrap items-center gap-2 text-base text-white/55">
             {!etat.reel && <span className="shrink-0 rounded-md border border-white/20 px-1.5 text-sm font-bold tracking-wider text-white/60">DÉMO</span>}
@@ -99,8 +99,8 @@ export default function App() {
         <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
         {!large && <header className="shrink-0 px-4 pb-2 pt-3">
           <div className="flex items-center justify-between gap-2">
-            <button onClick={() => allerA('accueil')} className="flex items-center gap-1.5 text-[14px] font-bold leading-tight tracking-tight">
-              <Logo taille={24} /> BarPoint
+            <button onClick={() => allerA('accueil')} className="flex items-center rounded-lg" aria-label="BarPoint, accueil">
+              <LogoHorizontal hauteur={32} />
             </button>
             <div className="flex items-center gap-2">
               {!etat.reel && (

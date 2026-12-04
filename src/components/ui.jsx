@@ -1,4 +1,6 @@
 import { useEffect } from 'react'
+import logoIcone from '../assets/logo-icone.png?inline'
+import logoHorizontal from '../assets/logo-horizontal.png?inline'
 
 export function Carte({ className = '', children, ...p }) {
   return (
@@ -145,24 +147,13 @@ export const IconePrises = () => (
 export const IconeSoir = () => (
   <svg {...ic}><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" /></svg>
 )
-// Le logo BarPoint : une chope de bière avec sa mousse
+// Les logos BarPoint (fond transparent, intégrés au code : ils s'affichent même sans réseau). Sources et fabrication : design/ et scripts/logos.py
 export const Logo = ({ taille = 26 }) => (
-  <svg width={taille} height={taille} viewBox="0 0 100 100" aria-hidden="true">
-    <defs>
-      <linearGradient id="logo-anse" x1="0" y1="1" x2="0" y2="0">
-        <stop offset="0" stopColor="#ff5a00" />
-        <stop offset="1" stopColor="#ffc23d" />
-      </linearGradient>
-      <linearGradient id="logo-biere" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stopColor="#FFB13D" />
-        <stop offset="1" stopColor="#E85D00" />
-      </linearGradient>
-    </defs>
-    <path d="M70 40h6a10 10 0 0 1 10 10v12a10 10 0 0 1-10 10h-6" fill="none" stroke="url(#logo-anse)" strokeWidth="7" />
-    <rect x="20" y="32" width="52" height="58" rx="9" fill="url(#logo-biere)" />
-    <path d="M32 44v36M46 44v36M60 44v36" stroke="rgba(255,255,255,.28)" strokeWidth="4" strokeLinecap="round" />
-    <path d="M18 36c-4-10 4-20 14-17 3-8 16-10 21-2 7-5 19 0 18 9 6 2 6 10 0 12H20c-2 0-2-1-2-2z" fill="#FFF3DC" />
-  </svg>
+  <img src={logoIcone} width={taille} height={taille} alt="" aria-hidden="true" draggable={false} className="shrink-0 select-none" />
+)
+// Le logo complet : le B et « BarPoint » (le texte du nom est dans l'image, d'où l'alt)
+export const LogoHorizontal = ({ hauteur = 28 }) => (
+  <img src={logoHorizontal} alt="BarPoint" draggable={false} className="block shrink-0 select-none" style={{ height: hauteur, width: 'auto', aspectRatio: '440 / 131' }} />
 )
 
 // Bouton retour des sous-pages

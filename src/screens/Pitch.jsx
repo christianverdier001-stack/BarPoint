@@ -1,14 +1,14 @@
 import { useRef, useState } from 'react'
 import { useStore } from '../store.jsx'
 import Braises from '../components/Braises.jsx'
-import { Logo } from '../components/ui.jsx'
+import { LogoHorizontal } from '../components/ui.jsx'
 import { useCompteur } from '../hooks.js'
 import { fcfa } from '../utils'
 
 function Marque() {
   return (
-    <div className="flex items-center gap-2 text-2xl font-bold tracking-tight">
-      <Logo taille={30} /> BarPoint
+    <div className="flex items-center">
+      <LogoHorizontal hauteur={46} />
     </div>
   )
 }

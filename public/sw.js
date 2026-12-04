@@ -5,7 +5,7 @@
 //   - la page d'accueil : on montre tout de suite la copie du téléphone, et on va chercher la nouvelle version en arrière-plan
 //     (elle sert à l'ouverture suivante). On garde aussi les fichiers de cette nouvelle version, pour que l'ouverture suivante marche sans réseau.
 const CACHE = 'barpoint-v1'
-const BASE = ['/', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png', '/icon-maskable-512.png', '/apple-touch-icon.png']
+const BASE = ['/', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png', '/icon-maskable-512.png', '/apple-touch-icon.png', '/favicon-32.png']
 
 self.addEventListener('install', (e) => {
   e.waitUntil((async () => {

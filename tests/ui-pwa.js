@@ -25,7 +25,8 @@ const attendre = async (f, ms = 8000) => { const t0 = Date.now(); for (;;) { try
   await ctx.setOffline(true)
   await page.reload(); await page.waitForTimeout(900)
   const hors = await page.locator('body').innerText()
-  T('P4 SANS RÉSEAU : l’app s’ouvre après rechargement', /BarPoint/.test(hors) && /Encaissé|Bonsoir|Passer/.test(hors), hors.slice(0, 60).replace(/\n/g, ' | '))
+  const logoHors = await page.evaluate(() => { const i = document.querySelector('img[alt="BarPoint"]'); return !!i && i.complete && i.naturalWidth > 0 })
+  T('P4 SANS RÉSEAU : l’app s’ouvre après rechargement, logo compris', logoHors && /Encaissé|Bonsoir|Passer/.test(hors), hors.slice(0, 60).replace(/\n/g, ' | '))
   T('P5 SANS RÉSEAU : les polices et styles sont là (page stylée)', await page.evaluate(() => getComputedStyle(document.body).fontFamily.includes('Inter') || document.fonts.size > 0))
   await ctx.setOffline(false)
 
