@@ -175,7 +175,7 @@ export default function Charges({ allerA }) {
       <Bouton brille className="mt-4" onClick={() => setFeuille('ajouter')}>+ Ajouter une charge</Bouton>
 
       <div className="mt-5 rounded-2xl border border-white/10 bg-white/[0.03] p-3 text-lg text-white/65">
-        <b className="text-white/85">Bon à savoir :</b> les charges du mois ne touchent ni le tiroir ni le bénéfice du soir. Elles sont retirées dans Rapports, sur la page du mois, pour donner le vrai résultat. Si tu paies avec l’argent du tiroir, ajoute aussi une sortie dans Caisse du gérant.
+        <b className="text-white/85">Bon à savoir :</b> ces charges ne sont retirées ni du bénéfice du soir, ni du tiroir. Elles sont retirées du bénéfice total des soirées du mois, dans Rapports (page du mois), pour te donner ton vrai résultat. Si tu paies avec l’argent du tiroir, ajoute aussi une sortie dans Caisse du gérant.
       </div>
 
       {feuille === 'ajouter' && <ChargeForm existantes={etat.charges || []} onFermer={() => setFeuille(null)} />}
