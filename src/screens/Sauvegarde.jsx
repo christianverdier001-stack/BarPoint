@@ -1,5 +1,6 @@
-import { useRef, useState } from 'react'
-import { useStore, exporterSauvegarde, diagnostiquerSauvegarde, testerStockage } from '../store.jsx'
+import { useEffect, useRef, useState } from 'react'
+import { useStore, exporterSauvegarde, diagnostiquerSauvegarde, testerStockage, FREQUENCES, MAX_COPIES } from '../store.jsx'
+import { lireReglage, regler, lister, copierSiDue } from '../donnees/copiesAuto.js'
 import { Retour, Bouton, Feuille } from '../components/ui.jsx'
 import { proposerFichier } from '../fichier.js'
 import { isoJour } from '../utils'
@@ -7,14 +8,24 @@ import { isoJour } from '../utils'
 const heureDe = (t) => (t ? new Date(t).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '')
 const jourDe = (t) => new Date(t).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })
 const joursDepuis = (t) => Math.floor((Date.now() - t) / 86400000)
+const quand = (t) => `${new Date(t).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })} à ${heureDe(t)}`
 
 export default function Sauvegarde({ allerA }) {
-  const { etat, dispatch, sauvegarde } = useStore()
+  const { etat, dispatch, sauvegarde, nuage } = useStore()
+  const enLigne = nuage.actif
   const [feuille, setFeuille] = useState(null)
   const [nom, setNom] = useState(etat.reel ? etat.nomBar : '')
   const [restaure, setRestaure] = useState(null)
   const fichier = useRef(null)
   const [test, setTest] = useState(null)
+  const [freq, setFreq] = useState(() => lireReglage().frequence)
+  const [copies, setCopies] = useState([])
+  const relire = async () => setCopies(await lister())
+  useEffect(() => { if (etat.reel && !enLigne) relire() }, [etat.reel, enLigne])
+  const choisirFrequence = async (id) => {
+    regler(id); setFreq(id)
+    if (!enLigne && id !== 'jamais') { await copierSiDue(etat); relire() }
+  }
   const lancerTest = async () => { setTest({ en: true }); setTest(await testerStockage()) }
   const commencer = async () => {
     const t = await testerStockage()
@@ -85,7 +96,7 @@ export default function Sauvegarde({ allerA }) {
       {sauvegarde.ok ? (
         <div className="carte-argent p-4">
           <div className="text-xl font-bold text-argent">✓ Tout est gardé sur ce téléphone</div>
-          <p className="text-lg text-white/70">{sauvegarde.heure ? `Dernière sauvegarde à ${heureDe(sauvegarde.heure)}. ` : ''}Chaque vente, chaque dépense est gardée toute seule, même sans internet.</p>
+          <p className="text-lg text-white/70">{sauvegarde.heure ? `Dernière sauvegarde à ${heureDe(sauvegarde.heure)}. ` : ''}Chaque vente, chaque dépense est gardée toute seule, même sans internet.{enLigne ? ' Elles partent aussi en ligne dès que le réseau est là.' : ''}</p>
         </div>
       ) : (
         <div className="rounded-2xl border border-alerte/50 bg-alerte/10 p-4">
@@ -97,12 +108,43 @@ export default function Sauvegarde({ allerA }) {
       <TestStockage test={test} lancer={lancerTest} />
 
       <h2 className="mb-1 mt-5 text-2xl font-bold tracking-tight">Une copie, au cas où</h2>
-      <p className="text-lg text-white/70">Si tu perds ou changes de téléphone, ou si tu vides ton navigateur, les données gardées ici disparaissent. Une copie les sauve.</p>
+      <p className="text-lg text-white/70">{enLigne ? 'Ton bar est déjà gardé en ligne. Un fichier te donne en plus une version à toi, rangée hors de BarPoint.' : 'Si tu perds ou changes de téléphone, ou si tu vides ton navigateur, les données gardées ici disparaissent. Une copie les sauve.'}</p>
       <p className={`mt-2 text-lg font-semibold ${age === null || age >= 7 ? 'text-braise' : 'text-argent'}`}>{age === null ? 'Tu n’as pas encore fait de copie.' : age === 0 ? 'Dernière copie : aujourd’hui.' : `Dernière copie : le ${jourDe(etat.derniereCopie)} (il y a ${age} jour${age > 1 ? 's' : ''}).`}</p>
       <Bouton brille className="mt-3" onClick={copie}>Télécharger une copie</Bouton>
       <p className="mt-1 text-base text-white/55">Un fichier. Envoie-le-toi par WhatsApp ou e-mail pour le garder ailleurs.</p>
       <input ref={fichier} type="file" accept=".json,application/json" className="hidden" onChange={choisirFichier} aria-label="Choisir un fichier de sauvegarde" />
-      <Bouton variante="neutre" className="mt-3" onClick={() => fichier.current?.click()}>Restaurer une copie</Bouton>
+      {!enLigne && <Bouton variante="neutre" className="mt-3" onClick={() => fichier.current?.click()}>Restaurer une copie</Bouton>}
+
+      <h2 className="mb-1 mt-6 text-2xl font-bold tracking-tight">Copie automatique</h2>
+      <p className="text-lg text-white/70">
+        {freq === 'jamais'
+          ? 'Désactivée : aucune copie automatique, aucun rappel. Pense à télécharger une copie toi-même.'
+          : enLigne
+            ? 'Ton bar est en ligne : le serveur garde déjà tout. Ce réglage te rappelle seulement, à cette fréquence, de télécharger un fichier.'
+            : `Le téléphone garde tout seul une copie de ton bar à cette fréquence (les ${MAX_COPIES} dernières). Elle te sauve d’une fausse manœuvre. Elle ne te sauve pas si le téléphone est perdu ou vidé : pour ça, télécharge aussi un fichier. L’accueil te le rappelle à la même fréquence.`}
+      </p>
+      <div role="radiogroup" aria-label="Fréquence de la copie automatique" className="mt-3 grid grid-cols-2 gap-2">
+        {FREQUENCES.map((f) => (
+          <button key={f.id} role="radio" aria-checked={freq === f.id} onClick={() => choisirFrequence(f.id)}
+            className={`min-h-12 rounded-xl border-2 px-3 text-lg font-bold active:scale-95 ${freq === f.id ? 'border-braise bg-braise/15 text-white' : 'border-white/15 bg-white/5 text-white/70'}`}>
+            {f.label}
+          </button>
+        ))}
+      </div>
+      {!enLigne && freq !== 'jamais' && (
+        <div className="mt-3 rounded-2xl border border-white/10 bg-white/[0.03] p-3" data-testid="copies-auto">
+          <div className="text-xl font-bold">Copies gardées sur ce téléphone</div>
+          {copies.length === 0 && <p className="text-lg text-white/65">Aucune pour l’instant. La première arrive dès que c’est l’heure.</p>}
+          <ul className="mt-1 divide-y divide-white/10">
+            {copies.map((c) => (
+              <li key={c.id} className="flex items-center justify-between gap-2 py-2">
+                <span className="min-w-0 text-lg text-white/80"><span className="first-letter:uppercase">{quand(c.le)}</span><span className="block text-base text-white/55">{c.serveurs} serveur{c.serveurs > 1 ? 's' : ''}</span></span>
+                <button onClick={() => { const r = diagnostiquerSauvegarde(c.texte); if (r.etat) setRestaure(r); else dispatch({ type: 'TOAST', texte: 'Cette copie est abîmée.', ton: 'erreur' }) }} className="btn-verre min-h-11 shrink-0 rounded-xl px-3 text-lg font-semibold active:scale-95" aria-label={`Restaurer la copie du ${quand(c.le)}`}>Restaurer</button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       <h2 className="mb-1 mt-6 text-2xl font-bold tracking-tight">Nom du bar</h2>
       <div className="flex gap-2">
@@ -111,10 +153,14 @@ export default function Sauvegarde({ allerA }) {
       </div>
 
       <div className="mt-6 rounded-2xl border border-white/10 bg-white/[0.03] p-3 text-lg text-white/65">
-        <b className="text-white/85">Ce que ça ne fait pas :</b> les données restent sur ce téléphone. Un deuxième téléphone ne voit pas les mêmes chiffres, et personne d'autre ne peut se connecter. Pour ça, il faudrait un serveur en ligne.
+        {enLigne ? (
+          <><b className="text-white/85">Ton bar est en ligne :</b> ses données sont gardées sur le serveur, en Europe, et sur ce téléphone. Un autre téléphone connecté au même compte voit les mêmes chiffres (Menu, Compte et synchronisation).</>
+        ) : (
+          <><b className="text-white/85">Ce que ça ne fait pas :</b> les données restent sur ce téléphone. Un deuxième téléphone ne voit pas les mêmes chiffres, et personne d'autre ne peut se connecter. Pour garder ton bar en ligne et le suivre depuis plusieurs téléphones : Menu, Compte et synchronisation.</>
+        )}
       </div>
 
-      <Bouton variante="fantome" className="mt-4 text-[#ff7b7b]" onClick={() => setFeuille('demo')}>Tout effacer et revenir à la démo</Bouton>
+      {!enLigne && <Bouton variante="fantome" className="mt-4 text-[#ff7b7b]" onClick={() => setFeuille('demo')}>Tout effacer et revenir à la démo</Bouton>}
       {feuille === 'demo' && (
         <Feuille titre="Tout effacer ?" onFermer={() => setFeuille(null)}>
           <p className="text-lg text-white/75">Toutes les ventes, le stock, les serveurs et l'historique de {etat.nomBar} seront effacés de ce téléphone. {age === null ? 'Tu n’as fait aucune copie.' : ''}</p>

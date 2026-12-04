@@ -437,6 +437,18 @@ const payer = (e, who, lignes, pay = 'especes', extra = {}) => { e = prise(e, wh
   T('P6', 'Le même nom (majuscules, espaces) retrouve la fiche : pas de doublon', 'toujours 1 fournisseur, 2 produits liés', `${fz.fournisseurs.length} / ${fz.produits.filter((p) => p.fournisseurId === f1.id).length}`, fz.fournisseurs.length === 1 && fz.produits.filter((p) => p.fournisseurId === f1.id).length === 2)
   const sans = run(etatVide('Bar G'), { type: 'PRODUIT_SAUVER', heure: '10:00', produit: { ...prod, fournisseurNom: '   ' } })
   T('P7', 'Un nom vide ne crée aucun fournisseur', '0 fournisseur', String(sans.fournisseurs.length), sans.fournisseurs.length === 0)
+// ---- Copie automatique : fréquences et échéances ----
+{
+  const h = (j, hh = 10) => new Date(2026, 5, j, hh, 0, 0).getTime()
+  T('CA1', 'Jamais : jamais de copie due', 'false', String(M.copieDue('jamais', null, h(10))), M.copieDue('jamais', null, h(10)) === false)
+  T('CA2', 'Première fois : copie due tout de suite', 'true', String(M.copieDue('semaine', null, h(10))), M.copieDue('semaine', null, h(10)) === true)
+  T('CA3', 'Chaque jour : pas deux fois le même jour', 'false', String(M.copieDue('jour', h(10, 8), h(10, 23))), M.copieDue('jour', h(10, 8), h(10, 23)) === false)
+  T('CA4', 'Chaque jour : due dès le lendemain, même 1 h plus tard', 'true', String(M.copieDue('jour', h(10, 23), h(11, 0))), M.copieDue('jour', h(10, 23), h(11, 0)) === true)
+  T('CA5', 'Chaque semaine : pas due après 6 jours, due après 7', 'false puis true', `${M.copieDue('semaine', h(1), h(7))} puis ${M.copieDue('semaine', h(1), h(8))}`, M.copieDue('semaine', h(1), h(7)) === false && M.copieDue('semaine', h(1), h(8)) === true)
+  T('CA6', 'Chaque mois : pas due après 29 jours, due après 30', 'false puis true', `${M.copieDue('mois', h(1), h(30))} puis ${M.copieDue('mois', h(1), h(31))}`, M.copieDue('mois', h(1), h(30)) === false && M.copieDue('mois', h(1), h(31)) === true)
+  T('CA7', 'Une fréquence inconnue revient à « semaine »', 'semaine', M.frequenceValide('n’importe quoi'), M.frequenceValide('n’importe quoi') === 'semaine')
+  T('CA8', 'Rappel de fichier : jamais = aucun rappel ; sinon selon la fréquence', 'false / true / false', `${M.rappelFichierDu('jamais', null, h(10))} / ${M.rappelFichierDu('jour', h(1), h(10))} / ${M.rappelFichierDu('semaine', h(8), h(10))}`, M.rappelFichierDu('jamais', null, h(10)) === false && M.rappelFichierDu('jour', h(1), h(10)) === true && M.rappelFichierDu('semaine', h(8), h(10)) === false)
+}
 }
 console.log('\nRÉSUMÉ', res.filter((r) => r.ok).length, 'conformes /', res.length)
 import { writeFileSync } from 'node:fs'; writeFileSync('tests-result.json', JSON.stringify(res, null, 1))

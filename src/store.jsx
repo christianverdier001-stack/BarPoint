@@ -14,6 +14,7 @@ import { depot } from './donnees/depot.js'
 import { client } from './donnees/clientSupabase.js'
 import { creerNuage, lireConfig, ecrireConfig, avecEcran } from './donnees/nuage.js'
 import { raisonLisible } from './donnees/depotSupabase.js'
+import { copierSiDue } from './donnees/copiesAuto.js'
 
 export * from './domaine/index.js'
 export const testerStockage = () => depot.tester()
@@ -133,6 +134,18 @@ export function StoreProvider({ children }) {
     document.addEventListener('visibilitychange', visible)
     return () => { clearInterval(t); document.removeEventListener('visibilitychange', visible) }
   }, [couper])
+
+  // Copie automatique du téléphone (bar local seulement : un bar en ligne est déjà gardé par le serveur).
+  // Vérifiée à l'ouverture, toutes les minutes et au retour sur l'app ; elle ne fait rien tant que ce n'est pas l'heure.
+  useEffect(() => {
+    if (N) return
+    const faire = () => { if (ref.current.reel) copierSiDue(ref.current) }
+    faire()
+    const t = setInterval(faire, 60000)
+    const visible = () => { if (document.visibilityState === 'visible') faire() }
+    document.addEventListener('visibilitychange', visible)
+    return () => { clearInterval(t); document.removeEventListener('visibilitychange', visible) }
+  }, [N])
 
   // La façade : c'est ici, et nulle part ailleurs, qu'un geste reçoit son identifiant unique et sa date.
   // Un écran qui veut pouvoir réessayer le même geste garde l'objet action et le renvoie tel quel (même opId : une seule opération).
