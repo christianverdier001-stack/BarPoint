@@ -13,6 +13,10 @@ const T = (n, ok, i='') => { res.push(ok); console.log(`${ok?'OK   ':'ECHEC'} ${
   // fermer l'intro éventuelle
   for (const n of ['Passer']) { const bt = page.getByRole('button', { name: n }).first(); if (await bt.count()) { await bt.click().catch(()=>{}); await page.waitForTimeout(250) } }
   t = await txt()
+  const JOURS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'], MOIS = ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre']
+  const auj = new Date(), attendue = `${JOURS[auj.getDay()]} ${auj.getDate()} ${MOIS[auj.getMonth()]}`
+  T('Démo : la date affichée est celle d’aujourd’hui (pas une date figée)', t.includes(attendue) && !/Mardi 1 Décembre/.test(t), attendue)
+  t = await txt()
   const nav = async (n) => { await page.getByRole('navigation', { name: 'Menu principal' }).getByRole('button', { name: n }).click(); await page.waitForTimeout(300) }
   for (const o of ['Caisse','Équipe','Stock','Point du Soir','Accueil']) { await nav(o) }
   T('Démo : 5 onglets s’ouvrent', true)

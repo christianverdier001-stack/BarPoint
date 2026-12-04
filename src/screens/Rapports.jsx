@@ -71,12 +71,12 @@ export default function Rapports({ allerA }) {
   const large = useEcranLarge()
 
   // toutes les soirées, ce soir compris : la démo a un faux historique, le vrai bar a ses soirées clôturées
-  const aujourdhui = etat.reel ? isoJour() : '2026-12-01'
+  const aujourdhui = isoJour()
   const jours = useMemo(() => {
     const passees = etat.reel ? joursArchive(etat.archive) : HISTORIQUE
     // une fois clôturée, la soirée est déjà dans l'archive : on ne la compte pas deux fois
     const ceSoir = etat.reel && etat.cloture ? [] : [
-      { iso: aujourdhui, date: etat.reel ? libelleJour() : 'Mar 1 Déc', vendu: calc.totalVendu, momo: calc.momoRecu, cout: calc.coutMarchandises, depenses: calc.totalDepenses, benefice: calc.benefice, manque: 0, enCours: !etat.cloture },
+      { iso: aujourdhui, date: libelleJour(), vendu: calc.totalVendu, momo: calc.momoRecu, cout: calc.coutMarchandises, depenses: calc.totalDepenses, benefice: calc.benefice, manque: 0, enCours: !etat.cloture },
     ]
     return [
       ...passees.map((h) => ({ ...h, benefice: h.benefice ?? h.vendu - h.cout - h.depenses })),

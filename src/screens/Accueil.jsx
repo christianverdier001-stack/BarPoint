@@ -50,7 +50,7 @@ export default function Accueil({ allerA }) {
       <div className="mb-3 flex items-center justify-between">
         <div>
           <h1 className="text-[19px] font-bold leading-tight tracking-tight">Bonsoir</h1>
-          <div className="text-lg text-white/60">{etat.reel ? dateLongue() : 'Mardi 1 Décembre'}</div>
+          <div className="text-lg text-white/60">{dateLongue()}</div>
         </div>
         <span className={`rounded-full border px-3 py-1 text-base font-semibold ${etat.cloture ? 'border-white/20 text-white/70' : 'border-argent/40 bg-argent/10 text-argent'}`}>
           {etat.cloture ? 'Soirée clôturée' : '● Soirée en cours'}

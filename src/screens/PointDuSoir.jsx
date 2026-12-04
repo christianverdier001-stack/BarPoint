@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import Motif from '../components/Motif.jsx'
 import { useStore } from '../store.jsx'
-import { DATE_DU_JOUR } from '../data'
 import { Carte, Bouton, Feuille, Titre } from '../components/ui.jsx'
 import Braises from '../components/Braises.jsx'
 import Remise from '../components/Remise.jsx'
@@ -18,7 +17,7 @@ function Bilan({ onFermer }) {
       <Braises densite={30} />
       <div className="relative z-10 flex flex-1 flex-col justify-center overflow-y-auto px-6 py-6 text-center">
         <div className="entre mx-auto mb-3 inline-flex items-center gap-2 rounded-full border border-argent/50 bg-argent/15 px-4 py-1.5 text-lg font-bold text-argent">
-          ✓ Soirée clôturée · {etat.reel ? new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }) : DATE_DU_JOUR}
+          ✓ Soirée clôturée · {new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}
         </div>
         <div className="entre text-xl font-bold uppercase tracking-[0.18em] text-white/70" style={{ animationDelay: '0.1s' }}>
           Bénéfice réel
@@ -57,7 +56,7 @@ function Bilan({ onFermer }) {
 
 export default function PointDuSoir({ allerA }) {
   const { etat, calc, dispatch } = useStore()
-  const dateJour = etat.reel ? new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }) : DATE_DU_JOUR
+  const dateJour = new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })
   const [confirmer, setConfirmer] = useState(false)
   const [bilan, setBilan] = useState(false)
   const [corriger, setCorriger] = useState(false)

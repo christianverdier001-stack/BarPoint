@@ -5,7 +5,6 @@ export const BAR = {
   type: 'Bar-Restau',
 }
 
-export const DATE_DU_JOUR = '1 Décembre'
 export const BOUTEILLES_PAR_CASIER = 12
 export const SEUIL_ALERTE = 2 * BOUTEILLES_PAR_CASIER // moins de 2 casiers
 
@@ -147,7 +146,9 @@ function fabriquerHistorique() {
   const liste = []
   let graine = 7
   const hasard = () => { graine = (graine * 16807) % 2147483647; return graine / 2147483647 }
-  const debut = new Date(2026, 9, 1) // 1er octobre
+  // l'historique de démonstration se termine toujours HIER : la démo suit la vraie date
+  const auj = new Date()
+  const debut = new Date(auj.getFullYear(), auj.getMonth(), auj.getDate() - 61)
   for (let i = 0; i < 61; i++) {
     const d = new Date(debut.getFullYear(), debut.getMonth(), debut.getDate() + i)
     const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
