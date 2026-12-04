@@ -39,7 +39,7 @@ Les « coupures » du test navigateur sont simulées en refusant les requêtes v
 5. **Pas de test sur vrai Android, ni sur réseau 2G/3G réel.** Seulement Chromium émulé.
 6. **Le plan gratuit Supabase met le projet en pause après environ une semaine sans activité** : pas acceptable pour un vrai bar (Pro environ 25 $/mois).
 7. « Confirm email » est désactivé pour les tests : à **réactiver** avant de vrais gérants.
-8. L'hébergement (Vercel / Netlify) n'est pas créé. Ouvrir le fichier HTML directement (`file://`) est déconseillé : Chromium y perd parfois le stockage du téléphone, ce qui casse aussi la copie locale et la file.
+8. L'hébergement Vercel n'est pas encore relié au dépôt. Ouvrir le fichier HTML directement (`file://`) est déconseillé : Chromium y perd parfois le stockage du téléphone, ce qui casse aussi la copie locale et la file.
 9. Le déplacement d'un bar vers un autre téléphone se fait en se connectant : la file non envoyée d'un téléphone ne suit pas.
 
 ## Ménage à faire à la main

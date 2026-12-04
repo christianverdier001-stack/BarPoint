@@ -1,4 +1,4 @@
-# En-têtes de sécurité et de cache (lus par Netlify et Cloudflare Pages ; les tests les appliquent aussi, voir tests/serveur.py).
+# En-têtes de sécurité et de cache (lus par Netlify et Cloudflare Pages ; pour Vercel, c.est vercel.json ; les tests les appliquent aussi, voir tests/serveur.py).
 # La politique de contenu n'autorise QUE : l'app elle-même et le projet Supabase de BarPoint. Rien d'autre ne peut s'exécuter ni recevoir de données.
 /*
   Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://pjugenjfdrsdnwdflcch.supabase.co; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'

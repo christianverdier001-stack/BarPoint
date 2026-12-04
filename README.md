@@ -13,7 +13,7 @@ npm run dev        # développement
 npm run build      # fabrique dist/ en plusieurs fichiers : c'est ce que publie l'hébergeur (installable, hors ligne)
 npm run html       # UN seul fichier HTML (BarPoint-page.html), pour l'envoyer ou l'ouvrir directement
 ```
-Hébergement prévu : Netlify (`netlify.toml`, en-têtes dans `public/_headers`). Variables : `VITE_SUPABASE_URL` et `VITE_SUPABASE_KEY` (voir `.env.example`).
+Hébergement : Vercel (`vercel.json`, en-têtes aussi dans `public/_headers` pour les tests et les autres hébergeurs ; `node tests/verif-entetes.mjs` vérifie qu'ils sont d'accord). Variables : `VITE_SUPABASE_URL` et `VITE_SUPABASE_KEY` (voir `.env.example`).
 
 ## Où est quoi
 ```
