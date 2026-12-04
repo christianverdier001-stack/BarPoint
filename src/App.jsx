@@ -1,0 +1,175 @@
+import { useState } from 'react'
+import { useStore } from './store.jsx'
+import Accueil from './screens/Accueil.jsx'
+import Caisse from './screens/Caisse.jsx'
+import Equipe from './screens/Equipe.jsx'
+import ServeurDetail from './screens/ServeurDetail.jsx'
+import Stock from './screens/Stock.jsx'
+import PointDuSoir from './screens/PointDuSoir.jsx'
+import Depenses from './screens/Depenses.jsx'
+import Menu from './screens/Menu.jsx'
+import Produits from './screens/Produits.jsx'
+import Rapports from './screens/Rapports.jsx'
+import Promotions from './screens/Promotions.jsx'
+import CaisseGerant from './screens/CaisseGerant.jsx'
+import MobileMoney from './screens/MobileMoney.jsx'
+import Fournisseurs from './screens/Fournisseurs.jsx'
+import Personnel from './screens/Personnel.jsx'
+import Ardoise from './screens/Ardoise.jsx'
+import Sauvegarde from './screens/Sauvegarde.jsx'
+import Reglages from './screens/Reglages.jsx'
+import Historique from './screens/Historique.jsx'
+import Pitch from './screens/Pitch.jsx'
+import Offre from './screens/Offre.jsx'
+import { IconeAccueil, IconeCaisse, IconeServeurs, IconeStock, IconeSoir, IconeMenu, Logo } from './components/ui.jsx'
+import { fcfa } from './utils'
+import { BAR } from './data'
+
+const ONGLETS = [
+  { id: 'accueil', nom: 'Accueil', Icone: IconeAccueil },
+  { id: 'caisse', nom: 'Caisse', Icone: IconeCaisse },
+  { id: 'equipe', nom: 'Équipe', Icone: IconeServeurs },
+  { id: 'stock', nom: 'Stock', Icone: IconeStock },
+  { id: 'point', nom: 'Point du Soir', Icone: IconeSoir },
+]
+// sous-pages : l'onglet qui reste allumé
+const PARENT = { serveur: 'equipe', depenses: 'point' }
+
+export default function App() {
+  const { etat, calc, dispatch } = useStore()
+  const [nav, setNav] = useState({ ecran: 'accueil', id: null, retour: null })
+  const allerA = (ecran, id = null, retour = null) => setNav({ ecran, id, retour })
+  const { ecran } = nav
+  const onglet = PARENT[ecran] || ecran
+
+  return (
+    <div className="fond-ecran flex h-full w-full items-center justify-center md:p-4">
+      <div className="fond-app relative flex h-full w-full max-w-md flex-col overflow-hidden md:max-h-[900px] md:rounded-[44px] md:border md:border-white/10 md:shadow-[0_40px_120px_-20px_rgba(0,0,0,0.9)]">
+        <header className="shrink-0 px-4 pb-2 pt-3">
+          <div className="flex items-center justify-between gap-2">
+            <button onClick={() => allerA('accueil')} className="flex items-center gap-1.5 text-[14px] font-bold leading-tight tracking-tight">
+              <Logo taille={24} /> BarPoint
+            </button>
+            <div className="flex items-center gap-2">
+              <button onClick={() => dispatch({ type: 'OUVRIR_OFFRE' })} className="btn-braise brille min-h-10 shrink-0 rounded-full px-4 text-lg font-bold active:scale-95">
+                Je veux ça
+              </button>
+              <button aria-label="Menu" onClick={() => allerA('menu')} className={`btn-verre flex h-10 w-10 items-center justify-center rounded-full active:scale-95 ${['menu', 'produits', 'promotions', 'rapports', 'reglages', 'caissegerant', 'momo', 'fournisseurs', 'personnel', 'ardoise', 'sauvegarde', 'historique'].includes(ecran) && nav.retour !== 'point' ? 'text-braise' : ''}`}>
+                <IconeMenu />
+              </button>
+            </div>
+          </div>
+          <div className="mt-0.5 flex items-center gap-2 text-base text-white/55">
+            {!etat.reel && <span className="shrink-0 rounded-md border border-white/20 px-1.5 text-sm font-bold tracking-wider text-white/60">DÉMO</span>}
+            <span className="truncate font-semibold text-white/75">{etat.nomBar}</span>
+          </div>
+          {etat.typeBar && <div className="text-sm text-white/45">{etat.typeBar}</div>}
+        </header>
+
+        {etat.correction && ecran !== 'point' && (
+          <button onClick={() => allerA('point')} className="mx-4 mb-2 flex min-h-10 shrink-0 items-center justify-between gap-2 rounded-xl border border-braise/60 bg-braise/15 px-3 text-left text-base font-semibold text-braise">
+            <span className="min-w-0 truncate">Correction de soirée ouverte : {etat.correction.motif}</span>
+            <span className="shrink-0">Terminer ›</span>
+          </button>
+        )}
+        <main className="flex min-h-0 flex-1 flex-col">
+          {ecran === 'accueil' && <Accueil allerA={allerA} />}
+          {ecran === 'caisse' && <Caisse key={nav.id || 'prise'} initial={nav.id} allerA={allerA} />}
+          {ecran === 'equipe' && <Equipe allerA={allerA} />}
+          {ecran === 'serveur' && <ServeurDetail key={nav.id} serveurId={nav.id} allerA={allerA} />}
+          {ecran === 'stock' && <Stock allerA={allerA} />}
+          {ecran === 'point' && <PointDuSoir allerA={allerA} />}
+          {ecran === 'depenses' && <Depenses allerA={allerA} retour={nav.retour} />}
+          {ecran === 'menu' && <Menu allerA={allerA} />}
+          {ecran === 'produits' && <Produits allerA={allerA} />}
+          {ecran === 'rapports' && <Rapports allerA={allerA} />}
+          {ecran === 'sauvegarde' && <Sauvegarde allerA={allerA} />}
+          {ecran === 'ardoise' && <Ardoise key={nav.id || 'liste'} allerA={allerA} id={nav.id} />}
+          {ecran === 'personnel' && <Personnel key={nav.id || 'liste'} allerA={allerA} id={nav.id} />}
+          {ecran === 'fournisseurs' && <Fournisseurs key={nav.id || 'liste'} allerA={allerA} id={nav.id} />}
+          {ecran === 'momo' && <MobileMoney allerA={allerA} retour={nav.retour} />}
+          {ecran === 'caissegerant' && <CaisseGerant allerA={allerA} retour={nav.retour} />}
+          {ecran === 'promotions' && <Promotions key={nav.id || 'liste'} allerA={allerA} initial={nav.id} />}
+          {ecran === 'reglages' && <Reglages allerA={allerA} />}
+          {ecran === 'historique' && <Historique allerA={allerA} />}
+        </main>
+
+        <nav className="verre mx-3 mb-3 mt-1 grid shrink-0 grid-cols-5 gap-0.5 rounded-[22px] p-1.5 shadow-[0_10px_40px_-8px_rgba(0,0,0,0.9)]" aria-label="Menu principal">
+          {ONGLETS.map(({ id, nom, Icone }) => {
+            const actif = onglet === id
+            return (
+              <button
+                key={id}
+                onClick={() => allerA(id)}
+                aria-current={actif ? 'page' : undefined}
+                className={`relative flex min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-2xl px-0.5 text-[11px] font-semibold leading-tight transition ${
+                  actif ? 'bg-braise/15 text-braise shadow-[0_0_24px_-6px_rgba(255,122,0,0.7)_inset]' : 'text-white/55'
+                }`}
+              >
+                <span className="relative">
+                  <Icone />
+                  {id === 'caisse' && calc.nbOuvertes > 0 && (
+                    <span className="absolute -right-3 -top-2 flex h-5 min-w-5 items-center justify-center rounded-full bg-braise px-1 text-xs font-bold text-fond">{calc.nbOuvertes}</span>
+                  )}
+                  {id === 'stock' && calc.nbAlertes > 0 && (
+                    <span className="absolute -right-3 -top-2 flex h-5 min-w-5 items-center justify-center rounded-full bg-alerte px-1 text-xs font-bold text-white">{calc.nbAlertes}</span>
+                  )}
+                </span>
+                <span className="text-center">{nom}</span>
+              </button>
+            )
+          })}
+        </nav>
+
+        {etat.toast && (
+          <div className="pointer-events-none absolute inset-x-4 top-20 z-[70] flex justify-center">
+            <div
+              key={etat.toast.id}
+              className={`apparait rounded-2xl px-5 py-3 text-center text-xl font-bold shadow-2xl ${
+                etat.toast.ton === 'erreur' ? 'bg-alerte text-white' : etat.toast.ton === 'ok' ? 'bg-argent text-fond' : 'bg-white text-fond'
+              }`}
+            >
+              {etat.toast.texte}
+            </div>
+          </div>
+        )}
+
+        {etat.succes && (
+          <button
+            onClick={() => dispatch({ type: 'FERMER_SUCCES' })}
+            className="absolute inset-0 z-[65] flex flex-col items-center justify-center gap-3 px-6 text-center"
+            style={{ background: 'radial-gradient(70% 50% at 50% 40%, #1fb457, #0b4d24 75%, #07210f)' }}
+          >
+            <div className="relative flex h-28 w-28 items-center justify-center">
+              <span className="onde absolute inset-0 rounded-full bg-white/40" />
+              <span className="onde absolute inset-0 rounded-full bg-white/30" style={{ animationDelay: '0.45s' }} />
+              <div className="pop relative flex h-28 w-28 items-center justify-center rounded-full bg-white shadow-[0_0_60px_rgba(255,255,255,0.5)]">
+                <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="#16a34a" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round">
+                  <path className="trace" d="M5 12.5l4.5 4.5L19 7.5" />
+                </svg>
+              </div>
+            </div>
+            <div className="entre text-3xl font-bold text-white">Encaissé !</div>
+            <div className="entre chiffres text-[29px] font-bold leading-none text-white" style={{ animationDelay: '0.08s' }}>
+              {fcfa(etat.succes.total)}
+            </div>
+            <div className="entre text-2xl font-bold text-white/90" style={{ animationDelay: '0.16s' }}>
+              {etat.succes.serveur} · {etat.succes.paiement}
+            </div>
+            {etat.succes.retourne && (
+              <div className="entre rounded-xl bg-black/25 px-4 py-2 text-lg font-semibold text-white" style={{ animationDelay: '0.2s' }}>
+                Retourné au stock : {etat.succes.retourne}
+              </div>
+            )}
+            <div className="entre mt-2 rounded-full bg-black/25 px-5 py-2 text-xl font-bold text-white" style={{ animationDelay: '0.24s' }}>
+              Aujourd'hui : {fcfa(calc.totalVendu)}
+            </div>
+          </button>
+        )}
+
+        {etat.offre && <Offre />}
+        {etat.intro && <Pitch />}
+      </div>
+    </div>
+  )
+}

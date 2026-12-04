@@ -1,0 +1,40 @@
+// Outils communs aux tests de la base : connexion locale, « agir comme tel utilisateur », enregistrement des résultats.
+import pg from 'pg'
+import { randomUUID } from 'node:crypto'
+import { writeFileSync } from 'node:fs'
+export { randomUUID }
+export const pool = new pg.Pool({ max: 40 })
+export const admin = (sql, params) => pool.query(sql, params)
+export const resultats = []
+export const T = (id, titre, attendu, observe, ok) => {
+  resultats.push({ id, titre, attendu, observe, ok: !!ok })
+  console.log(`${ok ? 'OK   ' : 'ECHEC'} ${id} ${titre}\n      attendu : ${attendu}\n      observé : ${observe}`)
+}
+export const bilan = (nom) => {
+  const bons = resultats.filter((r) => r.ok).length
+  console.log(`\nRÉSUMÉ ${nom} : ${bons} conformes / ${resultats.length}`)
+  try { writeFileSync(`resultat-${nom}.json`, JSON.stringify(resultats, null, 1)) } catch { /* rien */ }
+  return bons === resultats.length
+}
+// Exécute du SQL « comme » l'API de Supabase : rôle authenticated + jeton avec l'identifiant de l'utilisateur. uid = null : rôle anon.
+export async function req(uid, sql, params = [], role = uid ? 'authenticated' : 'anon') {
+  const c = await pool.connect()
+  try {
+    await c.query('begin')
+    await c.query(`set local role ${role}`)
+    await c.query("select set_config('request.jwt.claims', $1, true)", [JSON.stringify(uid ? { sub: uid, role } : { role })])
+    const r = await c.query(sql, params)
+    await c.query('commit')
+    return { rows: r.rows, n: r.rowCount }
+  } catch (e) {
+    try { await c.query('rollback') } catch { /* rien */ }
+    return { error: { code: e.code, message: e.message } }
+  } finally { c.release() }
+}
+export const creerUtilisateur = async (nom) => { const id = randomUUID(); await admin('insert into auth.users (id, email) values ($1, $2)', [id, `${nom}-${id.slice(0, 6)}@exemple.test`]); return id }
+export const creerBar = async (uid, nom = 'Bar test') => { const r = await req(uid, 'select public.creer_etablissement($1, $2) as id', [nom, 'Bar-Restau']); if (r.error) throw new Error(r.error.message); return r.rows[0].id }
+export const ajouterMembre = (uid, eid, role) => admin('insert into public.adhesion (utilisateur, etablissement_id, role) values ($1, $2, $3)', [uid, eid, role])
+export const envoyer = (uid, eid, type, charge = {}, id = randomUUID(), role) =>
+  req(uid, 'insert into public.operation (id, etablissement_id, type, charge, saisi_le) values ($1, $2, $3, $4, $5)', [id, eid, type, JSON.stringify(charge), new Date().toISOString()], role).then((r) => ({ ...r, id }))
+export const compter = async (eid, filtre = '') => Number((await admin(`select count(*) n from public.operation where etablissement_id = $1 ${filtre}`, [eid])).rows[0].n)
+export const code = (r) => (r.error ? `${r.error.code}:${r.error.message.split('\n')[0].slice(0, 70)}` : 'accepté')

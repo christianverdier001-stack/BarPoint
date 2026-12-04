@@ -1,0 +1,14 @@
+# dépendances et fichiers fabriqués : ils se refont avec « npm install » et « npm run build »
+node_modules/
+dist/
+BarPoint.html
+BarPoint-page.html
+
+# secrets : JAMAIS dans GitHub
+.env
+.env.*
+!.env.example
+
+# bruit
+*.log
+.DS_Store

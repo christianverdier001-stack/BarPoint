@@ -1,2 +1,54 @@
-# BarPoint
-Gestion de Bar
+# BarPoint (maquette)
+
+Application pour les bars du Bénin : prises de commande, encaissements (espèces, MTN MoMo, Moov Money, Celtiis Cash), stock, ardoise, caisse du gérant, clôture de soirée. En français, en FCFA.
+
+**État honnête :** l'application marche entièrement dans le téléphone. Il n'y a ni comptes, ni synchronisation entre appareils, ni mode hors ligne testé. Le mode démo n'écrit rien ; le « vrai bar » est gardé dans le navigateur (localStorage).
+Une base de données (PostgreSQL / Supabase) est **écrite et testée sur un PostgreSQL local**, mais **pas branchée** dans l'application et **jamais essayée sur un vrai projet Supabase**.
+
+**Ouvre l'application par un lien https (hébergement), pas comme un fichier.** En mode fichier local (`file://`), le navigateur de test a perdu les données au rechargement environ une fois sur trois. Pas vérifié sur un vrai Android.
+
+## Lancer
+```
+npm install
+npm run dev        # développement
+npm run build      # fabrique dist/index.html (un seul fichier)
+npm run html       # idem + BarPoint-page.html
+```
+Hébergement : le dossier à publier est `dist/` (commande de build : `npm run build`). Pas encore essayé sur Vercel.
+
+## Où est quoi
+```
+src/
+  domaine/     Les règles du bar et les calculs. Purs : pas de React, pas de réseau, pas de stockage.
+    reducteur.js  chaque geste (PRISE, ENCAISSER, CLÔTURER...) transforme l'état
+    calcul.js     tous les chiffres, à un seul endroit
+    outils.js     prix, stock, caisse, ardoise, identifiants
+    etat.js       état de départ (démo) et bar vide
+    sauvegarde.js format et vérification d'une sauvegarde
+    droits.js     qui (gérant, serveur) peut faire quel geste
+    journal.js    un geste devient une ligne du journal, et inversement
+  donnees/     D'où viennent et où vont les données.
+    depot.js      LE point de choix (contrat documenté dans le fichier)
+    depotLocal.js le téléphone (localStorage) : le seul dépôt utilisé aujourd'hui
+    depotSupabase.js la base (journal d'opérations) : écrit et testé sur PostgreSQL local, PAS branché
+  store.jsx    Le lien entre l'interface et le dépôt (composant React).
+  screens/, components/   L'interface. Elle passe par useStore() et dispatch().
+  config.js    Réglages publics (numéro WhatsApp des demandes). Visible par tous : aucun secret ici.
+supabase/migrations/   La base : tables, droits, règles d'accès, journal non modifiable.
+                       `...droits.sql` est GÉNÉRÉ depuis src/domaine/droits.js (npm run base:generer / base:verifier).
+tests/         Les tests (voir plus bas).
+```
+Brancher la base = un écran de connexion, la bibliothèque supabase-js, et un `StoreProvider` qui attend les réponses de la base. **Rien de tout ça n'est fait.**
+
+## Secrets
+Rien de secret dans le code. Voir `.env.example`. Les variables `VITE_...` sont publiques.
+
+## Tests
+Dans `tests/` (voir `tests/package.json`, `cd tests && npm ci`). Il faut avoir fait `npm install` et `npm run build` à la racine.
+```
+bash tests/lancer.sh          # 86 scénarios de logique + simulations aléatoires, sur domaine/ SEUL
+bash tests/lancer-ui.sh       # navigateur (Chromium, écran de téléphone), l'appli servie en HTTP local
+bash tests/lancer-base.sh     # la base, sur un PostgreSQL 16 local jetable (demande PostgreSQL 16 installé dans /usr/lib/postgresql/16/bin et un lancement en root, voir le script)
+bash tests/sabotage-base.sh   # prouve que les tests de la base savent échouer
+```
+Les tests de la base lancent leur propre PostgreSQL local : rien n'est envoyé à Supabase. Ils n'ont pas été lancés sur un vrai projet Supabase.

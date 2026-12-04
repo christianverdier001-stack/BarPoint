@@ -1,0 +1,31 @@
+// Formulaire « Je veux BarPoint » : il doit ouvrir WhatsApp avec le message prêt, vers le bon numéro, et ne rien promettre de plus.
+const { chromium } = require('playwright')
+const res = []
+const T = (nom, ok, info = '') => { res.push(ok); console.log(`${ok ? 'OK   ' : 'ECHEC'} ${nom}${info ? ' — ' + info : ''}`) }
+;(async () => {
+  const b = await chromium.launch()
+  const ctx = await b.newContext({ viewport: { width: 390, height: 844 } })
+  const page = await ctx.newPage()
+  const err = []; page.on('pageerror', (e) => err.push(e.message))
+  await page.goto('http://localhost:8765/index.html'); await page.waitForTimeout(600)
+  const passer = page.getByText(/passer/i).first(); if (await passer.count()) await passer.click().catch(() => {})
+  await page.waitForTimeout(300)
+  await page.evaluate(() => { window.__ouvert = []; window.open = (u, t, f) => { window.__ouvert.push([u, t, f]); return null } })
+  await page.getByRole('button', { name: /je veux/i }).first().click(); await page.waitForTimeout(300)
+  const avant = await page.locator('body').innerText()
+  T('Avant l’envoi : le texte ne promet pas un envoi automatique', /Rien n'est envoyé avant que tu appuies/i.test(avant) && !/C'est noté/i.test(avant))
+  await page.fill('#nom-maquis', 'Chez Maman Adèle'); await page.fill('#tel-whatsapp', '01 97 11 22 33')
+  await page.getByRole('button', { name: /Je veux BarPoint/ }).click(); await page.waitForTimeout(300)
+  const o = await page.evaluate(() => window.__ouvert)
+  T('WhatsApp est ouvert une seule fois', o.length === 1, `${o.length} appel(s)`)
+  const url = o[0]?.[0] || ''
+  T('Le numéro de destination est le bon (229 + 0196159994)', url.startsWith('https://wa.me/2290196159994?text='), url.slice(0, 40))
+  const msg = decodeURIComponent(url.split('text=')[1] || '')
+  T('Le message contient le nom du bar et le numéro saisi', msg.includes('Chez Maman Adèle') && msg.includes('01 97 11 22 33'), msg.replace(/\n/g, ' / '))
+  T('La fenêtre s’ouvre sans donner accès à l’application (noopener)', o[0]?.[2] === 'noopener')
+  const apres = await page.locator('body').innerText()
+  T('Après : on dit d’appuyer sur Envoyer dans WhatsApp, et un lien de secours existe', /Appuie sur « Envoyer » dans WhatsApp/.test(apres) && (await page.locator('a[href^="https://wa.me/2290196159994"]').count()) === 1)
+  T('Aucune erreur de page', err.length === 0, err.join(';'))
+  await b.close()
+  process.exit(res.every(Boolean) ? 0 : 1)
+})()

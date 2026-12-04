@@ -1,0 +1,84 @@
+// L’état de départ : la démo, et un vrai bar vide.
+import { ARDOISE_DEPART, BAR, CLIENTS_DEPART, COURBE_DEPART, DEPART, FACTURES_DEPART, FOURNISSEURS_DEPART, MOMO_DEPART, PERSONNEL_DEPART, PRODUITS, PROMOS_DEPART, REGLAGES_DEPART } from '../data'
+
+export const copie = (o) => JSON.parse(JSON.stringify(o))
+
+export function etatDepart() {
+  return {
+    ...copie({
+      serveurs: DEPART.serveurs,
+      ventes: DEPART.ventes,
+      stock: DEPART.stock,
+      depenses: DEPART.depenses,
+      panier: DEPART.panier,
+      journal: DEPART.journal,
+      mouvements: DEPART.mouvements,
+      courbe: COURBE_DEPART,
+      reglages: REGLAGES_DEPART,
+      produits: PRODUITS, // la carte : modifiable par le gérant
+      promos: PROMOS_DEPART,
+      commandesF: [], // commandes au fournisseur, en attente de livraison
+      caisse: DEPART.caisse,
+      momo: MOMO_DEPART, // paiements Mobile Money à vérifier
+      fournisseurs: FOURNISSEURS_DEPART,
+      clients: CLIENTS_DEPART, // les clients qui ont une ardoise
+      ardoise: ARDOISE_DEPART, // leurs dettes et leurs remboursements
+      personnel: PERSONNEL_DEPART, // le compte de chaque employé
+      presence: {}, // présent ou absent ce soir (sinon : présent s'il a travaillé)
+      factures: FACTURES_DEPART, // ce que le bar doit aux fournisseurs
+      momoControle: { mtn: null, moov: null, celtiis: null }, // ce que le gérant a vraiment reçu sur chaque compte
+    }),
+    inventaire: null, // dernier comptage
+    reel: false, // false = démo (rien n'est gardé), true = vrai bar (tout est gardé sur le téléphone)
+    nomBar: BAR.nom,
+    typeBar: BAR.type, // petite ligne sous le nom (démo)
+    archive: [], // une ligne par jour, calculée à partir des soirées gardées (c'est ce que lisent les Rapports)
+    soirees: [], // le détail complet de chaque soirée clôturée (tickets, dépenses, MoMo, caisse...)
+    traces: [], // journal permanent : annulations, corrections, décisions. Jamais effacé.
+    soireeId: null, // la soirée clôturée qui est encore affichée (corrigeable)
+    correction: null, // { motif, le, heure } tant que le gérant corrige une soirée clôturée
+    opsFaites: [], // les dernières opérations déjà appliquées : rejouer la même ne fait rien
+    seq: 0,
+    seqToast: 0,
+    derniereCopie: null, // date de la dernière copie de sauvegarde téléchargée
+    serveurId: null,
+    table: '', // table ou client de la prise en cours de saisie
+    cloture: false,
+    toast: null,
+    succes: null,
+    attention: 0,
+    intro: true,
+    offre: false,
+  }
+}
+
+// ---- Un vrai bar : on part de zéro (carte d'exemple sans prix d'achat, aucun serveur, aucun stock) ----
+export function etatVide(nomBar) {
+  const base = etatDepart()
+  return {
+    ...base,
+    serveurs: [],
+    ventes: {},
+    stock: Object.fromEntries(Object.keys(DEPART.stock).map((id) => [id, { recu: 0 }])),
+    depenses: [],
+    panier: {},
+    journal: [],
+    mouvements: [],
+    courbe: COURBE_DEPART.map((x) => ({ ...x, v: 0 })),
+    produits: PRODUITS.map(({ achat, fournisseurId, ...p }) => p),
+    promos: [],
+    caisse: { fond: 0, mouvements: [], comptage: null },
+    momo: [],
+    fournisseurs: [],
+    clients: [],
+    ardoise: [],
+    personnel: {},
+    factures: [],
+    commandesF: [],
+    intro: false,
+    reel: true,
+    nomBar: (nomBar || '').trim() || 'Mon bar',
+    typeBar: '',
+    archive: [],
+  }
+}

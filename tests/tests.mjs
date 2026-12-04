@@ -1,0 +1,373 @@
+import * as M from './store.bundle.mjs'
+const { reducteur: R, etatVide, etatDepart, lireSauvegarde, diagnostiquerSauvegarde, exporterSauvegarde, duClient, detailCaisse, resteDe, calculer, joursArchive } = M
+const H = { heure: '21:00' }
+let N = 0
+const LE0 = Date.UTC(2026, 11, 1, 20, 0) // 1er décembre 2026, 21h à Cotonou
+// comme la façade de l'app : chaque geste reçoit UN identifiant et UNE date, posés avant d'arriver au réducteur
+const res = []
+const T = (id, titre, attendu, observe, ok) => { res.push({ id, titre, attendu, observe, ok }); console.log(`${ok ? 'OK  ' : 'ECHEC'} ${id} ${titre}\n      attendu : ${attendu}\n      observé : ${observe}`) }
+const run = (e, ...acts) => acts.reduce((s, a) => { N++; return R(s, { ...H, opId: `op${N}`, le: LE0 + N * 1000, ...a }) }, e)
+const bar = () => { let e = etatVide('Test'); e = run(e, { type: 'AJOUTER_SERVEUR', nom: 'Jean', role: 'serveur' }, { type: 'AJOUTER_SERVEUR', nom: 'Mariam', role: 'serveuse' }); return e }
+const sid = (e, n) => e.serveurs.find((s) => s.nom === n).id
+const prise = (e, who, lignes, table = '') => {
+  e = run(e, { type: 'CHOISIR_SERVEUR', id: sid(e, who) })
+  // règle « pas de stock, pas de vente » : le bar de test reçoit juste ce qui manque, comme un gérant qui a rentré sa livraison
+  for (const [id, q] of Object.entries(lignes)) { const p = e.produits.find((x) => x.id === id); const manque = p?.stockId ? q - resteDe(e, id) : 0; if (manque > 0) e = run(e, { type: 'AJOUTER_CASIERS', id, casiers: Math.ceil(manque / (p.taille || 1)) }) }
+  for (const [id, q] of Object.entries(lignes)) e = run(e, { type: 'SET_QTE', id, qte: q })
+  if (table) e = run(e, { type: 'SET_TABLE', table })
+  return run(e, { type: 'PRISE' })
+}
+const ids = (e) => e.journal.map((j) => j.id)
+const sumPayee = (e, who) => e.journal.filter((j) => j.serveurId === sid(e, who) && j.statut === 'payee').reduce((t, j) => t + j.total, 0)
+
+// ---- Scénarios métier (les 30 du plan d'audit, rejoués sur le code corrigé) ----
+const payer = (e, who, lignes, pay = 'especes', extra = {}) => { e = prise(e, who, lignes); return run(e, { type: 'ENCAISSER_COMMANDE', id: e.journal[0].id, paiementId: pay, ...extra }) }
+{ // T1 espèces
+  let e = prise(bar(), 'Jean', { beninoise: 3 }) // 3 x 700
+  const id = e.journal[0].id
+  e = run(e, { type: 'ENCAISSER_COMMANDE', id, paiementId: 'especes' })
+  const v = e.ventes[sid(e, 'Jean')]
+  T('T1', 'Vente payée en espèces', 'espece=2100, momo=0, ticket payé, pas de ligne MoMo', `espece=${v.espece} momo=${v.momo} statut=${e.journal[0].statut} momoLignes=${e.momo.length}`, v.espece === 2100 && v.momo === 0 && e.journal[0].statut === 'payee' && e.momo.length === 0)
+  const e2 = run(e, { type: 'ENCAISSER_COMMANDE', id, paiementId: 'especes' })
+  T('T8a', 'Double encaissement du même ticket (nouveau geste, même état)', 'rien ne change (2100)', `espece=${e2.ventes[sid(e2, 'Jean')].espece}`, e2.ventes[sid(e2, 'Jean')].espece === 2100)
+}
+{ // T2 MoMo
+  let e = prise(bar(), 'Jean', { castel: 2, poisson: 1 }) // 1400+5000
+  const id = e.journal[0].id
+  e = run(e, { type: 'ENCAISSER_COMMANDE', id, paiementId: 'mtn', reference: 'TX123' })
+  const v = e.ventes[sid(e, 'Jean')]
+  T('T2', 'Vente payée par Mobile Money', 'momo=6400, espece=0, 1 ligne MoMo « attendu »', `momo=${v.momo} espece=${v.espece} ligne=${e.momo[0]?.statut}`, v.momo === 6400 && v.espece === 0 && e.momo[0]?.statut === 'attendu')
+  const e2 = run(e, { type: 'MOMO_STATUT', id: e.momo[0].id, statut: 'introuvable' })
+  const v2 = e2.ventes[sid(e2, 'Jean')]
+  T('T2b', 'MoMo introuvable', 'le montant devient espèces dues (espece=6400, momo=0)', `espece=${v2.espece} momo=${v2.momo}`, v2.espece === 6400 && v2.momo === 0)
+  // annuler une vente MoMo : le paiement garde ses lignes d'origine, la part est marquée annulée
+  const e3 = run(e, { type: 'ANNULER_VENTE', id, motif: 'Client remboursé' })
+  T('T2c', 'Annuler une vente payée en MoMo', 'compteur à 0, ligne MoMo gardée (statut annulé, part annulée), trace', `momo=${e3.ventes[sid(e3, 'Jean')].momo} ligneMomo=${e3.momo.length} statut=${e3.momo[0].statut} partAnnulee=${!!e3.momo[0].ticketParts[0].annulee} traces=${e3.traces.length}`, e3.ventes[sid(e3, 'Jean')].momo === 0 && e3.momo.length === 1 && e3.momo[0].statut === 'annule' && e3.momo[0].ticketParts[0].annulee && e3.traces.length === 1)
+}
+{ // T3 à encaisser / ardoise / partiel
+  let e = prise(bar(), 'Jean', { beninoise: 2 })
+  const aEnc = e.journal.filter((j) => j.statut === 'ouverte').reduce((t, j) => t + j.total, 0)
+  T('T3a', 'Vente « à encaisser » (prise ouverte)', 'ticket ouvert 1400, rien dans espece/momo', `ouvert=${aEnc} espece=${e.ventes[sid(e, 'Jean')].espece}`, aEnc === 1400 && e.ventes[sid(e, 'Jean')].espece === 0)
+  const id = e.journal[0].id
+  const e2 = run(e, { type: 'ENCAISSER_COMMANDE', id, paiementId: 'especes', retours: { beninoise: 1 } })
+  T('T3b', 'Partiellement encaissée (1 bouteille rendue)', 'encaissé 700, 1 bouteille revenue au stock (12 reçues − 2 prises + 1 rendue = 11), trace du retour', `espece=${e2.ventes[sid(e2, 'Jean')].espece} lignes=${JSON.stringify(e2.journal[0].lignes)} totalTicket=${e2.journal[0].total} retourTrace=${e2.mouvements.some((m) => m.type === 'retour')}`, e2.ventes[sid(e2, 'Jean')].espece === 700 && e2.mouvements.some((m) => m.type === 'retour') && resteDe(e2, 'beninoise') === 11)
+  const t2 = e2.journal[0]
+  T('T3b-bis', '… le ticket garde-t-il ce qui a été servi à l’origine ?', 'ticket d’origine (2 bouteilles / 1400) toujours lisible + une ligne « rendu »', `origine=${JSON.stringify(t2.origine)} retours=${JSON.stringify(t2.retours?.map((r) => r.lignes))} total actuel=${t2.total}`, t2.origine?.total === 1400 && t2.origine?.lignes.beninoise === 2 && t2.retours?.length === 1 && t2.total === 700)
+  let e3 = run(e, { type: 'ENCAISSER_COMMANDE', id, paiementId: 'ardoise', nouveauClient: 'Koffi' })
+  const cid = e3.clients[0]?.id
+  T('T3c', 'Vente sur ardoise', 'dette client = 1400, pas d’espèces', `dû=${duClient(e3, cid)} espece=${e3.ventes[sid(e3, 'Jean')].espece} ardoise=${e3.ventes[sid(e3, 'Jean')].ardoise}`, duClient(e3, cid) === 1400)
+  const e4 = run(e3, { type: 'ANNULER_VENTE', id, motif: 'Erreur de saisie' })
+  const tk4 = e4.journal[0]
+  T('T6a', 'Annuler une vente sur ardoise', 'la dette est neutralisée MAIS la ligne d’ardoise et une trace datée (quand, pourquoi) restent', `dû=${duClient(e4, cid)} lignesArdoise=${e4.ardoise.length} ticket=${tk4.statut} annulation=${JSON.stringify(tk4.annulation)} traces=${e4.traces.length} (${e4.traces[0]?.objet}, motif « ${e4.traces[0]?.motif} »)`, duClient(e4, cid) === 0 && e4.ardoise.length === 2 && tk4.statut === 'annulee' && tk4.annulation?.motif === 'Erreur de saisie' && tk4.annulation?.le && e4.traces.length === 1 && tk4.total === 1400 && Object.keys(tk4.lignes).length === 1)
+  const e5 = run(e3, { type: 'ANNULER_VENTE', id })
+  T('T6b', 'Annuler une vente sans dire pourquoi', 'refusé (motif obligatoire), rien ne change', `statut=${e5.journal[0].statut} traces=${e5.traces.length} toast=${e5.toast?.ton}`, e5.journal[0].statut === 'payee' && e5.traces.length === 0 && e5.toast?.ton === 'erreur')
+  const e6 = run(e4, { type: 'ANNULER_VENTE', id, motif: 'Encore' })
+  T('T6c', 'Annuler deux fois la même vente', 'la deuxième fois ne fait rien', `traces=${e6.traces.length} lignesArdoise=${e6.ardoise.length}`, e6.traces.length === 1 && e6.ardoise.length === 2)
+}
+{ // T4 dépenses
+  let e = run(bar(), { type: 'AJOUTER_DEPENSE', label: 'Glace', montant: 5000, caisse: true })
+  const id = e.depenses[0].id
+  const c1 = detailCaisse(e).attendu
+  e = run(e, { type: 'SUPPRIMER_DEPENSE', id, motif: 'Saisie en double' })
+  const c = calculer(e)
+  T('T4', 'Dépense enregistrée puis annulée', 'la dépense reste dans l’historique, marquée annulée, et ne compte plus', `lignes=${e.depenses.length} annulée=${!!e.depenses[0].annulee} totalDépenses=${c.totalDepenses} tiroir avant=${c1} après=${detailCaisse(e).attendu} traces=${e.traces.length}`, e.depenses.length === 1 && !!e.depenses[0].annulee && c.totalDepenses === 0 && detailCaisse(e).attendu === c1 + 5000 && e.traces.length === 1)
+  const e2 = run(bar(), { type: 'AJOUTER_DEPENSE', label: 'Glace', montant: -5000, caisse: true })
+  T('T4b', 'Dépense avec montant négatif envoyée au store', 'refusée par le store', `lignes=${e2.depenses.length}`, e2.depenses.length === 0)
+  const e3 = run(bar(), { type: 'AJOUTER_DEPENSE', label: 'Glace', montant: 0 }, { type: 'AJOUTER_DEPENSE', label: '  ', montant: 500 }, { type: 'AJOUTER_DEPENSE', label: 'x', montant: 'abc' }, { type: 'AJOUTER_DEPENSE', label: 'x', montant: 5e12 })
+  const e4 = run(bar(), { type: 'AJOUTER_DEPENSE', label: 'Gaz', montant: 1250.9 })
+  T('T4c', 'Dépense à zéro, sans libellé, en texte, démesurée ; décimale', 'les 4 premières refusées, 1250.9 → 1250 entier', `refusées=${e3.depenses.length === 0} décimale→${e4.depenses[0]?.montant}`, e3.depenses.length === 0 && e4.depenses[0]?.montant === 1250)
+  const e5 = run(bar(), { type: 'REMISE', id: bar().serveurs[0]?.id ?? 'x', montant: 0 }, { type: 'CAISSE_MOUVEMENT', sens: 'sortie', montant: -3 }, { type: 'CAISSE_MOUVEMENT', sens: 'nimporte', montant: 3 })
+  T('T4d', 'Montants invalides sur remise et caisse', 'refusés', `mouvements caisse=${e5.caisse.mouvements.length}`, e5.caisse.mouvements.length === 0)
+}
+{ // T5 stock
+  let e = bar()
+  e = run(e, { type: 'AJOUTER_CASIERS', id: 'beninoise', casiers: 2 }) // 24
+  e = prise(e, 'Jean', { beninoise: 5 })
+  const reste = resteDe(e, 'beninoise')
+  let e2 = run(e, { type: 'STOCK_COMPTER', id: 'beninoise', compte: 15 }) // théorique 19
+  T('T5a', 'Mouvement de stock : réception + vente', 'reste = 24 - 5 = 19', `reste=${reste}`, reste === 19)
+  const lg = e2.inventaire.lignes.beninoise
+  T('T5b', 'Comptage avec écart (-4)', 'l’écart est noté « ouvert », le stock n’est PAS corrigé sans décision', `reste après comptage=${resteDe(e2, 'beninoise')} écart=${lg.ecart} statut=${lg.statut}`, resteDe(e2, 'beninoise') === 19 && lg.ecart === -4 && lg.statut === 'ouvert')
+  const e2b = run(e2, { type: 'STOCK_ECART_REGLER', id: 'beninoise', decision: 'corriger' })
+  T('T5b2', '… le gérant corrige : un mouvement signé s’ajoute', 'reste = 15, mouvement « ajustement » -4, trace', `reste=${resteDe(e2b, 'beninoise')} mvt=${JSON.stringify(e2b.mouvements[0])} statut=${e2b.inventaire.lignes.beninoise.statut} traces=${e2b.traces.length}`, resteDe(e2b, 'beninoise') === 15 && e2b.mouvements[0].type === 'ajustement' && e2b.mouvements[0].n === -4 && e2b.traces.length === 1)
+  const e2c = run(e2, { type: 'STOCK_ECART_REGLER', id: 'beninoise', decision: 'garder' })
+  const e2d = run(e2, { type: 'STOCK_ECART_REGLER', id: 'beninoise', decision: 'garder', motif: 'Bouteilles chez le voisin' })
+  T('T5b3', '… le gérant garde le stock noté (motif obligatoire)', 'sans motif refusé ; avec motif stock inchangé (19), écart gardé écrit', `sansMotif=${e2c.inventaire.lignes.beninoise.statut} avecMotif=${e2d.inventaire.lignes.beninoise.statut}/reste ${resteDe(e2d, 'beninoise')}`, e2c.inventaire.lignes.beninoise.statut === 'ouvert' && e2d.inventaire.lignes.beninoise.statut === 'garde' && resteDe(e2d, 'beninoise') === 19)
+  const e2e = run(e2b, { type: 'STOCK_ECART_REGLER', id: 'beninoise', decision: 'corriger' })
+  T('T5b4', '… régler deux fois le même écart', 'la deuxième fois ne fait rien (reste 15)', `reste=${resteDe(e2e, 'beninoise')}`, resteDe(e2e, 'beninoise') === 15)
+  let e3 = run(bar(), { type: 'CHOISIR_SERVEUR', id: sid(bar(), 'Jean') })
+  e3 = run(bar(), { type: 'CHOISIR_SERVEUR', id: e3.serveurs[0].id }, { type: 'SET_QTE', id: 'beninoise', qte: 50 }, { type: 'PRISE' })
+  T('T5c', 'Vente de 50 bières avec 0 en stock', 'REFUSÉE (décision du gérant, D6 : pas de stock, pas de vente) : aucun ticket, stock inchangé à 0', `tickets=${e3.journal.length} reste=${resteDe(e3, 'beninoise')} message=${e3.toast?.texte}`, e3.journal.length === 0 && resteDe(e3, 'beninoise') === 0)
+  let e4 = bar()
+  for (let i = 0; i < 100; i++) e4 = run(e4, { type: 'AJOUTER_CASIERS', id: 'beninoise', casiers: 1 })
+  T('T5d', '100 réceptions de stock, historique conservé', '100 mouvements gardés', `mouvements gardés=${e4.mouvements.length}`, e4.mouvements.length === 100)
+  const e5 = run(bar(), { type: 'AJOUTER_CASIERS', id: 'beninoise', casiers: 0 }, { type: 'AJOUTER_CASIERS', id: 'beninoise', casiers: -2 }, { type: 'STOCK_COMPTER', id: 'beninoise', compte: '' }, { type: 'STOCK_COMPTER', id: 'beninoise', compte: 'abc' })
+  T('T5e', 'Casiers à 0 ou négatifs, comptage vide ou en texte', 'refusés, stock intact', `reçu=${e5.stock.beninoise.recu} mouvements=${e5.mouvements.length}`, e5.stock.beninoise.recu === 0 && e5.mouvements.length === 0)
+}
+{ // T7 clôture figée
+  let e = prise(bar(), 'Jean', { beninoise: 10 })
+  e = run(e, { type: 'ENCAISSER_COMMANDE', id: e.journal[0].id, paiementId: 'especes' }) // 7000 espèces
+  e = run(e, { type: 'REMISE', id: sid(e, 'Jean'), montant: 6000 }) // manque 1000
+  const v = e.ventes[sid(e, 'Jean')]
+  T('T7a', 'Clôture avec écart : l’écart est visible', 'écart -1000 visible', `remis-espece=${v.remis - v.espece}`, v.remis - v.espece === -1000)
+  let c = run(e, { type: 'CLOTURER' })
+  const soirée = c.soirees[0]
+  T('T7a2', 'Clôture : la soirée est gardée en entier et l’archive en découle', '1 soirée avec tickets/remises/caisse, archive.vendu=7000 manque=1000', `soirees=${c.soirees.length} tickets=${soirée.detail.journal.length} archive=${JSON.stringify(c.archive[0])}`, c.soirees.length === 1 && soirée.detail.journal.length === 1 && c.archive[0].vendu === 7000 && c.archive[0].manque === 1000)
+  let c2 = run(c, { type: 'REMISE', id: sid(c, 'Jean'), montant: 1000 }, { type: 'AJOUTER_DEPENSE', label: 'Gaz', montant: 3000, caisse: true })
+  T('T7b', 'Après clôture : une remise et une dépense sont-elles refusées ?', 'refusées (soirée figée)', `remis=${c2.ventes[sid(c2, 'Jean')].remis} (avant 6000), dépenses=${c2.depenses.length} (avant 0)`, c2.ventes[sid(c2, 'Jean')].remis === 6000 && c2.depenses.length === 0)
+  const tous = ['ANNULER_VENTE', 'SUPPRIMER_DEPENSE', 'CAISSE_MOUVEMENT', 'CAISSE_FOND', 'CAISSE_COMPTER', 'MOMO_STATUT', 'ARDOISE_PAYER', 'FIN_SERVICE', 'ROUVRIR_SERVICE', 'ANNULER_REMISE', 'ENCAISSER_COMMANDE']
+  const avantJson = JSON.stringify({ ...c, toast: null, seqToast: 0 })
+  let c3 = c; for (const t of tous) c3 = run(c3, { type: t, id: c.journal[0].id, montant: 100, sens: 'sortie', compte: 1, motif: 'x', statut: 'recu', clientId: 'x' })
+  T('T7b2', 'Après clôture : 11 autres gestes qui touchent la soirée', 'tous refusés, état identique', `identique=${JSON.stringify({ ...c3, toast: null, seqToast: 0 }) === avantJson}`, JSON.stringify({ ...c3, toast: null, seqToast: 0 }) === avantJson)
+  const tir = run(c, { type: 'PERSONNEL_MVT', id: sid(c, 'Jean'), mvt: 'avance', montant: 5000, motif: 'Avance', source: 'tiroir' }, { type: 'FACTURE_PAYER', id: 'x', montant: 100, source: 'tiroir' })
+  T('T7b3', 'Après clôture : une avance prise dans le tiroir', 'refusée (le tiroir de la soirée ne bouge plus)', `mouvements personnel=${tir.personnel[sid(tir, 'Jean')].mouvements.length} caisse=${tir.caisse.mouvements.length}`, tir.personnel[sid(tir, 'Jean')].mouvements.length === 0 && tir.caisse.mouvements.length === 0)
+  const dep7 = c2.depenses.reduce((t, d) => t + d.montant, 0)
+  T('T7c', '… l’archive (rapports) reste-t-elle égale aux chiffres de la soirée ?', 'archive = soirée = chiffres en direct (dépenses 0, manque 1000)', `archive.depenses=${c2.archive[0].depenses} / réelles=${dep7} ; archive.manque=${c2.archive[0].manque} / écart réel=${Math.max(0, c2.ventes[sid(c2, 'Jean')].espece - c2.ventes[sid(c2, 'Jean')].remis)}`, c2.archive[0].depenses === dep7 && c2.archive[0].manque === 1000)
+  let n = run(c2, { type: 'NOUVELLE_JOURNEE', fond: 0 })
+  const sn = n.soirees[0]
+  T('T7d', 'Nouvelle soirée : le détail de la soirée précédente reste consultable', 'tickets, paiements, remises de la veille conservés dans la soirée gardée', `journal du jour=${n.journal.length}; soirée gardée: tickets=${sn.detail.journal.length} remises=${sn.detail.ventes[sid(n, 'Jean')].remises.length} caisse=${!!sn.detail.caisse}`, n.journal.length === 0 && sn.detail.journal.length === 1 && sn.detail.ventes[sid(n, 'Jean')].remises.length === 1 && n.soireeId === null)
+}
+{ // T7f correction après clôture
+  let e = prise(bar(), 'Jean', { beninoise: 10 })
+  e = run(e, { type: 'ENCAISSER_COMMANDE', id: e.journal[0].id, paiementId: 'especes' }, { type: 'REMISE', id: sid(e, 'Jean'), montant: 6000 }, { type: 'CLOTURER' })
+  const sans = run(e, { type: 'CORRECTION_OUVRIR' })
+  T('T7f1', 'Ouvrir une correction sans motif', 'refusé', `correction=${JSON.stringify(sans.correction)}`, sans.correction === null)
+  let c = run(e, { type: 'CORRECTION_OUVRIR', motif: 'Dépense oubliée' })
+  c = run(c, { type: 'AJOUTER_DEPENSE', label: 'Gaz', montant: 3000, caisse: true }, { type: 'REMISE', id: sid(c, 'Jean'), montant: 1000 })
+  c = run(c, { type: 'CORRECTION_FERMER' })
+  const s = c.soirees[0]
+  T('T7f2', 'Correction après clôture : dépense oubliée + remise tardive', 'soirée marquée corrigée, avant/après gardés, version d’origine gardée, archive mise à jour, trace', `corrigee=${s.corrigee} avant.dépenses=${s.corrections[0].avant.depenses} après=${s.corrections[0].apres.depenses} avant.benefice=${s.corrections[0].avant.benefice} après=${s.corrections[0].apres.benefice} origineGardée=${s.corrections[0].detailAvant.depenses.length === 0} archive=${c.archive[0].depenses}/corrigee=${c.archive[0].corrigee} traces=${c.traces.map((t) => t.genre).join(',')} correctionOuverte=${c.correction}`, s.corrigee && s.corrections[0].avant.depenses === 0 && s.corrections[0].apres.depenses === 3000 && s.corrections[0].avant.benefice === 7000 && s.corrections[0].apres.benefice === 4000 && s.corrections[0].detailAvant.depenses.length === 0 && c.archive[0].depenses === 3000 && c.archive[0].corrigee === true && c.traces[0].genre === 'correction' && c.correction === null)
+  const sans2 = run(e, { type: 'CORRECTION_OUVRIR', motif: 'Test' }, { type: 'CORRECTION_FERMER' })
+  T('T7f3', 'Correction ouverte puis fermée sans rien changer', 'la soirée n’est PAS marquée corrigée', `corrigee=${sans2.soirees[0].corrigee} corrections=${sans2.soirees[0].corrections.length}`, !sans2.soirees[0].corrigee && sans2.soirees[0].corrections.length === 0)
+  const x = run(c, { type: 'CORRECTION_OUVRIR', motif: 'Deuxième retouche' }, { type: 'SUPPRIMER_DEPENSE', id: c.depenses[0].id, motif: 'Finalement non' }, { type: 'NOUVELLE_JOURNEE', fond: 0 })
+  T('T7f4', 'Nouvelle soirée lancée pendant une correction ouverte', 'la correction est terminée d’abord : 2 corrections gardées, la 1re version reste lisible', `corrections=${x.soirees[0].corrections.length} bénéfice=${x.soirees[0].bilan.benefice} 1reOrigine.dépenses=${x.soirees[0].corrections[0].detailAvant.depenses.length} correctionOuverte=${x.correction}`, x.soirees[0].corrections.length === 2 && x.soirees[0].bilan.benefice === 7000 && x.soirees[0].corrections[0].detailAvant.depenses.length === 0 && !x.soirees[0].corrections[1].detailAvant.depenses[0].annulee && !!x.soirees[0].detail.depenses[0].annulee)
+  const d = run(etatDepart(), { type: 'CLOTURER' }, { type: 'CORRECTION_OUVRIR', motif: 'x' })
+  T('T7f5', 'Démo : correction après clôture', 'indisponible (message), la démo ne garde rien', `correction=${d.correction} soirees=${d.soirees.length}`, d.correction === null && d.soirees.length === 0)
+  const auto = run(prise(bar(), 'Jean', { beninoise: 2 }), { type: 'NOUVELLE_JOURNEE', fond: 0 })
+  T('T7f6', 'Nouvelle soirée lancée SANS avoir clôturé', 'la soirée est clôturée d’abord (automatiquement) et gardée : rien ne se perd', `soirees=${auto.soirees.length} auto=${auto.soirees[0]?.auto} tickets=${auto.soirees[0]?.detail.journal.length} statut=${auto.soirees[0]?.detail.journal[0].statut} traces=${auto.traces.length}`, auto.soirees.length === 1 && auto.soirees[0].auto && auto.soirees[0].detail.journal.length === 1 && auto.soirees[0].detail.journal[0].statut === 'impayee')
+  const deux = run(c, { type: 'NOUVELLE_JOURNEE', fond: 0 }, { type: 'AJOUTER_SERVEUR', nom: 'Z', role: 'serveur' })
+  const z = prise(deux, 'Z', { castel: 1 }); const z2 = run(z, { type: 'ENCAISSER_COMMANDE', id: z.journal[0].id, paiementId: 'especes' }, { type: 'CLOTURER' })
+  const j = joursArchive(z2.archive)
+  T('T7f7', 'Deux soirées le même jour', 'deux soirées gardées, une seule ligne par jour dans les rapports (somme)', `soirees=${z2.soirees.length} archive=${z2.archive.length} jours=${j.length} vendu=${j[0]?.vendu}`, z2.soirees.length === 2 && j.length === 1 && j[0].vendu === 7000 + 700)
+}
+{ // T9 corrections / traces
+  let e = payer(bar(), 'Jean', { beninoise: 2 })
+  const id = e.journal[0].id
+  const e2 = run(e, { type: 'ANNULER_VENTE', id, motif: 'Mauvais client' })
+  const tk9 = e2.journal[0]
+  T('T9a', 'Annuler une vente payée', 'compteurs corrigés (espece=0) ET trace datée de l’annulation', `espece=${e2.ventes[sid(e2, 'Jean')].espece} ticket=${tk9.statut} annulation=${JSON.stringify(tk9.annulation)} trace=${e2.traces[0]?.label}`, e2.ventes[sid(e2, 'Jean')].espece === 0 && tk9.annulation?.le && tk9.annulation.motif === 'Mauvais client' && e2.traces.length === 1)
+  let p = run(bar(), { type: 'CAISSE_FOND', montant: 50000 })
+  const jean = sid(p, 'Jean')
+  p = run(p, { type: 'PERSONNEL_MVT', id: jean, mvt: 'avance', montant: 10000, motif: 'Avance', source: 'tiroir' })
+  const apres = detailCaisse(p).attendu
+  const lien = p.caisse.mouvements[0].lien
+  const pa = run(p, { type: 'PERSONNEL_ANNULER', id: jean, mvtId: p.personnel[jean].mouvements[0].id, motif: 'Avance annulée' })
+  T('T9b', 'Annuler une avance prise dans le tiroir', 'le tiroir attendu revient à 50 000, les deux lignes restent (annulées)', `attendu après avance=${apres}, après annulation=${detailCaisse(pa).attendu}, lien=${JSON.stringify(lien)}, caisse annulée=${!!pa.caisse.mouvements[0].annulee}, avance annulée=${!!pa.personnel[jean].mouvements[0].annulee}, lignes: ${pa.caisse.mouvements.length}/${pa.personnel[jean].mouvements.length}`, detailCaisse(pa).attendu === 50000 && pa.caisse.mouvements[0].annulee && pa.personnel[jean].mouvements[0].annulee && pa.caisse.mouvements.length === 1)
+  const pb = run(p, { type: 'CAISSE_ANNULER', id: p.caisse.mouvements[0].id, motif: 'Erreur' })
+  T('T9b2', 'Annuler la sortie de caisse d’une avance (dans l’autre sens)', 'l’avance du serveur est annulée aussi (le compte du serveur suit)', `attendu=${detailCaisse(pb).attendu} avanceAnnulée=${!!pb.personnel[jean].mouvements[0].annulee} avances=${calculer(pb).personnel[jean].avances}`, detailCaisse(pb).attendu === 50000 && pb.personnel[jean].mouvements[0].annulee && calculer(pb).personnel[jean].avances === 0)
+  const pc = run(p, { type: 'PERSONNEL_ANNULER', id: jean, mvtId: p.personnel[jean].mouvements[0].id })
+  T('T9b3', 'Annuler une avance sans motif', 'refusé', `annulée=${!!pc.personnel[jean].mouvements[0].annulee}`, !pc.personnel[jean].mouvements[0].annulee)
+  const pd = run(p, { type: 'PERSONNEL_RAZ', id: jean })
+  T('T9b4', '« Repartir à zéro » le compte d’un serveur', 'compte vidé, ancien compte rangé dans l’historique, trace', `mouvements=${pd.personnel[jean].mouvements.length} historique=${pd.personnel[jean].historique?.[0]?.mouvements.length} traces=${pd.traces.length}`, pd.personnel[jean].mouvements.length === 0 && pd.personnel[jean].historique?.[0]?.mouvements.length === 1 && pd.traces.length === 1)
+  let q = payer(bar(), 'Jean', { beninoise: 10 }) // 7000 espèces
+  q = run(q, { type: 'FIN_SERVICE', id: sid(q, 'Jean') })
+  const avantEc = calculer(q).personnel[sid(q, 'Jean')].ecartSoir
+  const q0 = run(q, { type: 'ECART_IGNORER', id: sid(q, 'Jean') })
+  q = run(q, { type: 'ECART_IGNORER', id: sid(q, 'Jean'), motif: 'Mariam règle demain' })
+  const d = q.personnel[sid(q, 'Jean')].ecartDecision
+  T('T9c', 'Ignorer l’écart d’un serveur', 'refusé sans motif ; sinon décision datée avec motif et montant, écart plus compté', `sansMotif=${q0.personnel[sid(q0, 'Jean')].ecartDecision} décision=${JSON.stringify(d)} écartAvant=${avantEc} écartAprès=${calculer(q).personnel[sid(q, 'Jean')].ecartSoir}`, q0.personnel[sid(q0, 'Jean')].ecartDecision === null && d?.type === 'ignore' && d.motif && d.le && d.montant === 7000 && calculer(q).personnel[sid(q, 'Jean')].ecartSoir === 0)
+}
+{ // T9d avoir (ardoise partiellement payée puis vente annulée)
+  let e = prise(bar(), 'Jean', { beninoise: 2 })
+  const tid = e.journal[0].id
+  e = run(e, { type: 'ENCAISSER_COMMANDE', id: tid, paiementId: 'ardoise', nouveauClient: 'Koffi' })
+  const cid = e.clients[0].id
+  e = run(e, { type: 'ARDOISE_PAYER', clientId: cid, montant: 1000, moyen: 'especes' })
+  const k = e.caisse.mouvements[0]
+  const a = run(e, { type: 'ANNULER_VENTE', id: tid, motif: 'Vente par erreur' })
+  const c = calculer(a)
+  T('T9d', 'Vente sur ardoise annulée alors que le client avait déjà payé 1000', 'le client n’est pas à -1000 en silence : un avoir de 1000 est affiché', `dû=${duClient(a, cid)} avoirTotal=${c.avoirTotal} dettes=${c.ardoiseTotal}`, duClient(a, cid) === -1000 && c.avoirTotal === 1000 && c.ardoiseTotal === 0)
+  const r = run(a, { type: 'ARDOISE_AVOIR_SOLDER', clientId: cid, mode: 'rembourse' })
+  T('T9d2', 'Solder l’avoir en le rendant en espèces', 'dû = 0, sortie du tiroir de 1000 liée à la ligne d’avoir, trace', `dû=${duClient(r, cid)} tiroir=${detailCaisse(r).attendu} (avant ${detailCaisse(a).attendu}) lien=${JSON.stringify(r.caisse.mouvements[0].lien)} traces=${r.traces.length}`, duClient(r, cid) === 0 && detailCaisse(r).attendu === detailCaisse(a).attendu - 1000 && r.caisse.mouvements[0].lien?.kind === 'ardoise' && r.traces.length === 2)
+  const r2 = run(r, { type: 'CAISSE_ANNULER', id: r.caisse.mouvements[0].id, motif: 'Finalement non rendu' })
+  T('T9d3', 'Annuler cette sortie du tiroir', 'la ligne d’avoir est annulée avec elle : l’avoir revient (-1000)', `dû=${duClient(r2, cid)} tiroir=${detailCaisse(r2).attendu}`, duClient(r2, cid) === -1000 && detailCaisse(r2).attendu === detailCaisse(a).attendu)
+  const pas = run(e, { type: 'ARDOISE_AVOIR_SOLDER', clientId: cid, mode: 'consomme' })
+  T('T9d4', 'Solder un « avoir » alors que le client doit encore de l’argent', 'refusé', `lignes=${pas.ardoise.length} (avant ${e.ardoise.length})`, pas.ardoise.length === e.ardoise.length)
+  const an = run(e, { type: 'ARDOISE_ANNULER', id: k.lien.id, motif: 'Paiement mal noté' })
+  T('T9d5', 'Annuler un paiement d’ardoise reçu en espèces', 'dette revient à 1400, apport du tiroir annulé avec lui, lignes gardées', `dû=${duClient(an, cid)} tiroir=${detailCaisse(an).attendu} apportAnnulé=${!!an.caisse.mouvements[0].annulee} lignes=${an.ardoise.length}`, duClient(an, cid) === 1400 && !!an.caisse.mouvements[0].annulee && an.ardoise.length === 2)
+  const cs = run(bar(), { type: 'CLIENT_SAUVER', client: { nom: 'Ama', limite: 0 } })
+  const cs2 = run(cs, { type: 'ARDOISE_DETTE', clientId: cs.clients[0].id, montant: 500, note: 'Avant BarPoint' }, { type: 'ARDOISE_PAYER', clientId: cs.clients[0].id, montant: 500, moyen: 'especes' }, { type: 'CLIENT_SUPPRIMER', id: cs.clients[0].id })
+  T('T9d6', 'Retirer un client dont le compte est à zéro', 'le client disparaît des listes, son historique reste (2 lignes)', `listes=${calculer(cs2).clients.length} lignesGardées=${cs2.ardoise.length} trace=${cs2.traces.length}`, calculer(cs2).clients.length === 0 && cs2.ardoise.length === 2 && cs2.traces.length === 1)
+}
+{ // T9e MoMo d'ardoise « pas reçu » puis client repaie : le premier paiement ne peut plus revivre (trouvé par le tirage aléatoire, seeds 7 et 39)
+  let e = prise(bar(), 'Jean', { beninoise: 2 })
+  e = run(e, { type: 'ENCAISSER_COMMANDE', id: e.journal[0].id, paiementId: 'ardoise', nouveauClient: 'Koffi' })
+  const cid = e.clients[0].id
+  e = run(e, { type: 'ARDOISE_PAYER', clientId: cid, montant: 1400, moyen: 'mtn', reference: 'A1' })
+  const m1 = e.momo[0].id
+  e = run(e, { type: 'MOMO_STATUT', id: m1, statut: 'introuvable' })
+  e = run(e, { type: 'ARDOISE_PAYER', clientId: cid, montant: 1400, moyen: 'especes' })
+  const avant = duClient(e, cid)
+  const e2 = run(e, { type: 'MOMO_STATUT', id: m1, statut: 'recu' })
+  T('T9e', 'Paiement MoMo d’ardoise « pas reçu », le client repaie en espèces, puis on remet le MoMo en « reçu »', 'refusé : le client ne doit pas se retrouver à -1400 sans qu’on le voie', `dû avant=${avant} après=${duClient(e2, cid)} statutMomo=${e2.momo.find((m) => m.id === m1).statut}`, avant === 0 && duClient(e2, cid) === 0 && e2.momo.find((m) => m.id === m1).statut === 'introuvable')
+}
+{ // T10 identifiants et rejouabilité
+  const e = run(bar(), { type: 'AJOUTER_CASIERS', id: 'beninoise', casiers: 1 })
+  const g = (x) => run(x, { type: 'CHOISIR_SERVEUR', id: sid(x, 'Jean') }, { type: 'SET_QTE', id: 'beninoise', qte: 1 })
+  const base = g(e)
+  const act = { ...H, type: 'PRISE', opId: 'geste-fixe', le: LE0 }
+  const e1 = R(base, act); const e2 = R(base, act)
+  T('T10a', 'Même geste sur le même état, deux fois (rejouabilité)', 'résultat identique octet pour octet, mêmes identifiants', `ids ${ids(e1)} puis ${ids(e2)}, identique=${JSON.stringify(e1) === JSON.stringify(e2)}`, JSON.stringify(e1) === JSON.stringify(e2) && ids(e1)[0] === 'geste-fixe')
+  const e3 = R(e1, act)
+  T('T8b', 'Le MÊME geste (même identifiant) reçu une 2e fois, sur l’état suivant', 'une seule prise (1 ticket, 1 quantité vendue)', `tickets=${e3.journal.length} qte=${e3.ventes[sid(e3, 'Jean')].qte.beninoise}`, e3.journal.length === 1 && e3.ventes[sid(e3, 'Jean')].qte.beninoise === 1)
+  let z = prise(bar(), 'Jean', { beninoise: 1 }); z = run(z, { type: 'ENCAISSER_COMMANDE', id: z.journal[0].id, paiementId: 'mtn', nouveauClient: '' })
+  const types = new Set([typeof z.journal[0].id, typeof z.momo[0].id, typeof z.serveurs[0].id, typeof z.mouvements[0].id])
+  T('T10b', 'Types d’identifiants homogènes', 'un seul type (texte)', `types trouvés : ${[...types].join(' + ')} (ticket=${z.journal[0].id}, momo=${z.momo[0].id}, serveur=${z.serveurs[0].id})`, types.size === 1)
+  const enc = { type: 'ENCAISSER_COMMANDE', id: z.journal[0].id, paiementId: 'especes', opId: 'enc-1', le: LE0 }
+  const z0 = prise(bar(), 'Jean', { beninoise: 1 })
+  const a1 = R(z0, { ...H, ...enc, id: z0.journal[0].id }); const a2 = R(a1, { ...H, ...enc, id: z0.journal[0].id })
+  T('T10c', 'Encaissement envoyé deux fois (même identifiant)', 'encaissé une seule fois (700)', `espece=${a2.ventes[sid(a2, 'Jean')].espece}`, a2.ventes[sid(a2, 'Jean')].espece === 700)
+  const ardo = (x) => R(x, { ...H, type: 'ENCAISSER_COMMANDE', id: x.journal[0].id, paiementId: 'ardoise', nouveauClient: 'K', opId: 'ar-1', le: LE0 })
+  const b1 = ardo(z0), b2 = ardo(b1)
+  T('T10d', 'Encaissement sur ardoise envoyé deux fois', 'une seule dette, un seul client', `dettes=${b2.ardoise.length} clients=${b2.clients.length}`, b2.ardoise.length === 1 && b2.clients.length === 1)
+  const sans = R(R(etatVide('x'), { ...H, type: 'AJOUTER_SERVEUR', nom: 'A', role: 'serveur' }), { ...H, type: 'AJOUTER_SERVEUR', nom: 'B', role: 'serveur' })
+  T('T10e', 'Geste sans identifiant (ancien code)', 'le réducteur lui en donne un, jamais deux fois le même', `ids=${sans.serveurs.map((s) => s.id)}`, sans.serveurs.length === 2 && sans.serveurs[0].id !== sans.serveurs[1].id)
+  const ref = R(R(etatVide('x'), { type: 'AJOUTER_SERVEUR', nom: 'A', role: 'serveur', le: 1 }), { type: 'AJOUTER_SERVEUR', nom: 'B', role: 'serveur', le: 2 })
+  T('T10f', '… et c’est déterministe', 'même suite de gestes = même état exactement', `identique=${JSON.stringify(sans.serveurs.map((s) => s.id)) === JSON.stringify(ref.serveurs.map((s) => s.id))}`, JSON.stringify(sans.serveurs.map((s) => s.id)) === JSON.stringify(ref.serveurs.map((s) => s.id)))
+}
+{ // T11 sauvegarde
+  let e = prise(bar(), 'Jean', { beninoise: 2 }); const txt = exporterSauvegarde(e)
+  const back = lireSauvegarde(txt)
+  T('T11a', 'Aller-retour sauvegarde (rechargement de page)', 'état identique', `journal=${back?.etat.journal.length} ventes=${JSON.stringify(back?.etat.ventes[sid(e, 'Jean')].qte)} identiqueTicket=${JSON.stringify(back?.etat.journal) === JSON.stringify(e.journal)}`, back && JSON.stringify(back.etat.journal) === JSON.stringify(e.journal) && JSON.stringify(back.etat.traces) === JSON.stringify(e.traces))
+  const faux = JSON.stringify({ v: 1, etat: { serveurs: [], produits: [], journal: [], ventes: {}, stock: {}, depenses: 'nimporte quoi', caisse: null } })
+  const lu = lireSauvegarde(faux)
+  const dg = diagnostiquerSauvegarde(faux)
+  T('T11b', 'Fichier de restauration incohérent (caisse=null)', 'refusé, avec une explication', `accepté=${!!lu} message=« ${dg.erreur} » détails=${(dg.details || []).slice(0, 2).join(' | ')}`, !lu && !!dg.erreur && dg.details?.length > 0)
+  let casse = false; try { if (lu) detailCaisse(lu.etat) } catch { casse = true }
+  T('T11c', '… et l’app tourne ensuite ?', 'oui', casse ? 'plante au calcul de la caisse' : 'ok', !casse)
+  const cas = {}
+  const abime = (nom, f) => { const o = JSON.parse(txt); f(o.etat, o); cas[nom] = !!lireSauvegarde(JSON.stringify(o)) }
+  abime('ticket d’un serveur inconnu', (s) => { s.journal[0].serveurId = 'fantome' })
+  abime('montant NaN (null)', (s) => { s.journal[0].total = null })
+  abime('quantité négative', (s) => { s.journal[0].lignes.beninoise = -4 })
+  abime('même numéro de ticket deux fois', (s) => { s.journal.push({ ...s.journal[0] }) })
+  abime('statut inconnu', (s) => { s.journal[0].statut = 'bizarre' })
+  abime('stock illisible', (s) => { s.stock.beninoise = 'beaucoup' })
+  abime('ventes d’un serveur absentes', (s) => { delete s.ventes[s.serveurs[0].id] })
+  abime('ligne d’ardoise d’un client inconnu', (s) => { s.ardoise.push({ id: 'a', clientId: 'zz', type: 'dette', montant: 5 }) })
+  abime('version inconnue', (s, o) => { o.v = 99 })
+  abime('prix produit absent', (s) => { delete s.produits[0].prix })
+  abime('tableau remplacé par un texte', (s) => { s.depenses = 'x' })
+  const refus = Object.values(cas).filter((x) => !x).length
+  T('T11d', '11 façons d’abîmer un fichier de sauvegarde', 'les 11 sont refusées', `refusées ${refus}/11 ; acceptées à tort : ${Object.entries(cas).filter(([, v]) => v).map(([k]) => k).join(', ') || 'aucune'}`, refus === 11)
+  const bon = lireSauvegarde(JSON.stringify({ ...JSON.parse(txt), v: 1, etat: { ...JSON.parse(txt).etat, archive: [{ iso: '2026-11-30', mois: 10, date: 'Lun 30 Nov', vendu: 100000, momo: 0, cout: 0, depenses: 0, benefice: 100000, manque: 0 }], soirees: undefined, traces: undefined, opsFaites: undefined } }))
+  T('T11e', 'Ancienne copie (version 1) : acceptée et remise à niveau', 'acceptée, archive marquée « ancienne », nouveaux champs présents', `acceptée=${!!bon} ancienne=${bon?.etat.archive[0]?.ancienne} soirees=${JSON.stringify(bon?.etat.soirees)} traces=${JSON.stringify(bon?.etat.traces)}`, !!bon && bon.etat.archive[0].ancienne === true && Array.isArray(bon.etat.soirees) && Array.isArray(bon.etat.traces))
+  if (bon) { // une vieille copie doit pouvoir continuer : clôturer une soirée à côté de l'archive ancienne
+    let v = bon.etat
+    v = run(v, { type: 'CLOTURER' })
+    const j = joursArchive(v.archive)
+    T('T11f', 'Ancienne copie : on clôture une soirée à côté de l’archive ancienne', 'l’archive ancienne est gardée, la nouvelle s’ajoute', `lignes=${v.archive.length} jours=${j.map((x) => x.iso).join(',')}`, v.archive.some((x) => x.ancienne && x.vendu === 100000) && v.archive.length === 2)
+  }
+  const e5 = run(bar(), { type: 'RESTAURER', etat: { serveurs: 'non' } })
+  T('T11g', 'Action RESTAURER avec des données abîmées (même si l’écran n’a rien vu)', 'refusée, l’état actuel est intact', `serveurs=${e5.serveurs.length}`, e5.serveurs.length === 2)
+}
+{ // T7e clôture sans écart + T12 comptage de caisse
+  let e = prise(bar(), 'Jean', { beninoise: 10 })
+  e = run(e, { type: 'ENCAISSER_COMMANDE', id: e.journal[0].id, paiementId: 'especes' }, { type: 'REMISE', id: sid(e, 'Jean'), montant: 7000 })
+  const v = e.ventes[sid(e, 'Jean')]
+  const c = run(e, { type: 'CLOTURER' })
+  T('T7e', 'Clôture sans écart', 'écart = 0, soirée clôturée, 1 ligne d’archive', `écart=${v.remis - v.espece} cloture=${c.cloture} archive=${c.archive.length}`, v.remis - v.espece === 0 && c.cloture && c.archive.length === 1)
+  let k = run(bar(), { type: 'CAISSE_FOND', montant: 50000 })
+  const att = detailCaisse(k).attendu
+  k = run(k, { type: 'CAISSE_COMPTER', compte: 47000 })
+  T('T12', 'Comptage du tiroir avec écart (-3000)', 'écart affiché, attendu non modifié', `écart=${k.caisse.comptage.ecart} attendu avant=${att} après=${detailCaisse(k).attendu}`, k.caisse.comptage.ecart === -3000 && detailCaisse(k).attendu === att)
+}
+{ // T13 écart de fin de service en direct, factures
+  let e = payer(bar(), 'Jean', { beninoise: 10 })
+  const s = sid(e, 'Jean')
+  e = run(e, { type: 'REMISE', id: s, montant: 6000 }, { type: 'FIN_SERVICE', id: s })
+  const avant = calculer(e).lignes[0].ecart
+  e = run(e, { type: 'REMISE', id: s, montant: 1000 })
+  const apres = calculer(e).lignes[0].ecart
+  T('T13a', 'Fin de service puis remise de rattrapage : l’écart affiché', 'toujours juste (aucun chiffre figé) : -1000 puis 0', `avant=${avant} après=${apres} champFigé=${'ecartArgent' in e.ventes[s].fin}`, avant === -1000 && apres === 0 && !('ecartArgent' in e.ventes[s].fin))
+  let f = run(bar(), { type: 'CAISSE_FOND', montant: 100000 }, { type: 'FOURNISSEUR_SAUVER', fournisseur: { nom: 'Brasserie', tel: '' } })
+  f = run(f, { type: 'FACTURE_AJOUTER', fournisseurId: f.fournisseurs[0].id, montant: 20000 })
+  f = run(f, { type: 'FACTURE_PAYER', id: f.factures[0].id, montant: 20000, source: 'tiroir' })
+  const fa = run(f, { type: 'CAISSE_ANNULER', id: f.caisse.mouvements[0].id, motif: 'Payée par erreur' })
+  T('T13b', 'Annuler la sortie de tiroir d’un paiement fournisseur', 'la facture redevient à payer (20 000), tiroir revenu à 100 000', `reste=${M.resteFacture(fa.factures[0])} tiroir=${detailCaisse(fa).attendu} paiementGardé=${fa.factures[0].paiements.length}`, M.resteFacture(fa.factures[0]) === 20000 && detailCaisse(fa).attendu === 100000 && fa.factures[0].paiements.length === 1)
+}
+{ // T14 écart de stock non tranché à travers une nouvelle soirée + capacité
+  let e = run(bar(), { type: 'AJOUTER_CASIERS', id: 'beninoise', casiers: 2 })
+  e = run(e, { type: 'STOCK_COMPTER', id: 'beninoise', compte: 20 }, { type: 'CLOTURER' }, { type: 'NOUVELLE_JOURNEE', fond: 0 })
+  T('T14a', 'Un écart de stock pas encore tranché traverse la nouvelle soirée', 'l’écart (-4) est toujours là, ouvert', `ligne=${JSON.stringify(e.inventaire?.lignes?.beninoise)}`, e.inventaire?.lignes?.beninoise?.statut === 'ouvert' && e.inventaire.lignes.beninoise.ecart === -4)
+  e = run(e, { type: 'STOCK_ECART_REGLER', id: 'beninoise', decision: 'corriger' })
+  T('T14b', '… et on peut le trancher le lendemain', 'stock = 20', `reste=${resteDe(e, 'beninoise')}`, resteDe(e, 'beninoise') === 20)
+}
+{ // T15 « pas de stock, pas de vente » (décision du gérant, D6)
+  const sj = (e) => run(e, { type: 'CHOISIR_SERVEUR', id: sid(e, 'Jean') })
+  // a. aucun stock rentré : la quantité reste à zéro, un message dit quoi faire
+  let e = sj(bar())
+  e = run(e, { type: 'SET_QTE', id: 'beninoise', qte: 3 })
+  T('T15a', 'Produit suivi sans aucun stock : impossible d’en mettre dans la commande', 'panier vide, message « épuisé »', `panier=${JSON.stringify(e.panier)} toast=${e.toast?.texte} ton=${e.toast?.ton}`, Object.keys(e.panier).length === 0 && /épuisé/.test(e.toast?.texte || '') && e.toast.ton === 'erreur')
+  // b. un casier (12) : 13 est ramené à 12, avec message
+  e = sj(run(bar(), { type: 'AJOUTER_CASIERS', id: 'beninoise', casiers: 1 }))
+  e = run(e, { type: 'SET_QTE', id: 'beninoise', qte: 13 })
+  T('T15b', 'Demander plus que le stock : ramené à ce qui reste', 'panier = 12, message « il n’en reste que 12 »', `panier=${e.panier.beninoise} toast=${e.toast?.texte}`, e.panier.beninoise === 12 && /n’en reste que 12/.test(e.toast?.texte || ''))
+  e = run(e, { type: 'PRISE' })
+  T('T15c', 'On peut prendre exactement tout le stock', 'prise notée, stock = 0', `tickets=${e.journal.length} reste=${resteDe(e, 'beninoise')}`, e.journal.length === 1 && resteDe(e, 'beninoise') === 0)
+  // d. stock à zéro : une bouteille de plus est refusée
+  e = run(sj(e), { type: 'SET_QTE', id: 'beninoise', qte: 1 })
+  T('T15d', 'Stock épuisé après la prise : plus rien à vendre', 'panier vide', `panier=${JSON.stringify(e.panier)}`, Object.keys(e.panier).length === 0)
+  // e. annuler la commande remet les bouteilles : on peut revendre
+  e = run(e, { type: 'ANNULER_COMMANDE', id: e.journal[0].id, motif: 'Client parti' })
+  e = run(sj(e), { type: 'SET_QTE', id: 'beninoise', qte: 5 })
+  T('T15e', 'Commande annulée : les bouteilles reviennent et se revendent', 'stock 12, panier = 5, sans message d’erreur', `reste=${resteDe(e, 'beninoise')} panier=${e.panier.beninoise} ton=${e.toast?.ton}`, resteDe(e, 'beninoise') === 12 && e.panier.beninoise === 5 && e.toast?.ton !== 'erreur')
+  // f. un produit sans stock suivi (le poisson) se vend toujours
+  let f = run(sj(bar()), { type: 'SET_QTE', id: 'poisson', qte: 2 })
+  T('T15f', 'Produit sans stock suivi (plat) : aucune limite', 'panier poisson = 2', `panier=${JSON.stringify(f.panier)}`, f.panier.poisson === 2)
+  // g. le stock baisse entre la saisie et la prise (comptage corrigé) : la prise est refusée, rien n’est noté
+  let g = sj(run(bar(), { type: 'AJOUTER_CASIERS', id: 'castel', casiers: 1 }))
+  g = run(g, { type: 'SET_QTE', id: 'castel', qte: 10 })
+  g = run(g, { type: 'STOCK_COMPTER', id: 'castel', compte: 4 }, { type: 'STOCK_ECART_REGLER', id: 'castel', decision: 'corriger' })
+  g = run(g, { type: 'PRISE' })
+  T('T15g', 'Stock corrigé à la baisse après la saisie : la prise est refusée', '0 ticket, panier gardé, message', `tickets=${g.journal.length} panier=${JSON.stringify(g.panier)} toast=${g.toast?.texte}`, g.journal.length === 0 && g.panier.castel === 10 && /n’en reste que 4/.test(g.toast?.texte || ''))
+  // i. un comptage a trouvé moins que prévu (écart ouvert) : on ne vend que ce qui a été trouvé, sinon la correction ferait passer le stock sous zéro
+  let h = sj(run(bar(), { type: 'AJOUTER_CASIERS', id: 'castel', casiers: 1 }, { type: 'STOCK_COMPTER', id: 'castel', compte: 7 })) // noté 12, trouvé 7
+  h = run(h, { type: 'SET_QTE', id: 'castel', qte: 8 })
+  T('T15i', 'Écart ouvert (noté 12, trouvé 7) : on ne peut vendre que 7', 'panier = 7, message qui parle de l’écart', `panier=${h.panier.castel} toast=${h.toast?.texte}`, h.panier.castel === 7 && /écart de stock/.test(h.toast?.texte || ''))
+  h = run(h, { type: 'PRISE' }, { type: 'STOCK_ECART_REGLER', id: 'castel', decision: 'corriger' })
+  T('T15j', '… puis le gérant corrige : le stock tombe à 0, jamais en dessous', 'reste = 0', `reste=${resteDe(h, 'castel')}`, resteDe(h, 'castel') === 0)
+  let k = sj(run(bar(), { type: 'AJOUTER_CASIERS', id: 'castel', casiers: 1 }, { type: 'STOCK_COMPTER', id: 'castel', compte: 7 }, { type: 'STOCK_ECART_REGLER', id: 'castel', decision: 'garder', motif: 'Bouteilles chez le voisin' }))
+  k = run(k, { type: 'SET_QTE', id: 'castel', qte: 12 })
+  T('T15k', 'Écart gardé par le gérant (motif donné) : la vente reprend sur le stock noté', 'panier = 12', `panier=${k.panier.castel}`, k.panier.castel === 12)
+  // h. aucune vente enregistrée ne fait passer le stock sous zéro
+  T('T15h', 'Le stock ne devient jamais négatif', 'reste ≥ 0 partout', `beninoise=${resteDe(e, 'beninoise')} castel=${resteDe(g, 'castel')}`, resteDe(e, 'beninoise') >= 0 && resteDe(g, 'castel') >= 0)
+}
+{ // T16 droits et journal : chaque geste est classé, et une prise peut se rejouer toute seule
+  const { readFileSync } = await import('node:fs')
+  const src = readFileSync(new URL('./src/domaine/reducteur.js', import.meta.url), 'utf8')
+  const cas = [...src.matchAll(/^    case '([A-Z_]+)'/gm)].map((m) => m[1])
+  const classes = M.TOUS_LES_GESTES
+  const doublons = classes.filter((g, i) => classes.indexOf(g) !== i)
+  const nonClasses = cas.filter((g) => !classes.includes(g))
+  const inconnus = classes.filter((g) => !cas.includes(g))
+  T('T16a', 'Chaque geste du réducteur est classé (local, serveur ou gérant), une seule fois', `${cas.length} gestes, 0 non classé, 0 en double, 0 inconnu`, `${cas.length} gestes, non classés=[${nonClasses}] doublons=[${doublons}] inconnus=[${inconnus}]`, cas.length > 60 && !nonClasses.length && !doublons.length && !inconnus.length)
+  const gardes = new Set([...M.SERVEUR_PEUT, ...M.GERANT_SEUL])
+  const horsGardes = [...M.GELEES, ...M.GEL_TOTAL, ...Object.keys(M.GEL_TIROIR)].filter((g) => !gardes.has(g))
+  T('T16b', 'Tout geste gelé après clôture est un geste gardé dans le journal', 'aucun geste gelé qui reste local', `hors journal=[${horsGardes}]`, horsGardes.length === 0)
+  // prise autonome = même résultat que la prise par l'écran
+  let a1 = run(bar(), { type: 'AJOUTER_CASIERS', id: 'beninoise', casiers: 2 })
+  const jid = sid(a1, 'Jean')
+  const viaEcran = run(a1, { type: 'CHOISIR_SERVEUR', id: jid }, { type: 'SET_QTE', id: 'beninoise', qte: 3 }, { type: 'SET_TABLE', table: 'Table 9' })
+  const act = { ...H, type: 'PRISE', opId: 'prise-t16', le: LE0 + 5000 }
+  const e1 = R(viaEcran, act)
+  const e2 = R(a1, { ...act, panier: { beninoise: 3 }, serveurId: jid, table: 'Table 9' })
+  const garde = (e) => JSON.stringify({ j: e.journal, v: e.ventes, m: e.mouvements, s: e.stock })
+  T('T16c', 'Une prise qui porte son panier, son serveur et sa table donne le même résultat que celle montée à l’écran', 'journal, ventes, mouvements et stock identiques', `identique=${garde(e1) === garde(e2)} tickets=${e2.journal.length}`, garde(e1) === garde(e2) && e2.journal.length === 1)
+  const mauvais = R(a1, { ...act, opId: 'prise-t16b', panier: { fantome: 2 }, serveurId: jid })
+  const mauvais2 = R(a1, { ...act, opId: 'prise-t16c', panier: { beninoise: -3 }, serveurId: jid })
+  const mauvais3 = R(a1, { ...act, opId: 'prise-t16d', panier: { beninoise: 1 }, serveurId: 'personne' })
+  T('T16d', 'Prise autonome invalide (produit inconnu, quantité négative, serveur inconnu) : refusée, rien noté', '0 ticket pour les 3', `${mauvais.journal.length}/${mauvais2.journal.length}/${mauvais3.journal.length}`, mauvais.journal.length + mauvais2.journal.length + mauvais3.journal.length === 0)
+}
+console.log('\nRÉSUMÉ', res.filter((r) => r.ok).length, 'conformes /', res.length)
+import { writeFileSync } from 'node:fs'; writeFileSync('tests-result.json', JSON.stringify(res, null, 1))
