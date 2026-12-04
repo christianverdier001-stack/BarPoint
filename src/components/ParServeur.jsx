@@ -7,10 +7,10 @@ const sansAccent = (t) => (t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toL
 const LIMITE = 5 // prises montrées d'abord dans un groupe
 
 // Les prises, rangées par serveur OU par table : un menu déroulant par groupe
-export default function ParServeur() {
+export default function ParServeur({ initialTous = false }) {
   const { etat, calc } = useStore()
   const [regroupe, setRegroupe] = useState('serveur') // 'serveur' | 'table'
-  const [filtre, setFiltre] = useState('ouvertes') // 'ouvertes' | 'tous'
+  const [filtre, setFiltre] = useState(initialTous ? 'tous' : 'ouvertes') // 'ouvertes' | 'tous'
   const [recherche, setRecherche] = useState('')
   const [ouverts, setOuverts] = useState({})
   const [tousAffiches, setTousAffiches] = useState({})

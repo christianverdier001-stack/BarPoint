@@ -245,3 +245,14 @@ input { font-family: inherit; font-size: 16px; }
   aside[aria-label="Navigation principale"] button { min-height: 2.5rem; }
   main.contenu-large > div.overflow-y-auto { padding-top: 0.75rem; }
 }
+
+/* ---------- Cartes qu'on peut toucher ---------- */
+.cliquable { cursor: pointer; transition: transform 0.15s ease, border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease; }
+.cliquable:active { transform: scale(0.975); }
+.cliquable:focus-visible { outline: 2px solid #ff9a3d; outline-offset: 2px; }
+@media (hover: hover) {
+  .cliquable:hover { transform: translateY(-1px); border-color: rgba(255, 122, 0, 0.5); box-shadow: 0 16px 34px -14px rgba(255, 122, 0, 0.35); }
+}
+/* apparition douce qui ne fige pas la carte ensuite (sinon elle ne réagirait plus au toucher) */
+.entre-doux { animation: entre 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) backwards; }
+@media (prefers-reduced-motion: reduce) { .entre-doux { animation: none; } }

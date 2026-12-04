@@ -139,8 +139,8 @@ export default function App() {
           {ecran === 'point' && <PointDuSoir allerA={allerA} />}
           {ecran === 'depenses' && <Depenses allerA={allerA} retour={nav.retour} />}
           {ecran === 'menu' && <Menu allerA={allerA} />}
-          {ecran === 'produits' && <Produits allerA={allerA} />}
-          {ecran === 'rapports' && <Rapports allerA={allerA} />}
+          {ecran === 'produits' && <Produits allerA={allerA} retour={nav.retour} />}
+          {ecran === 'rapports' && <Rapports allerA={allerA} retour={nav.retour} />}
           {ecran === 'sauvegarde' && <Sauvegarde allerA={allerA} />}
           {ecran === 'ardoise' && <Ardoise key={nav.id || 'liste'} allerA={allerA} id={nav.id} />}
           {ecran === 'personnel' && <Personnel key={nav.id || 'liste'} allerA={allerA} id={nav.id} />}

@@ -32,7 +32,7 @@ export default function Depenses({ allerA, retour }) {
         onClick={() => allerA(retour || 'point')}
         className="mb-2 flex min-h-11 items-center gap-2 rounded-2xl pr-4 text-xl font-bold text-braise active:scale-95"
       >
-        <span className="text-3xl">‹</span> {retour === 'menu' ? 'Menu' : 'Retour au Point du Soir'}
+        <span className="text-3xl">‹</span> {retour === 'menu' ? 'Menu' : retour === 'accueil' ? 'Accueil' : 'Retour au Point du Soir'}
       </button>
       <h1 className="text-[19px] font-bold leading-none tracking-tight">Dépenses du jour</h1>
       <div className="mb-4 mt-1 text-xl text-white/70">

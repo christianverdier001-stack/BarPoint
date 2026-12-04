@@ -8,7 +8,7 @@ import { fcfa, nombre, heureMaintenant } from '../utils'
 
 export default function Caisse({ initial, allerA }) {
   const { etat, calc, dispatch } = useStore()
-  const [vue, setVue] = useState(initial === 'encaisser' || initial === 'payees' ? 'encaisser' : 'prise')
+  const [vue, setVue] = useState(initial === 'encaisser' || initial === 'payees' || initial === 'tickets' ? 'encaisser' : 'prise')
   const [cat, setCat] = useState('Tout')
   const refServeur = useRef(null)
   const [secoue, setSecoue] = useState(false)
@@ -34,7 +34,7 @@ export default function Caisse({ initial, allerA }) {
       <div className="flex-1 overflow-y-auto px-4 pb-4 pt-1 sans-barre">
         <Segment options={[['prise', 'Nouvelle prise'], ['encaisser', 'À encaisser', calc.nbOuvertes]]} valeur={vue} onChange={setVue} />
 
-        {vue === 'encaisser' && <ParServeur />}
+        {vue === 'encaisser' && <ParServeur initialTous={initial === 'tickets' || initial === 'payees'} />}
         {vue === 'prise' && calc.promosEnCours.length > 0 && (
           <div className="mt-1 rounded-xl border border-braise/40 bg-braise/10 px-3 py-2 text-lg">
             <b className="text-braise">Promo en cours :</b> {calc.promosEnCours.map((p) => p.nom).join(', ')}{calc.promosEnCours.length === 1 && calc.promosEnCours[0].mode === 'horaire' ? ` (jusqu’à ${calc.promosEnCours[0].fin})` : ''}

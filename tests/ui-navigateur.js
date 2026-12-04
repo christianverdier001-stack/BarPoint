@@ -23,7 +23,7 @@ const T = (nom, ok, info = '') => { res.push({ nom, ok }); if(!ok) console.log('
   let t = await txt()
   const JOURS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'], MOIS = ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre']
   const auj = new Date(), attendue = `${JOURS[auj.getDay()]} ${auj.getDate()} ${MOIS[auj.getMonth()]}`
-  T('Accueil : vraie date du jour', t.includes(attendue) && !/Mardi 1 Décembre/.test(t), t.match(/(Lundi|Mardi|Mercredi|Jeudi|Vendredi|Samedi|Dimanche) \d+ \S+/)?.[0])
+  T('Accueil : vraie date du jour', t.toLowerCase().includes(attendue.toLowerCase()) && !/mardi 1 décembre/i.test(t), t.match(/(Lundi|Mardi|Mercredi|Jeudi|Vendredi|Samedi|Dimanche) \d+ \S+/)?.[0])
   T('Accueil : alerte écart de stock + nom du bar réel', /écart de stock à régler/.test(t) && /Chez Maman/.test(t))
   await shot('01-accueil')
 

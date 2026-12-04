@@ -29,7 +29,7 @@ function Ligne({ p, st, onClick }) {
 }
 
 // La carte du bar : boissons, repas, prix, et réglages de stock de chaque produit
-export default function Produits({ allerA }) {
+export default function Produits({ allerA, retour }) {
   const { etat, calc } = useStore()
   const [form, setForm] = useState(undefined) // undefined = fermé, null = nouveau, objet = modifier
   const categories = [...new Set([...CATEGORIES_DEPART, ...etat.produits.map((p) => p.categorie)])]
@@ -38,7 +38,7 @@ export default function Produits({ allerA }) {
 
   return (
     <div className="flex-1 overflow-y-auto px-4 pb-6 pt-1 sans-barre">
-      <Retour onClick={() => allerA('menu')} label="Menu" />
+      <Retour onClick={() => allerA(retour || 'menu')} label={retour === 'accueil' ? 'Accueil' : 'Menu'} />
       <h1 className="text-[24px] font-bold leading-none tracking-tight">Carte, prix et stocks</h1>
       <p className="mb-3 mt-2 text-lg text-white/65">Ajoute tes boissons et tes plats, fixe leur prix et choisis ceux dont tu suis le stock. Touche un produit pour le modifier.</p>
 

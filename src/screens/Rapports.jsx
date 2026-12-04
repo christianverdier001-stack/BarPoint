@@ -63,7 +63,7 @@ function Exporter({ jours, nom, onFermer }) {
   )
 }
 
-export default function Rapports({ allerA }) {
+export default function Rapports({ allerA, retour }) {
   const { calc, etat } = useStore()
   const [periode, setPeriode] = useState('7j')
   const [tout, setTout] = useState(false)
@@ -144,7 +144,7 @@ export default function Rapports({ allerA }) {
 
   return (
     <div className="flex-1 overflow-y-auto px-4 pb-6 pt-1 sans-barre lg:px-8 lg:pt-0">
-      <div className="lg:pt-1"><Retour onClick={() => allerA('menu')} label="Menu" /></div>
+      <div className="lg:pt-1"><Retour onClick={() => allerA(retour || 'menu')} label={retour === 'accueil' ? 'Accueil' : 'Menu'} /></div>
       <h1 className="text-[24px] font-bold leading-none tracking-tight">Rapports</h1>
       <p className="mb-3 mt-2 text-lg text-white/65">{etat.reel ? 'Tes soirées clôturées, et ce soir.' : 'Tes ventes et ton bénéfice sur plusieurs soirées (fausses données).'}</p>
 
