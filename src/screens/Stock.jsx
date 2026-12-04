@@ -403,7 +403,7 @@ export default function Stock({ allerA }) {
               <Bouton variante="neutre" className="mt-3 text-braise" onClick={() => allerA('produits')}>Ouvrir la carte</Bouton>
             </div>
           )}
-          <div className="flex flex-col gap-4 grille-pc grille-pc-3 lg:gap-4">
+          <div className="flex flex-col gap-4 grille-pc grille-pc-3 pc:gap-4">
             {calc.stocks.map((s) => {
               const pct = s.recu > 0 ? Math.max(0, Math.round((s.reste / s.recu) * 100)) : 0
               const nb = s.taille > 1 ? Math.ceil(s.recu / s.taille) : 0

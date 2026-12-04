@@ -1,5 +1,12 @@
 @import "tailwindcss";
 
+/* « pc : » = ordinateur OU téléphone tenu à l'horizontal (au moins 700 px de large). Même règle dans src/ecranLarge.js. */
+@custom-variant tablette (@media (min-width: 768px) and (max-width: 1023px) and (orientation: portrait));
+@custom-variant pc {
+  @media (min-width: 1024px) { @slot; }
+  @media (min-width: 700px) and (orientation: landscape) { @slot; }
+}
+
 @theme {
   --color-fond: #121212;
   --color-carte: #1e1e1e;
@@ -149,8 +156,14 @@ input { font-family: inherit; font-size: 16px; }
   color: transparent;
 }
 .chiffres { font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
-.sans-barre { scrollbar-width: none; }
-.sans-barre::-webkit-scrollbar { display: none; }
+.sans-barre.overflow-x-auto { scrollbar-width: none; }
+.sans-barre.overflow-x-auto::-webkit-scrollbar { display: none; }
+/* Barre de défilement fine et visible partout (ordinateur et téléphone) */
+* { scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.35) transparent; }
+*::-webkit-scrollbar { width: 9px; height: 9px; }
+*::-webkit-scrollbar-track { background: transparent; }
+*::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.3); border-radius: 9px; border: 2px solid transparent; background-clip: content-box; min-height: 40px; }
+*::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.5); background-clip: content-box; }
 
 @keyframes respire {
   0%, 100% { opacity: 0.55; transform: scale(1); }
@@ -212,13 +225,23 @@ input { font-family: inherit; font-size: 16px; }
 @media (prefers-reduced-motion: reduce) { .tampon { animation: none; } }
 
 /* Ordinateur : le contenu de chaque écran est centré et ne dépasse pas 72 rem ; la barre de défilement reste au bord de la fenêtre. */
-@media (min-width: 1024px) {
+@media (min-width: 1024px), (min-width: 700px) and (orientation: landscape) {
   main.contenu-large > div.overflow-y-auto { padding-top: 1.5rem; }
   main.contenu-large > div { padding-left: max(2rem, calc((100% - 72rem) / 2)); padding-right: max(2rem, calc((100% - 72rem) / 2)); }
   main.contenu-large > div.col-etroite { padding-left: max(2rem, calc((100% - 46rem) / 2)); padding-right: max(2rem, calc((100% - 46rem) / 2)); }
 }
 .grille-pc { }
-@media (min-width: 1024px) {
+@media (min-width: 1024px), (min-width: 700px) and (orientation: landscape) {
   .grille-pc { display: grid; grid-template-columns: repeat(auto-fill, minmax(24rem, 1fr)); align-items: start; }
   .grille-pc-3 { grid-template-columns: repeat(auto-fill, minmax(19rem, 1fr)); }
+}
+
+/* iPhone à l'horizontal : on laisse la place de l'encoche à gauche et à droite (0 en position verticale) */
+.fond-ecran { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
+/* Écran bas (téléphone à l'horizontal) : menu de gauche plus compact */
+@media (max-height: 560px) {
+  aside[aria-label="Navigation principale"] { padding: 0.75rem; overflow-y: auto; }
+  aside[aria-label="Navigation principale"] nav { margin-top: 0.5rem; gap: 0.125rem; }
+  aside[aria-label="Navigation principale"] button { min-height: 2.5rem; }
+  main.contenu-large > div.overflow-y-auto { padding-top: 0.75rem; }
 }

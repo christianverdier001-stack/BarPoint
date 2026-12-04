@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useStore } from './store.jsx'
-import { useEcranLarge } from './ecranLarge.js'
+import { useEcranPC } from './ecranLarge.js'
 import Accueil from './screens/Accueil.jsx'
 import Caisse from './screens/Caisse.jsx'
 import Equipe from './screens/Equipe.jsx'
@@ -63,7 +63,7 @@ function ItemNav({ id, nom, Icone, actif, calc, allerA, lateral = false }) {
 
 export default function App() {
   const { etat, calc, dispatch, nuage } = useStore()
-  const large = useEcranLarge()
+  const large = useEcranPC()
   const [nav, setNav] = useState({ ecran: 'accueil', id: null, retour: null })
   const allerA = (ecran, id = null, retour = null) => setNav({ ecran, id, retour })
   // bar du nuage choisi mais ni compte connecté ni copie sur ce téléphone : on ne peut qu'ouvrir la session
@@ -72,10 +72,10 @@ export default function App() {
   const onglet = PARENT[ecran] || ecran
 
   return (
-    <div className="fond-ecran flex h-full w-full items-center justify-center md:p-4 lg:p-0">
-      <div className="fond-app relative flex h-full w-full max-w-md flex-col overflow-hidden md:max-h-[900px] md:rounded-[44px] md:border md:border-white/10 md:shadow-[0_40px_120px_-20px_rgba(0,0,0,0.9)] lg:max-h-none lg:max-w-none lg:flex-row lg:rounded-none lg:border-0 lg:shadow-none">
+    <div className="fond-ecran flex h-full w-full items-center justify-center tablette:p-4 pc:p-0">
+      <div className="fond-app relative flex h-full w-full max-w-md flex-col overflow-hidden tablette:max-h-[900px] tablette:rounded-[44px] tablette:border tablette:border-white/10 tablette:shadow-[0_40px_120px_-20px_rgba(0,0,0,0.9)] pc:max-h-none pc:max-w-none pc:flex-row pc:rounded-none pc:border-0 pc:shadow-none">
         {/* Ordinateur (écran large) : un menu à gauche à la place de la barre du bas et de l'en-tête */}
-        {large && <aside className="flex w-60 shrink-0 flex-col border-r border-white/10 bg-black/25 p-4" aria-label="Navigation principale">
+        {large && <aside className="flex w-48 shrink-0 lg:w-60 flex-col overflow-y-auto border-r border-white/10 bg-black/25 p-4" aria-label="Navigation principale">
           <button onClick={() => allerA('accueil')} className="flex items-center gap-2 text-[17px] font-bold leading-tight tracking-tight">
             <Logo taille={28} /> BarPoint
           </button>
