@@ -6,7 +6,7 @@ P="${1:-$(cd "$(dirname "$0")/.." && pwd)}"; HERE="$(cd "$(dirname "$0")" && pwd
 URL="${SUPABASE_URL:-https://pjugenjfdrsdnwdflcch.supabase.co}"
 W="$(mktemp -d)"; PORT=8766
 (cd "$P" && VITE_SUPABASE_URL="$URL" VITE_SUPABASE_KEY="$SUPABASE_KEY" npx vite build --outDir "$W/dist" --emptyOutDir >/dev/null 2>&1) || { echo "ARRÊT : la construction a échoué"; exit 2; }
-python3 -m http.server --directory "$W/dist" $PORT >/dev/null 2>&1 &
+python3 "$HERE/serveur.py" "$W/dist" $PORT &
 echo $! > "$W/pid"
 trap 'kill $(cat "$W/pid") 2>/dev/null; rm -rf "$W"' EXIT
 sleep 1

@@ -120,9 +120,16 @@ const attendre = async (f, ms = 20000, pas = 250) => { const t0 = Date.now(); fo
   await onglet(q, 'Point du Soir')
   T('C6c … et la soirée est bien clôturée', /NOUVELLE JOURNÉE|clôtur/i.test(await txt(q)))
 
+  // ---------- C8 : les règles durcies de la base, sur le vrai projet ----------
+  const court = await verif.rpc('creer_etablissement', { p_nom: 'A', p_type: '' })
+  T('C8a Le vrai projet refuse un nom de bar d’une lettre', /nom_invalide/.test(court.error?.message || ''), court.error?.message)
+  let dernier = null; let crees = 0
+  for (let i = 0; i < 6; i++) { const r = await verif.rpc('creer_etablissement', { p_nom: `Limite ${i}`, p_type: '' }); if (r.error) { dernier = r.error.message; break } crees++ }
+  T('C8b Le vrai projet limite à 5 bars par compte (1 déjà créé + 4 acceptés, puis refus)', crees === 4 && /trop_de_bars/.test(dernier || ''), `acceptés=${crees} refus=${dernier}`)
+
   const erreurs = [...A.page.erreurs, ...B.page.erreurs]
   T('C7 Aucune erreur JavaScript dans l’app', erreurs.length === 0, erreurs.slice(0, 2).join(' | '))
-  console.log(`\nÀ supprimer à la main dans Supabase (Authentication, Users) : ${email}   (bar : ${nomBar})`)
+  console.log(`\nDonnées de test créées (compte ${email}, bar ${nomBar}). Nettoyage : dans l’éditeur SQL de Supabase, « select public.nettoyer_donnees_de_test(); »`)
   const ko = res.filter((x) => !x.ok).length
   console.log(`RÉSUMÉ ui-nuage : ${res.length - ko} conformes / ${res.length}`)
   await b.close(); process.exit(ko ? 1 : 0)
