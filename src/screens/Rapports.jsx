@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useStore, joursArchive } from '../store.jsx'
 import { HISTORIQUE } from '../data'
 import { Retour, Barres, Segment, Bouton, Feuille } from '../components/ui.jsx'
@@ -20,6 +20,20 @@ function fabriquerCsv(jours) {
   for (const j of jours) lignes.push([j.date, j.vendu, j.vendu - j.momo, j.momo, j.cout, j.depenses, j.benefice, j.manque])
   lignes.push(['TOTAL', somme(jours, 'vendu'), somme(jours, 'vendu') - somme(jours, 'momo'), somme(jours, 'momo'), somme(jours, 'cout'), somme(jours, 'depenses'), somme(jours, 'benefice'), somme(jours, 'manque')])
   return '﻿' + lignes.map((l) => l.join(';')).join('\r\n')
+}
+
+// Écran large (ordinateur) : une vraie mise en page à colonnes et un tableau. Sur téléphone, rien ne change.
+const requeteLarge = '(min-width: 1024px)'
+function useEcranLarge() {
+  const lire = () => typeof matchMedia === 'function' && matchMedia(requeteLarge).matches
+  const [large, setLarge] = useState(lire)
+  useEffect(() => {
+    if (typeof matchMedia !== 'function') return undefined
+    const m = matchMedia(requeteLarge), f = () => setLarge(m.matches)
+    m.addEventListener('change', f); f()
+    return () => m.removeEventListener('change', f)
+  }, [])
+  return large
 }
 
 function Exporter({ jours, nom, onFermer }) {
@@ -67,6 +81,7 @@ export default function Rapports({ allerA }) {
   const [periode, setPeriode] = useState('7j')
   const [tout, setTout] = useState(false)
   const [export_, setExport] = useState(false)
+  const large = useEcranLarge()
 
   // toutes les soirées, ce soir compris : la démo a un faux historique, le vrai bar a ses soirées clôturées
   const aujourdhui = etat.reel ? isoJour() : '2026-12-01'
@@ -141,13 +156,16 @@ export default function Rapports({ allerA }) {
   const visibles = tout ? liste : liste.slice(0, 10)
 
   return (
-    <div className="flex-1 overflow-y-auto px-4 pb-6 pt-1 sans-barre">
-      <Retour onClick={() => allerA('menu')} label="Menu" />
+    <div className="flex-1 overflow-y-auto px-4 pb-6 pt-1 sans-barre lg:px-8 lg:pt-0">
+      <div className="lg:pt-1"><Retour onClick={() => allerA('menu')} label="Menu" /></div>
       <h1 className="text-[24px] font-bold leading-none tracking-tight">Rapports</h1>
       <p className="mb-3 mt-2 text-lg text-white/65">{etat.reel ? 'Tes soirées clôturées, et ce soir.' : 'Tes ventes et ton bénéfice sur plusieurs soirées (fausses données).'}</p>
 
       {etat.reel && etat.archive.length === 0 && <p className="mb-3 rounded-xl border border-braise/40 bg-braise/10 p-3 text-lg">Ton historique se remplit chaque soir, quand tu clôtures dans Point du Soir. Pour l'instant, il n'y a que ce soir.</p>}
-      <Segment options={periodes} valeur={periode} onChange={(p) => { setPeriode(p); setTout(false) }} />
+      <div className="lg:max-w-xl"><Segment options={periodes} valeur={periode} onChange={(p) => { setPeriode(p); setTout(false) }} /></div>
+
+      <div className="lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-start lg:gap-5">
+      <div>
 
       <div className="carte-argent p-4">
         <div className="text-lg text-white/70">Bénéfice sur {nomPeriode}</div>
@@ -185,6 +203,8 @@ export default function Rapports({ allerA }) {
         </div>
       </div>
 
+      </div>
+      <div className="lg:-mt-3">
       <div className="carte mt-3 p-4">
         <div className="mb-1 text-lg text-white/65">{parSemaine ? 'Ventes par semaine (début de semaine)' : 'Ventes par soirée'}</div>
         <Barres donnees={donnees} formater={(v) => `${Math.round(v / 1000)}k`} />
@@ -199,9 +219,51 @@ export default function Rapports({ allerA }) {
         </div>
       )}
 
-      <Bouton brille className="mt-4" onClick={() => setExport(true)}>Envoyer au comptable</Bouton>
+      </div>
+      </div>
+
+      <Bouton brille className="mt-4 lg:max-w-xs" onClick={() => setExport(true)}>Envoyer au comptable</Bouton>
 
       <h2 className="mb-2 mt-6 text-2xl font-bold tracking-tight">Soirée par soirée</h2>
+      {large ? (
+        <div className="carte !rounded-2xl" data-testid="tableau-soirees">
+          <table className="w-full text-lg">
+            <thead>
+              <tr className="border-b border-white/10 text-left text-base text-white/60">
+                <th className="sticky top-0 z-10 rounded-tl-2xl bg-[#1d1d1d] px-3 py-2 font-semibold">Soirée</th>
+                {['Ventes', 'Espèces', 'Mobile Money', 'Boissons', 'Dépenses', 'Bénéfice', 'Manque'].map((t) => <th key={t} className="sticky top-0 z-10 bg-[#1d1d1d] px-3 py-2 text-right font-semibold last:rounded-tr-2xl">{t}</th>)}
+              </tr>
+            </thead>
+            <tbody>
+              {liste.map((j) => (
+                <tr key={`${j.iso}-${j.enCours ? 'ce-soir' : 'passee'}`} className={`border-b border-white/5 ${j.enCours ? 'bg-braise/10' : ''}`}>
+                  <td className="px-3 py-2 font-semibold">{j.date}{j.enCours ? ' (ce soir)' : ''}{j.corrigee && <span className="ml-2 rounded-md border border-braise/50 bg-braise/10 px-1.5 py-0.5 align-middle text-sm font-bold uppercase tracking-wider text-braise">Corrigé</span>}</td>
+                  <td className="chiffres px-3 py-2 text-right font-bold">{nombre(j.vendu)}</td>
+                  <td className="chiffres px-3 py-2 text-right">{nombre(j.vendu - j.momo)}</td>
+                  <td className="chiffres px-3 py-2 text-right">{nombre(j.momo)}</td>
+                  <td className="chiffres px-3 py-2 text-right text-white/75">{nombre(j.cout)}</td>
+                  <td className="chiffres px-3 py-2 text-right text-white/75">{nombre(j.depenses)}</td>
+                  <td className="chiffres px-3 py-2 text-right font-bold text-argent">{nombre(j.benefice)}</td>
+                  <td className={`chiffres px-3 py-2 text-right ${j.enCours ? 'text-white/45' : j.manque > 0 ? 'font-semibold text-[#ff7b7b]' : 'text-argent'}`}>{j.enCours ? 'à la clôture' : j.manque > 0 ? nombre(j.manque) : '✓'}</td>
+                </tr>
+              ))}
+            </tbody>
+            <tfoot>
+              <tr className="font-bold [&>td]:sticky [&>td]:bottom-0 [&>td]:bg-[#262626]">
+                <td className="px-3 py-2">Total ({choisie.length})</td>
+                <td className="chiffres px-3 py-2 text-right">{nombre(ventes)}</td>
+                <td className="chiffres px-3 py-2 text-right">{nombre(ventes - momo)}</td>
+                <td className="chiffres px-3 py-2 text-right">{nombre(momo)}</td>
+                <td className="chiffres px-3 py-2 text-right">{nombre(somme(choisie, 'cout'))}</td>
+                <td className="chiffres px-3 py-2 text-right">{nombre(somme(choisie, 'depenses'))}</td>
+                <td className="chiffres px-3 py-2 text-right text-argent">{nombre(benefice)}</td>
+                <td className="chiffres px-3 py-2 text-right">{nombre(manques)}</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      ) : (
+        <>
       <div className="flex flex-col gap-2">
         {visibles.map((j) => (
           <div key={`${j.iso}-${j.enCours ? 'ce-soir' : 'passee'}`} className={`carte !rounded-2xl p-3 ${j.enCours ? '!border-braise/60' : ''}`}>
@@ -224,6 +286,8 @@ export default function Rapports({ allerA }) {
       </div>
       {liste.length > 10 && (
         <button onClick={() => setTout(!tout)} className="mt-2 min-h-11 w-full rounded-xl text-lg font-semibold text-braise">{tout ? 'Voir moins' : `Voir les ${liste.length} soirées`}</button>
+      )}
+        </>
       )}
       {etat.reel && <button onClick={() => allerA('historique')} className="mt-3 min-h-11 w-full rounded-xl text-lg font-semibold text-braise">Voir le détail de chaque soirée et les corrections ›</button>}
       <p className="mt-3 rounded-xl bg-white/5 p-3 text-lg text-white/65">Le bénéfice ici = ventes − coût des boissons − dépenses. Les salaires du personnel ne sont pas retirés.</p>

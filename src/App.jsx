@@ -47,7 +47,7 @@ export default function App() {
 
   return (
     <div className="fond-ecran flex h-full w-full items-center justify-center md:p-4">
-      <div className="fond-app relative flex h-full w-full max-w-md flex-col overflow-hidden md:max-h-[900px] md:rounded-[44px] md:border md:border-white/10 md:shadow-[0_40px_120px_-20px_rgba(0,0,0,0.9)]">
+      <div className={`fond-app relative flex h-full w-full max-w-md flex-col overflow-hidden md:max-h-[900px] md:rounded-[44px] md:border md:border-white/10 md:shadow-[0_40px_120px_-20px_rgba(0,0,0,0.9)] ${ecran === 'rapports' ? 'lg:max-h-none lg:max-w-6xl' : ''}`}>
         <header className="shrink-0 px-4 pb-2 pt-3">
           <div className="flex items-center justify-between gap-2">
             <button onClick={() => allerA('accueil')} className="flex items-center gap-1.5 text-[14px] font-bold leading-tight tracking-tight">
@@ -105,7 +105,7 @@ export default function App() {
           {ecran === 'compte' && <Compte allerA={allerA} portail={portail} />}
         </main>
 
-        <nav className="verre mx-3 mb-3 mt-1 grid shrink-0 grid-cols-5 gap-0.5 rounded-[22px] p-1.5 shadow-[0_10px_40px_-8px_rgba(0,0,0,0.9)]" aria-label="Menu principal">
+        <nav className="verre mx-3 mb-3 mt-1 grid lg:w-[26.5rem] lg:self-center shrink-0 grid-cols-5 gap-0.5 rounded-[22px] p-1.5 shadow-[0_10px_40px_-8px_rgba(0,0,0,0.9)]" aria-label="Menu principal">
           {ONGLETS.map(({ id, nom, Icone }) => {
             const actif = onglet === id
             return (
