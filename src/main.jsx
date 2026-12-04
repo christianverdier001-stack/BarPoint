@@ -1,4 +1,5 @@
 import './installer.js' // en premier : il doit attraper l'événement d'installation même s'il arrive avant l'affichage
+import './lancement.js' // l'écran de lancement (logo qui pulse) : son minuteur démarre tout de suite
 import { createRoot } from 'react-dom/client'
 import '@fontsource/inter/latin-400.css'
 import '@fontsource/inter/latin-600.css'

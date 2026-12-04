@@ -4,7 +4,7 @@
    design/logo-horizontal.png   (le B + « BarPoint »)
 Usage : python3 scripts/logos.py     (puis npm run build)
 Sorties :
-   public/   icon-192, icon-512, icon-maskable-512, apple-touch-icon, favicon-32, favicon.ico, og-image (partage réseaux sociaux)
+   public/   logo-splash (écran de lancement), icon-192, icon-512, icon-maskable-512, apple-touch-icon, favicon-32, favicon.ico, og-image (partage réseaux sociaux)
    src/assets/   logo-icone.png, logo-horizontal.png  (fond transparent, utilisés dans l'app ; intégrés au code, donc sans réseau)
 Pour changer de logo : remplace les deux images de design/ et relance ce script."""
 import numpy as np
@@ -74,6 +74,9 @@ carre(icone, 0.84, 512).save(PUB / 'icon-512.png', optimize=True)
 carre(icone, 0.84, 192).save(PUB / 'icon-192.png', optimize=True)
 carre(icone, 0.84, 180).save(PUB / 'apple-touch-icon.png', optimize=True)
 sur_zone_sure(icone, 512).save(PUB / 'icon-maskable-512.png', optimize=True)
+
+# ---- écran de lancement (le logo qui pulse à l'ouverture) : léger, car il doit s'afficher avant tout le reste ----
+carre(icone, 0.80, 360).save(PUB / 'logo-splash.png', optimize=True)
 
 # ---- onglet du navigateur ----
 carre(icone, 0.94, 32).save(PUB / 'favicon-32.png', optimize=True)
