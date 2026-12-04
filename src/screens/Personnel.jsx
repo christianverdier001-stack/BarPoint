@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import Motif from '../components/Motif.jsx'
 import { useStore } from '../store.jsx'
+import AjoutServeur from '../components/AjoutServeur.jsx'
 import { Retour, Bouton, Feuille, Puce } from '../components/ui.jsx'
 import { fcfa, nombre, heureMaintenant } from '../utils'
 
@@ -224,6 +225,7 @@ function Fiche({ id, allerA }) {
 // ================= La liste =================
 function Liste({ allerA }) {
   const { calc } = useStore()
+  const [ajout, setAjout] = useState(false)
   return (
     <div className="flex-1 overflow-y-auto px-4 pb-6 pt-1 sans-barre">
       <Retour onClick={() => allerA('menu')} label="Menu" />
@@ -255,7 +257,9 @@ function Liste({ allerA }) {
           )
         })}
       </div>
-      <p className="mt-4 rounded-xl bg-white/5 p-3 text-lg text-white/65">Pour ajouter un employé, va dans Équipe. Son compte apparaît ici.</p>
+      <Bouton variante="neutre" className="mt-4 !border-braise/60 text-braise lg:max-w-sm" onClick={() => setAjout(true)}>+ Ajouter un personnel</Bouton>
+      <p className="mt-3 rounded-xl bg-white/5 p-3 text-lg text-white/65">Un nouveau membre du personnel apparaît aussi dans Équipe, et inversement.</p>
+      {ajout && <AjoutServeur titre="Ajouter un personnel" onFermer={() => setAjout(false)} />}
     </div>
   )
 }

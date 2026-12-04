@@ -2,13 +2,13 @@ import { useState } from 'react'
 import { useStore } from '../store.jsx'
 import { Feuille, Bouton } from './ui.jsx'
 
-export default function AjoutServeur({ onFermer }) {
+export default function AjoutServeur({ onFermer, titre = 'Ajouter un serveur' }) {
   const { dispatch } = useStore()
   const [nom, setNom] = useState('')
   const [role, setRole] = useState('serveur')
   const ok = nom.trim().length > 0
   return (
-    <Feuille titre="Ajouter un serveur" onFermer={onFermer}>
+    <Feuille titre={titre} onFermer={onFermer}>
       <label htmlFor="nom-serveur" className="mb-1 block text-lg font-semibold text-white/70">Son prénom</label>
       <input
         id="nom-serveur"
