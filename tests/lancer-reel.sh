@@ -8,7 +8,7 @@ export NODE_USE_ENV_PROXY=1   # le fetch de Node ne lit pas HTTPS_PROXY sans ça
 P="${1:-$(cd "$(dirname "$0")/.." && pwd)}"; HERE="$(cd "$(dirname "$0")" && pwd)"
 W="$(mktemp -d)"; trap 'rm -rf "$W"' EXIT
 mkdir -p "$W/src"; cp -r "$P"/src/domaine "$P"/src/donnees "$P"/src/data.js "$P"/src/utils.js "$W/src"/
-printf "export * from './domaine/index.js'\nexport * from './donnees/depotSupabase.js'\n" > "$W/src/entree.js"
+printf "export * from './domaine/index.js'\nexport * from './donnees/depotSupabase.js'\nexport * from './donnees/synchro.js'\n" > "$W/src/entree.js"
 cp "$HERE"/*.mjs "$W"/; ln -s "$HERE/node_modules" "$W/node_modules"
 cat > "$W/build.mjs" <<JS
 import { rolldown } from '$P/node_modules/rolldown/dist/index.mjs'

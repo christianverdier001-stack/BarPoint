@@ -18,7 +18,7 @@ psql -qX -v ON_ERROR_STOP=1 -f "$HERE/simulation-supabase.sql"
 for f in $(ls "$P"/supabase/migrations/*.sql | sort); do echo "migration : $(basename $f)"; psql -qX -v ON_ERROR_STOP=1 -f "$f"; done
 # le domaine seul, pour les tests qui rejouent des gestes
 W="$(mktemp -d)"; mkdir -p "$W/src"; cp -r "$P"/src/domaine "$P"/src/donnees "$P"/src/data.js "$P"/src/utils.js "$W/src"/
-printf "export * from './domaine/index.js'\nexport * from './donnees/depotSupabase.js'\n" > "$W/src/entree.js"
+printf "export * from './domaine/index.js'\nexport * from './donnees/depotSupabase.js'\nexport * from './donnees/synchro.js'\n" > "$W/src/entree.js"
 cp "$HERE"/*.mjs "$W"/; ln -s "$HERE/node_modules" "$W/node_modules"
 cat > "$W/build.mjs" <<JS
 import { rolldown } from '$P/node_modules/rolldown/dist/index.mjs'
@@ -27,6 +27,6 @@ await b.write({ file: 'store.bundle.mjs', format: 'esm' })
 JS
 (cd "$W" && node build.mjs)
 cd "$W"
-for t in ${TESTS:-base-droits base-fuzz base-adapter}; do [ -f "$t.mjs" ] && { echo; echo "=== $t ==="; node "$t.mjs"; }; done
+for t in ${TESTS:-base-droits base-fuzz base-adapter base-synchro}; do [ -f "$t.mjs" ] && { echo; echo "=== $t ==="; node "$t.mjs"; }; done
 cp resultat-base.json "$HERE"/ 2>/dev/null || true
 rm -rf "$W"
