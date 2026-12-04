@@ -2,7 +2,7 @@
 // F6 : réseau coupé pendant un encaissement, rétabli -> « en attente » puis « confirmé », sans doublon.
 // F7 : clôture avec des opérations en attente -> refusée (ici : la file le dit ; l'écran qui l'applique est testé dans le navigateur).
 // Aussi : réponse perdue APRÈS l'enregistrement, rechargement de la page, ordre, refus, connexion expirée, erreurs passagères, stockage plein.
-import { admin, T, bilan, creerUtilisateur, randomUUID } from './base-lib.mjs'
+import { admin, T, bilan, creerUtilisateur, creerBar as creerBarDepart, randomUUID } from './base-lib.mjs'
 import { clientSimule } from './base-client-simule.mjs'
 import * as M from './store.bundle.mjs'
 import { jouer } from './fuzz.mjs'
@@ -23,7 +23,8 @@ const ordre = async (bar) => (await admin('select id from public.operation where
 
 const A = await creerUtilisateur('gerantSynchro')
 const cA = clientSimule(A)
-const creerBar = (nom) => M.creerDepotSupabase({ client: cA, etablissementId: 'x' }).creerEtablissement(nom, 'T')
+// bars de départ créés directement (la limite de 5 bars par compte est testée à part, dans base-durcissement)
+const creerBar = (nom) => creerBarDepart(A, nom)
 const nouvelleFile = (bar, { client = cA, stockage = memoire(), cle = `file-${bar}`, hor = horloge(), envoyerSur } = {}) => {
   const depot = M.creerDepotSupabase({ client, etablissementId: bar })
   const evts = []
@@ -107,7 +108,7 @@ const cinqOps = () => { let e = M.etatVide('Synchro'); const ops = []; for (cons
 // ---------- S6 : la base refuse ----------
 {
   let choix = null
-  for (let seed = 1; seed <= 12 && !choix; seed++) {
+  for (let seed = 7001; seed <= 7012 && !choix; seed++) { // graines à part : les identifiants des autres tests de la même base ne doivent pas se retrouver ici
     const { trace } = jouer(seed, { trace: [], nom: 'R' })
     const i = trace.findIndex((x) => x.type === 'CLOTURER' && x.attendu === 'accepte')
     if (i < 0) continue
@@ -116,7 +117,8 @@ const cinqOps = () => { let e = M.etatVide('Synchro'); const ops = []; for (cons
   }
   const bar = await creerBar('S6')
   const telephone2 = M.creerDepotSupabase({ client: cA, etablissementId: bar })
-  for (const x of choix.avant) { const r = await telephone2.envoyer(x.op); if (r.statut !== 'enregistree') throw new Error(`préparation : ${r.statut} ${r.raison}`) }
+  const vus = new Set()
+  for (const x of choix.avant.filter((y) => !vus.has(y.op.id) && vus.add(y.op.id))) { const r = await telephone2.envoyer(x.op); if (r.statut !== 'enregistree') throw new Error(`préparation : ${r.statut} ${r.raison}`) }
   const f = nouvelleFile(bar)
   f.sync.ajouter(choix.refuse.op); f.sync.ajouter(choix.suite.op); await calme(f.sync)
   const e = f.sync.etat()

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useStore } from '../store.jsx'
 import { client } from '../donnees/clientSupabase.js'
-import { raisonLisible } from '../donnees/depotSupabase.js'
+import { raisonLisible, RAISONS } from '../donnees/depotSupabase.js'
 import { Retour, Bouton } from '../components/ui.jsx'
 
 const heure = (t) => (t ? new Date(t).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '')
@@ -28,6 +28,7 @@ export function Pastille({ nuage, onClick }) {
 
 const messageAuth = (e) => {
   const m = String(e?.message || e || '')
+  if (RAISONS[m]) return RAISONS[m]
   if (/invalid login/i.test(m)) return 'Adresse ou mot de passe incorrect.'
   if (/already registered|already been registered/i.test(m)) return 'Cette adresse a déjà un compte : connecte-toi.'
   if (/password/i.test(m) && /(least|short|weak)/i.test(m)) return 'Mot de passe trop court (6 caractères au moins).'
