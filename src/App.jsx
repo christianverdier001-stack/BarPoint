@@ -93,7 +93,7 @@ export default function App() {
             <button onClick={() => allerA('rapports')} aria-current={ecran === 'rapports' ? 'page' : undefined} className={`flex min-h-11 items-center gap-3 rounded-xl px-3 text-left text-lg font-semibold transition ${ecran === 'rapports' ? 'bg-braise/15 text-braise' : 'text-white/60 hover:bg-white/5'}`}><span className="w-6 text-center text-xl">📊</span> Rapports</button>
             <button onClick={() => allerA('menu')} aria-current={ecran === 'menu' ? 'page' : undefined} className={`flex min-h-11 items-center gap-3 rounded-xl px-3 text-left text-lg font-semibold transition ${SOUS_MENU.includes(ecran) && ecran !== 'rapports' || ecran === 'menu' ? 'bg-braise/15 text-braise' : 'text-white/60 hover:bg-white/5'}`}><span className="w-6 text-center text-xl"><IconeMenu /></span> Menu</button>
           </nav>
-          <button onClick={() => dispatch({ type: 'OUVRIR_OFFRE' })} className="btn-braise brille mt-auto min-h-11 rounded-full px-4 text-lg font-bold active:scale-95">Je veux ça</button>
+          {!etat.reel ? <button onClick={() => dispatch({ type: 'OUVRIR_OFFRE' })} className="btn-braise brille mt-auto min-h-11 rounded-full px-4 text-lg font-bold active:scale-95">Je veux ça</button> : <div className="mt-auto" />}
         </aside>}
 
         <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
@@ -103,9 +103,11 @@ export default function App() {
               <Logo taille={24} /> BarPoint
             </button>
             <div className="flex items-center gap-2">
-              <button onClick={() => dispatch({ type: 'OUVRIR_OFFRE' })} className="btn-braise brille min-h-10 shrink-0 rounded-full px-4 text-lg font-bold active:scale-95">
-                Je veux ça
-              </button>
+              {!etat.reel && (
+                <button onClick={() => dispatch({ type: 'OUVRIR_OFFRE' })} className="btn-braise brille min-h-10 shrink-0 rounded-full px-4 text-lg font-bold active:scale-95">
+                  Je veux ça
+                </button>
+              )}
               <button aria-label="Menu" onClick={() => allerA('menu')} className={`btn-verre flex h-10 w-10 items-center justify-center rounded-full active:scale-95 ${SOUS_MENU.includes(ecran) && nav.retour !== 'point' ? 'text-braise' : ''}`}>
                 <IconeMenu />
               </button>

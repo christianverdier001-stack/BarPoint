@@ -2,6 +2,7 @@ import { useStore } from '../store.jsx'
 import { Retour, Fleche } from '../components/ui.jsx'
 import { fcfa } from '../utils'
 import { resume } from './Compte.jsx'
+import { lienQuestion } from './Offre.jsx'
 import { dejaInstallee, modeInstallation, reproposer } from '../installer.js'
 
 
@@ -22,7 +23,9 @@ export default function Menu({ allerA }) {
     ...(etat.reel ? [['Soirées passées', etat.soirees.length ? `${etat.soirees.length} gardée${etat.soirees.length > 1 ? 's' : ''} en détail · ${etat.traces.length} trace${etat.traces.length > 1 ? 's' : ''}` : 'Le détail de chaque soirée et les corrections', () => allerA('historique'), '🗂️']] : []),
     ...(!dejaInstallee() && modeInstallation() ? [['Installer l’application', 'Une icône sur ton écran, même sans réseau', reproposer, '📲']] : []),
     ['Réglages', "Alertes, moyens de paiement", () => allerA('reglages'), '⚙️'],
-    ['Je veux BarPoint dans mon bar', 'Être rappelé sur WhatsApp', () => dispatch({ type: 'OUVRIR_OFFRE' }), '🍺'],
+    etat.reel
+      ? ['Une question ? Écrire sur WhatsApp', 'Une réponse directement, sur WhatsApp', () => window.open(lienQuestion(etat.nomBar), '_blank', 'noopener'), '💬']
+      : ['Je veux BarPoint dans mon bar', 'Être rappelé sur WhatsApp', () => dispatch({ type: 'OUVRIR_OFFRE' }), '🍺'],
   ]
   return (
     <div className="flex-1 overflow-y-auto px-4 pb-6 pt-1 sans-barre">

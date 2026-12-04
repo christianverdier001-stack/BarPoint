@@ -47,8 +47,8 @@ function Bilan({ onFermer }) {
       </div>
 
       <div className="relative z-10 flex flex-col gap-2 px-4 pb-6">
-        <Bouton onClick={() => { onFermer(); dispatch({ type: 'OUVRIR_OFFRE' }) }}>Je veux ça dans mon bar</Bouton>
-        <Bouton variante="fantome" onClick={onFermer}>Fermer</Bouton>
+        {!etat.reel && <Bouton onClick={() => { onFermer(); dispatch({ type: 'OUVRIR_OFFRE' }) }}>Je veux ça dans mon bar</Bouton>}
+        <Bouton variante={etat.reel ? undefined : 'fantome'} onClick={onFermer}>Fermer</Bouton>
       </div>
     </div>
   )

@@ -7,6 +7,10 @@ import { WHATSAPP_DEMANDES } from '../config.js'
 export const lienDemande = (bar, tel) =>
   `https://wa.me/${WHATSAPP_DEMANDES}?text=${encodeURIComponent(`Bonjour, je veux BarPoint dans mon bar.\nBar : ${bar}\nMon numéro WhatsApp : ${tel}`)}`
 
+// Un gérant qui utilise déjà son vrai bar et veut juste nous écrire (question, souci) : même numéro, autre message
+export const lienQuestion = (bar) =>
+  `https://wa.me/${WHATSAPP_DEMANDES}?text=${encodeURIComponent(`Bonjour, j'ai une question sur BarPoint.${bar ? `\nBar : ${bar}` : ''}`)}`
+
 export default function Offre() {
   const { dispatch } = useStore()
   const [lien, setLien] = useState(null)
