@@ -12,3 +12,8 @@ createRoot(document.getElementById('root')).render(
     <App />
   </StoreProvider>,
 )
+
+// Installable et utilisable sans réseau : seulement quand l'app est servie en HTTPS (ou localhost), jamais depuis un fichier
+if (import.meta.env.PROD && 'serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+  window.addEventListener('load', () => { navigator.serviceWorker.register('/sw.js').catch(() => { /* sans service worker, l'app marche quand même en ligne */ }) })
+}

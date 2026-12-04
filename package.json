@@ -7,7 +7,7 @@
     "dev": "vite --host",
     "build": "vite build",
     "preview": "vite preview --host",
-    "html": "vite build && node scripts/fragment.mjs",
+    "html": "SINGLE_FILE=1 vite build && node scripts/fragment.mjs",
     "base:generer": "node scripts/generer-droits-sql.mjs",
     "base:verifier": "node scripts/generer-droits-sql.mjs --verifier"
   },

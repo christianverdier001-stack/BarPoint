@@ -1,0 +1,70 @@
+// BarPoint : service worker. Rôle : ouvrir l'app même sans réseau, après une première ouverture avec réseau.
+// Règles simples (un service worker qui se trompe peut bloquer une app, donc on reste prudent) :
+//   - on ne touche QUE les pages et fichiers de BarPoint lui-même. Jamais Supabase, jamais un autre site : leurs requêtes passent telles quelles ;
+//   - les fichiers « assets/xxxx » ont un nom qui change à chaque version : on les garde sans limite, on ne les redemande jamais ;
+//   - la page d'accueil : on montre tout de suite la copie du téléphone, et on va chercher la nouvelle version en arrière-plan
+//     (elle sert à l'ouverture suivante). On garde aussi les fichiers de cette nouvelle version, pour que l'ouverture suivante marche sans réseau.
+const CACHE = 'barpoint-v1'
+const BASE = ['/', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png', '/icon-maskable-512.png', '/apple-touch-icon.png']
+
+self.addEventListener('install', (e) => {
+  e.waitUntil((async () => {
+    const c = await caches.open(CACHE)
+    await Promise.allSettled(BASE.map((u) => c.add(new Request(u, { cache: 'reload' }))))
+    await garderLesFichiers(c, await (await c.match('/'))?.text())
+    await self.skipWaiting()
+  })())
+})
+self.addEventListener('activate', (e) => {
+  e.waitUntil((async () => {
+    for (const k of await caches.keys()) if (k !== CACHE) await caches.delete(k)
+    await self.clients.claim()
+  })())
+})
+
+// Les fichiers de la page (assets/...) cités dans son HTML : tous gardés
+async function garderLesFichiers(cache, html) {
+  if (!html) return
+  const urls = [...new Set([...html.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)].map((m) => m[1]))]
+  await Promise.allSettled(urls.map(async (u) => { if (!(await cache.match(u))) await cache.add(new Request(u, { cache: 'reload' })) }))
+  // les polices sont citées dans le fichier de styles, pas dans la page : on les garde aussi
+  for (const u of urls.filter((x) => x.endsWith('.css'))) {
+    const css = await (await cache.match(u))?.text()
+    const polices = [...new Set([...(css || '').matchAll(/url\((\/assets\/[^)]+)\)/g)].map((m) => m[1]))]
+    await Promise.allSettled(polices.map(async (f) => { if (!(await cache.match(f))) await cache.add(new Request(f, { cache: 'reload' })) }))
+  }
+}
+
+self.addEventListener('fetch', (e) => {
+  const r = e.request
+  if (r.method !== 'GET') return
+  const u = new URL(r.url)
+  if (u.origin !== self.location.origin) return          // Supabase et le reste : hors de notre contrôle
+  if (u.pathname === '/sw.js') return
+  if (r.mode === 'navigate') {
+    e.respondWith((async () => {
+      const c = await caches.open(CACHE)
+      const copie = await c.match('/')
+      const frais = fetch('/', { cache: 'no-store' }).then(async (rep) => {
+        if (rep.ok) { const html = await rep.clone().text(); await garderLesFichiers(c, html); await c.put('/', rep.clone()) }
+        return rep
+      }).catch(() => null)
+      if (copie) { e.waitUntil(frais); return copie }       // copie du téléphone tout de suite, mise à jour derrière
+      return (await frais) || new Response('BarPoint : ouvre l’app une première fois avec du réseau.', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } })
+    })())
+    return
+  }
+  if (u.pathname.startsWith('/assets/')) {
+    e.respondWith((async () => {
+      const c = await caches.open(CACHE)
+      const deja = await c.match(r)
+      if (deja) return deja
+      const rep = await fetch(r)
+      if (rep.ok) await c.put(r, rep.clone())
+      return rep
+    })())
+    return
+  }
+  // le reste de nos fichiers (icônes, manifeste) : réseau d'abord, copie si pas de réseau
+  e.respondWith(fetch(r).then(async (rep) => { if (rep.ok) (await caches.open(CACHE)).put(r, rep.clone()); return rep }).catch(async () => (await caches.match(r)) || Response.error()))
+})
