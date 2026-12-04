@@ -32,6 +32,33 @@ export const Fleche = () => (
   <span aria-hidden="true" className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white/[0.07] text-xl leading-none text-white/55 transition group-hover:bg-braise/20 group-hover:text-braise">›</span>
 )
 
+// Courbe lisse des ventes de la soirée, avec dégradé sous la ligne
+export function Courbe({ donnees }) {
+  const l = 300, h = 64, m = 6
+  const max = Math.max(1, ...donnees.map((d) => d.v))
+  const pts = donnees.map((d, i) => [(i / Math.max(1, donnees.length - 1)) * l, h - m - (d.v / max) * (h - 2 * m)])
+  const ligne = pts.reduce((p, [x, y], i) => {
+    if (i === 0) return `M${x},${y}`
+    const [px, py] = pts[i - 1], cx = (px + x) / 2
+    return `${p} C${cx},${py} ${cx},${y} ${x},${y}`
+  }, '')
+  const dernier = pts[pts.length - 1] || [0, h]
+  const vide = donnees.every((d) => d.v === 0)
+  return (
+    <div className="relative mt-3 h-16" aria-hidden="true">
+      <svg viewBox={`0 0 ${l} ${h}`} preserveAspectRatio="none" className="h-full w-full overflow-visible">
+        <defs>
+          <linearGradient id="aire-ventes" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#4ade80" stopOpacity="0.38" /><stop offset="1" stopColor="#4ade80" stopOpacity="0" /></linearGradient>
+        </defs>
+        {!vide && <path d={`${ligne} L${l},${h} L0,${h} Z`} fill="url(#aire-ventes)" />}
+        <path d={ligne} fill="none" stroke={vide ? 'rgba(255,255,255,.18)' : '#4ade80'} strokeWidth="2.2" strokeLinecap="round" vectorEffect="non-scaling-stroke" strokeDasharray={vide ? '4 5' : undefined} />
+      </svg>
+      {!vide && <span className="absolute h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-argent shadow-[0_0_14px_3px_rgba(74,222,128,.75)]" style={{ left: `${(dernier[0] / l) * 100}%`, top: `${(dernier[1] / h) * 100}%` }} />}
+      <div className="absolute inset-x-0 -bottom-4 flex justify-between text-sm text-white/40"><span>{donnees[0]?.l}</span><span>{donnees[donnees.length - 1]?.l}</span></div>
+    </div>
+  )
+}
+
 // Titre de page : petite ligne orange au-dessus (le contexte), grand titre, phrase d'aide
 export function Titre({ children, sous, eyebrow }) {
   return (

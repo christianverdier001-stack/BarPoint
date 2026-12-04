@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { useEcranLarge } from '../ecranLarge.js'
 import { useStore, joursArchive } from '../store.jsx'
 import { HISTORIQUE } from '../data'
-import { Retour, Barres, Segment, Bouton, Feuille } from '../components/ui.jsx'
+import { Retour, Barres, Segment, Bouton, Feuille, Courbe } from '../components/ui.jsx'
 import { fcfa, nombre, isoJour, libelleJour } from '../utils'
 import { proposerFichier } from '../fichier.js'
 
@@ -145,8 +145,9 @@ export default function Rapports({ allerA, retour }) {
   return (
     <div className="flex-1 overflow-y-auto px-4 pb-6 pt-1 sans-barre lg:px-8 lg:pt-0">
       <div className="lg:pt-1"><Retour onClick={() => allerA(retour || 'menu')} label={retour === 'accueil' ? 'Accueil' : 'Menu'} /></div>
+      <div className="entre-doux text-base font-semibold uppercase tracking-[0.16em] text-braise">Ton bar en chiffres</div>
       <h1 className="entre-doux text-[26px] font-bold leading-tight tracking-tight">Rapports</h1>
-      <p className="mb-3 mt-2 text-lg text-white/65">{etat.reel ? 'Tes soirées clôturées, et ce soir.' : 'Tes ventes et ton bénéfice sur plusieurs soirées (fausses données).'}</p>
+      <p className="mb-4 mt-1.5 text-lg text-white/65">{etat.reel ? 'Tes soirées clôturées, et ce soir.' : 'Tes ventes et ton bénéfice sur plusieurs soirées (fausses données).'}</p>
 
       {etat.reel && etat.archive.length === 0 && <p className="mb-3 rounded-xl border border-braise/40 bg-braise/10 p-3 text-lg">Ton historique se remplit chaque soir, quand tu clôtures dans Point du Soir. Pour l'instant, il n'y a que ce soir.</p>}
       <div className="lg:max-w-xl"><Segment options={periodes} valeur={periode} onChange={(p) => { setPeriode(p); setTout(false) }} /></div>
@@ -154,17 +155,24 @@ export default function Rapports({ allerA, retour }) {
       <div className="lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-start lg:gap-5">
       <div>
 
-      <div className="carte-argent p-4">
-        <div className="text-lg text-white/70">Bénéfice sur {nomPeriode}</div>
-        <div className="chiffres degrade-argent text-[30px] font-bold leading-tight">{fcfa(benefice)}</div>
-        <div className="mt-2 grid grid-cols-2 gap-2 border-t border-white/15 pt-2 text-lg">
-          <div><div className="text-base text-white/60">Ventes</div><div className="chiffres font-bold">{fcfa(ventes)}</div></div>
-          <div><div className="text-base text-white/60">Il te reste sur 100 FCFA vendus</div><div className="chiffres font-bold">{marge} FCFA</div></div>
+      <div className="carte-argent entre-doux relative overflow-hidden p-5">
+        <span aria-hidden="true" className="pointer-events-none absolute -right-16 -top-20 h-56 w-56 rounded-full bg-argent/20 blur-3xl" />
+        <div className="relative text-base font-semibold uppercase tracking-[0.14em] text-white/65">Bénéfice sur {nomPeriode}</div>
+        <div className="chiffres degrade-argent relative text-[40px] font-bold leading-[1.02]">{fcfa(benefice)}</div>
+        {evolution !== null && (
+          <span className={`relative mt-2 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-base font-bold ${evolution >= 0 ? 'bg-argent/15 text-argent' : 'bg-alerte/15 text-[#ff7b7b]'}`}>
+            {evolution >= 0 ? '▲' : '▼'} {Math.abs(evolution)} % <span className="font-medium text-white/55">ventes moyennes {cleMois ? 'vs mois d’avant' : 'vs avant'}</span>
+          </span>
+        )}
+        <div className="relative"><Courbe donnees={donnees} /></div>
+        <div className="relative mt-7 grid grid-cols-2 gap-3 border-t border-white/15 pt-3 text-lg">
+          <div><div className="text-base text-white/60">Ventes</div><div className="chiffres text-xl font-bold">{fcfa(ventes)}</div></div>
+          <div><div className="text-base text-white/60">Il te reste sur 100 FCFA vendus</div><div className="chiffres text-xl font-bold text-argent">{marge} FCFA</div></div>
         </div>
       </div>
 
-      <div className="mt-3 grid grid-cols-2 gap-2">
-        <div className="carte !rounded-xl p-3">
+      <div className="cascade mt-3 grid grid-cols-2 gap-2.5">
+        <div className="carte bord !rounded-2xl p-3.5 pl-4" style={{ '--bord': '#ff7a00' }}>
           <div className="text-base text-white/60">Moyenne par soirée</div>
           <div className="chiffres text-xl font-bold leading-tight">{fcfa(moyenne)}</div>
           {evolution !== null ? (
@@ -173,34 +181,35 @@ export default function Rapports({ allerA, retour }) {
             <div className="text-base text-white/45">{avant.length === 0 && periode !== '7j' && periode !== '30j' ? 'Rien à comparer avant' : ' '}</div>
           )}
         </div>
-        <div className="carte !rounded-xl p-3">
+        <div className="carte bord !rounded-2xl p-3.5 pl-4" style={{ '--bord': '#22c55e' }}>
           <div className="text-base text-white/60">Meilleure soirée</div>
           <div className="chiffres text-xl font-bold leading-tight text-argent">{fcfa(meilleure.vendu)}</div>
           <div className="text-base text-white/55">{meilleure.date}</div>
         </div>
-        <div className="carte !rounded-xl p-3">
+        <div className="carte bord !rounded-2xl p-3.5 pl-4" style={{ '--bord': manques > 0 ? '#ef4444' : '#22c55e' }}>
           <div className="text-base text-white/60">Manques d'argent</div>
           <div className={`chiffres text-xl font-bold leading-tight ${manques > 0 ? 'text-[#ff7b7b]' : 'text-argent'}`}>{fcfa(manques)}</div>
           <div className="text-base text-white/55">{nbManques === 0 ? 'Aucun' : `Sur ${nbManques} soirée${nbManques > 1 ? 's' : ''}`}</div>
         </div>
-        <div className="carte !rounded-xl p-3">
+        <div className="carte bord !rounded-2xl p-3.5 pl-4" style={{ '--bord': '#4ade80' }}>
           <div className="text-base text-white/60">Mobile Money</div>
           <div className="chiffres text-xl font-bold leading-tight">{pctMomo} %</div>
-          <div className="text-base text-white/55">{fcfa(momo)} · le reste en espèces</div>
+          <div className="mt-1.5 flex h-2 overflow-hidden rounded-full bg-braise/70" role="img" aria-label={`${pctMomo} % en Mobile Money, ${100 - pctMomo} % en espèces`}><div className="h-full rounded-full bg-argent" style={{ width: `${pctMomo}%` }} /></div>
+          <div className="mt-1 text-base text-white/55">{fcfa(momo)} · le reste en espèces</div>
         </div>
       </div>
 
       </div>
       <div className="lg:-mt-3">
       <div className="carte mt-3 p-4">
-        <div className="mb-1 text-lg text-white/65">{parSemaine ? 'Ventes par semaine (début de semaine)' : 'Ventes par soirée'}</div>
+        <div className="mb-1 flex items-center gap-2 text-lg font-semibold text-white/80"><span aria-hidden="true" className="h-4 w-1 rounded-full bg-gradient-to-b from-[#ffa24a] to-braise" />{parSemaine ? 'Ventes par semaine (début de semaine)' : 'Ventes par soirée'}</div>
         <Barres donnees={donnees} formater={(v) => `${Math.round(v / 1000)}k`} />
         {derniereIncomplete && <div className="mt-1 text-base text-white/55">La dernière semaine n'est pas finie : sa barre est plus courte.</div>}
       </div>
 
       {afficherJours && (
         <div className="carte mt-3 p-4">
-          <div className="mb-1 text-lg text-white/65">Quel jour rapporte le plus ? <b className="text-braise">{meilleurJour.l}</b></div>
+          <div className="mb-1 flex items-center gap-2 text-lg font-semibold text-white/80"><span aria-hidden="true" className="h-4 w-1 rounded-full bg-gradient-to-b from-[#ffa24a] to-braise" />Quel jour rapporte le plus ? <b className="text-braise">{meilleurJour.l}</b></div>
           <Barres donnees={parJour} formater={(v) => `${Math.round(v / 1000)}k`} dernierMisEnAvant={false} />
           <div className="mt-1 text-base text-white/55">Moyenne par soirée, selon le jour de la semaine.</div>
         </div>
@@ -211,19 +220,19 @@ export default function Rapports({ allerA, retour }) {
 
       <Bouton brille className="mt-4 lg:max-w-xs" onClick={() => setExport(true)}>Envoyer au comptable</Bouton>
 
-      <h2 className="mb-2 mt-6 text-2xl font-bold tracking-tight">Soirée par soirée</h2>
+      <h2 className="mb-2 mt-6 flex items-center gap-2 text-2xl font-bold tracking-tight"><span aria-hidden="true" className="h-5 w-1 rounded-full bg-gradient-to-b from-[#ffa24a] to-braise" />Soirée par soirée</h2>
       {large ? (
         <div className="carte !rounded-2xl" data-testid="tableau-soirees">
           <table className="w-full text-lg">
             <thead>
-              <tr className="border-b border-white/10 text-left text-base text-white/60">
+              <tr className="border-b border-white/10 text-left text-sm uppercase tracking-wider text-white/55">
                 <th className="sticky top-0 z-10 rounded-tl-2xl bg-[#1d1d1d] px-3 py-2 font-semibold">Soirée</th>
                 {['Ventes', 'Espèces', 'Mobile Money', 'Boissons', 'Dépenses', 'Bénéfice', 'Manque'].map((t) => <th key={t} className="sticky top-0 z-10 bg-[#1d1d1d] px-3 py-2 text-right font-semibold last:rounded-tr-2xl">{t}</th>)}
               </tr>
             </thead>
             <tbody>
               {liste.map((j) => (
-                <tr key={`${j.iso}-${j.enCours ? 'ce-soir' : 'passee'}`} className={`border-b border-white/5 ${j.enCours ? 'bg-braise/10' : ''}`}>
+                <tr key={`${j.iso}-${j.enCours ? 'ce-soir' : 'passee'}`} className={`border-b border-white/5 transition hover:bg-white/[0.04] ${j.enCours ? 'bg-braise/10' : ''}`}>
                   <td className="px-3 py-2 font-semibold">{j.date}{j.enCours ? ' (ce soir)' : ''}{j.corrigee && <span className="ml-2 rounded-md border border-braise/50 bg-braise/10 px-1.5 py-0.5 align-middle text-sm font-bold uppercase tracking-wider text-braise">Corrigé</span>}</td>
                   <td className="chiffres px-3 py-2 text-right font-bold">{nombre(j.vendu)}</td>
                   <td className="chiffres px-3 py-2 text-right">{nombre(j.vendu - j.momo)}</td>
@@ -251,9 +260,9 @@ export default function Rapports({ allerA, retour }) {
         </div>
       ) : (
         <>
-      <div className="flex flex-col gap-2">
+      <div className="cascade flex flex-col gap-2.5">
         {visibles.map((j) => (
-          <div key={`${j.iso}-${j.enCours ? 'ce-soir' : 'passee'}`} className={`carte !rounded-2xl p-3 ${j.enCours ? '!border-braise/60' : ''}`}>
+          <div key={`${j.iso}-${j.enCours ? 'ce-soir' : 'passee'}`} className={`carte bord !rounded-2xl p-3 pl-4 ${j.enCours ? '!border-braise/60' : ''}`} style={{ '--bord': j.enCours ? '#ff7a00' : j.manque > 0 ? '#ef4444' : '#22c55e' }}>
             <div className="flex items-baseline justify-between">
               <span className="text-xl font-bold">{j.date}{j.enCours ? ' (ce soir)' : ''}{j.corrigee && <span className="ml-2 rounded-md border border-braise/50 bg-braise/10 px-1.5 py-0.5 align-middle text-sm font-bold uppercase tracking-wider text-braise">Corrigé après clôture</span>}</span>
               <span className="chiffres text-xl font-bold">{fcfa(j.vendu)}</span>
