@@ -3,7 +3,7 @@
 Application pour les bars du Bénin : prises de commande, encaissements (espèces, MTN MoMo, Moov Money, Celtiis Cash), stock, ardoise, caisse du gérant, clôture de soirée. En français, en FCFA.
 
 **État honnête :** l'application marche entièrement dans le téléphone. Il n'y a ni comptes, ni synchronisation entre appareils, ni mode hors ligne testé. Le mode démo n'écrit rien ; le « vrai bar » est gardé dans le navigateur (localStorage).
-Une base de données (PostgreSQL / Supabase) est **écrite et testée sur un PostgreSQL local**, mais **pas branchée** dans l'application et **jamais essayée sur un vrai projet Supabase**.
+Une base de données (PostgreSQL / Supabase) est écrite, **déployée sur un vrai projet Supabase et testée dessus** (13 contrôles réels passés), mais **pas branchée** dans l'application.
 
 **Ouvre l'application par un lien https (hébergement), pas comme un fichier.** En mode fichier local (`file://`), le navigateur de test a perdu les données au rechargement environ une fois sur trois. Pas vérifié sur un vrai Android.
 
@@ -50,5 +50,6 @@ bash tests/lancer.sh          # 86 scénarios de logique + simulations aléatoir
 bash tests/lancer-ui.sh       # navigateur (Chromium, écran de téléphone), l'appli servie en HTTP local
 bash tests/lancer-base.sh     # la base, sur un PostgreSQL 16 local jetable (demande PostgreSQL 16 installé dans /usr/lib/postgresql/16/bin et un lancement en root, voir le script)
 bash tests/sabotage-base.sh   # prouve que les tests de la base savent échouer
+SUPABASE_KEY=<clé publique> bash tests/lancer-reel.sh   # test RÉEL contre le vrai projet Supabase (crée des comptes et des bars de TEST)
 ```
-Les tests de la base lancent leur propre PostgreSQL local : rien n'est envoyé à Supabase. Ils n'ont pas été lancés sur un vrai projet Supabase.
+Les tests de la base lancent leur propre PostgreSQL local : rien n'est envoyé à Supabase. Le test `lancer-reel.sh` est le seul à toucher un vrai projet : 13 contrôles passés le 4 décembre 2026 (voir `docs/reprise.md`).

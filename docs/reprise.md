@@ -6,15 +6,26 @@
 - Droits sur les tables vérifiés dans le vrai projet : le rôle `authenticated` a `SELECT` sur `etablissement` et `operation`.
 - « Confirm email » est désactivé dans Supabase (pour les essais seulement : à réactiver avant de vrais gérants).
 
-## Bloqué : le test réel contre le vrai projet
-`tests/lancer-reel.sh` a tourné jusqu'à l'inscription d'un compte, puis a échoué à `creer_etablissement` (« permission denied »).
-Cause très probable : l'environnement de travail utilisait un secret réseau qui injectait la clé publique dans l'en-tête `apikey`. Avec lui, l'en-tête `Authorization` du compte connecté n'arrive pas à Supabase : même un faux jeton donne « no_authorization ». La base voit alors un anonyme. **Ce n'est pas démontré, c'est l'explication qui colle aux observations.**
+## Test réel contre le vrai projet : 13 sur 13 (4 décembre 2026)
+`tests/lancer-reel.sh`, avec la vraie bibliothèque supabase-js et la vraie authentification :
+- visiteur sans compte refusé (lecture et écriture) ;
+- inscription de deux comptes, création d'un bar par le gérant ;
+- 120 gestes d'une soirée simulée envoyés (118 acceptés, 2 refus attendus pour « soirée clôturée », 0 faux refus) ;
+- le journal relu est identique : mêmes lignes, même ordre, même contenu, et l'état reconstruit est le bon ;
+- renvoyer une opération déjà enregistrée n'ajoute rien ;
+- même le gérant ne peut ni modifier ni effacer le journal ;
+- un compte étranger ne voit rien du bar d'un autre (0 ligne, bar invisible, écriture refusée, ouverture refusée) ;
+- 1 150 opérations relues page par page, aucune perdue (2 pages).
+Durée moyenne d'un envoi : environ 153 ms depuis le serveur de test (pas depuis le Bénin).
 
-## Pour reprendre
-1. Dans l'environnement : supprimer le secret réseau de `pjugenjfdrsdnwdflcch.supabase.co`, et définir la variable `SUPABASE_KEY` = clé **publique** (Publishable key). Jamais la clé secrète ni `service_role`.
-2. Nouvelle session (les variables ne s'appliquent qu'au démarrage), puis : `cd tests && npm ci && bash lancer-reel.sh`.
-3. Le test crée 2 comptes et 2 bars de TEST et laisse ~1 270 lignes de journal (non effaçables). À supprimer à la main : comptes `test-barpoint-...` dans Authentication, Users.
-4. Si le test passe : phase 3 (écran de connexion du gérant, supabase-js, enregistrement asynchrone, fonction d'invitation d'un serveur).
+### Le blocage rencontré, et sa cause (démontrée)
+Un premier essai a échoué à `creer_etablissement` (« permission denied »). Cause : un secret réseau de l'environnement de travail injectait la clé publique et faisait disparaître l'en-tête `Authorization` du compte connecté (même un faux jeton donnait « no_authorization »). Après avoir changé d'environnement (sans ce secret) et passé la clé en variable `SUPABASE_KEY`, un faux jeton donne bien « bad_jwt » et le test passe. Le test avait donc bien su échouer avant.
+
+### Ce que le test laisse dans la base (à nettoyer à la main)
+5 comptes de test (`test-barpoint-...@example.com`, dans Authentication, Users), 2 bars de test et environ 1 270 lignes de journal (non effaçables, voulu).
+
+## Suite prévue (phase 3)
+Écran de connexion du gérant, bibliothèque supabase-js dans l'application, enregistrement qui attend la base (appliquer tout de suite sur le téléphone, envoyer, se recaler en cas de refus), fonction d'invitation d'un serveur, file d'attente hors ligne (F6, F7, à tester sur un vrai Android), réactiver « Confirm email » avant de vrais gérants.
 
 ## Pas testé sur le vrai projet
 Le rôle serveur (aucun moyen d'ajouter un serveur à un bar sans la clé secrète : il faudra une fonction d'invitation), la file d'attente hors ligne, l'envoi réel d'e-mails de confirmation.
