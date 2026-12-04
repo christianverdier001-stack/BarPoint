@@ -12,3 +12,4 @@ BarPoint-page.html
 # bruit
 *.log
 .DS_Store
+BarPoint-*.html
