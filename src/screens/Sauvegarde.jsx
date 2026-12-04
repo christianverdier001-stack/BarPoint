@@ -49,7 +49,7 @@ export default function Sauvegarde({ allerA }) {
     return (
       <div className="flex-1 overflow-y-auto px-4 pb-6 pt-1 sans-barre col-etroite">
         <Retour onClick={() => allerA('menu')} label="Menu" />
-        <h1 className="text-[24px] font-bold leading-none tracking-tight">Sauvegarde</h1>
+        <h1 className="entre-doux text-[26px] font-bold leading-tight tracking-tight">Sauvegarde</h1>
         <div className="carte-braise mt-3 p-4">
           <div className="text-xl font-bold">Tu es en démo</div>
           <p className="mt-1 text-lg text-white/75">Les chiffres sont faux et rien n'est gardé : si tu fermes la page, tout revient au départ.</p>
@@ -79,7 +79,7 @@ export default function Sauvegarde({ allerA }) {
   return (
     <div className="flex-1 overflow-y-auto px-4 pb-6 pt-1 sans-barre col-etroite">
       <Retour onClick={() => allerA('menu')} label="Menu" />
-      <h1 className="text-[24px] font-bold leading-none tracking-tight">Sauvegarde</h1>
+      <h1 className="entre-doux text-[26px] font-bold leading-tight tracking-tight">Sauvegarde</h1>
       <p className="mb-3 mt-2 text-lg text-white/65">Tes données de {etat.nomBar}.</p>
 
       {sauvegarde.ok ? (

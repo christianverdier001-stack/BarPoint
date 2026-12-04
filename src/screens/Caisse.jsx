@@ -50,7 +50,7 @@ export default function Caisse({ initial, allerA }) {
 
         <div className="lg:grid lg:grid-cols-2 lg:items-stretch lg:gap-4">
         <div ref={refServeur} className={`mt-4 rounded-2xl border p-3 transition ${etat.serveurId ? 'border-white/10 bg-white/[0.03]' : 'border-braise/60 bg-braise/10 shadow-[0_0_30px_-10px_rgba(255,122,0,0.7)]'} ${secoue ? 'secoue' : ''}`}>
-          <h2 className="text-2xl font-bold tracking-tight">Quel serveur vient prendre ?</h2>
+          <div className="flex items-center gap-2.5"><span aria-hidden="true" className="badge-etape">1</span><h2 className="text-2xl font-bold tracking-tight">Quel serveur vient prendre ?</h2></div>
           <p className="mb-2 text-lg text-white/60">{etat.serveurId ? 'Tout ce qui sort du comptoir est noté au nom du serveur.' : 'Obligatoire : choisis le serveur qui demande les boissons.'}</p>
           {calc.lignesVente.length === 0 && (
             <button onClick={() => allerA('equipe')} className="btn-verre min-h-12 w-full rounded-xl px-3 text-lg font-semibold text-braise active:scale-95">Aucun serveur pour le moment : en ajouter un ›</button>
@@ -75,8 +75,8 @@ export default function Caisse({ initial, allerA }) {
           </div>
         </div>
 
-        <div className="mt-3 rounded-2xl border border-white/10 bg-white/[0.03] p-3 lg:mt-4">
-          <label htmlFor="table-prise" className="block text-xl font-bold">Pour quelle table ?</label>
+        <div className="carte mt-3 !rounded-2xl p-3 lg:mt-4">
+          <div className="flex items-center gap-2.5"><span aria-hidden="true" className="badge-etape">2</span><label htmlFor="table-prise" className="block text-xl font-bold">Pour quelle table ?</label></div>
           <p className="mb-1.5 text-base text-white/55">Facultatif : une table ou le nom du client, pour le retrouver quand il paie.</p>
           <div className="flex items-center rounded-xl border-2 border-white/15 bg-white/5 pr-2 focus-within:border-braise">
             <input id="table-prise" value={etat.table} onChange={(e) => dispatch({ type: 'SET_TABLE', table: e.target.value })} placeholder="Ex : Table 4, Monsieur Koffi" autoComplete="off" className="h-12 min-w-0 flex-1 bg-transparent px-3 text-xl font-bold text-white placeholder:text-white/30 focus:outline-none" />
@@ -96,7 +96,7 @@ export default function Caisse({ initial, allerA }) {
           ))}
         </div>
 
-        <div className={`mt-3 flex flex-col gap-2 grille-pc grille-pc-3 transition ${etat.serveurId ? '' : 'opacity-50'}`}>
+        <div className={`cascade mt-3 flex flex-col gap-2 grille-pc grille-pc-3 transition ${etat.serveurId ? '' : 'opacity-50'}`}>
           {calc.produits.filter((p) => cat === 'Tout' || p.categorie === cat).map((p) => {
             const q = etat.panier[p.id] || 0
             const st = p.stockId ? calc.stocks.find((x) => x.id === p.id) : null

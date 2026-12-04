@@ -68,7 +68,7 @@ export default function Compte({ allerA, portail = false }) {
     return (
       <div className="flex-1 overflow-y-auto px-4 pb-6 pt-1 sans-barre col-etroite">
         {!portail && <Retour onClick={() => allerA('menu')} label="Menu" />}
-        <h1 className="mb-3 text-[24px] font-bold leading-none tracking-tight">Compte et synchronisation</h1>
+        <h1 className="mb-3 entre-doux text-[26px] font-bold leading-tight tracking-tight">Compte et synchronisation</h1>
         <p className="text-xl text-white/70">Cette version de BarPoint n’a pas la synchronisation. Ton bar reste sur ce téléphone.</p>
       </div>
     )
@@ -96,7 +96,7 @@ export default function Compte({ allerA, portail = false }) {
   return (
     <div className="flex-1 overflow-y-auto px-4 pb-6 pt-1 sans-barre col-etroite">
       {!portail && <Retour onClick={() => allerA('menu')} label="Menu" />}
-      <h1 className="mb-4 text-[24px] font-bold leading-none tracking-tight">Compte et synchronisation</h1>
+      <h1 className="mb-4 entre-doux text-[26px] font-bold leading-tight tracking-tight">Compte et synchronisation</h1>
 
       {actif && (
         <section className="carte mb-4 !p-4" data-testid="bloc-synchro">

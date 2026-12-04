@@ -2,7 +2,7 @@ import { useState } from 'react'
 import Motif from '../components/Motif.jsx'
 import { useStore } from '../store.jsx'
 import AjoutServeur from '../components/AjoutServeur.jsx'
-import { Retour, Bouton, Feuille, Puce } from '../components/ui.jsx'
+import { Retour, Bouton, Feuille, Puce, Fleche } from '../components/ui.jsx'
 import { fcfa, nombre, heureMaintenant } from '../utils'
 import { libellePoste } from '../domaine/index.js'
 
@@ -230,7 +230,7 @@ function Liste({ allerA }) {
   return (
     <div className="flex-1 overflow-y-auto px-4 pb-6 pt-1 sans-barre">
       <Retour onClick={() => allerA('menu')} label="Menu" />
-      <h1 className="text-[24px] font-bold leading-none tracking-tight">Personnel</h1>
+      <h1 className="entre-doux text-[26px] font-bold leading-tight tracking-tight">Personnel</h1>
       <p className="mb-3 mt-2 text-lg text-white/65">Les salaires, les avances et ce que tu dois à chacun.</p>
 
       <div className={`mb-3 p-4 ${calc.personnelAPayer > 0 ? 'carte-braise' : 'carte-argent'}`}>
@@ -244,7 +244,7 @@ function Liste({ allerA }) {
           const pe = calc.personnel[l.id]
           if (!pe) return null
           return (
-            <button key={l.id} onClick={() => allerA('personnel', l.id)} className="carte p-3 text-left active:scale-[0.98]">
+            <button key={l.id} onClick={() => allerA('personnel', l.id)} className="carte cliquable group p-3 text-left">
               <div className="flex items-center gap-3">
                 <div className="btn-braise flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-xl font-bold">{l.nom[0]}</div>
                 <div className="min-w-0 flex-1">
@@ -252,7 +252,7 @@ function Liste({ allerA }) {
                   <div className="text-base text-white/60">{libellePoste(l.role, l.poste)} · {ligneSalaire(pe.salaire)}{pe.present ? ' · présent' : ''}</div>
                 </div>
                 {!pe.salaire ? <Puce ton="neutre">À noter</Puce> : pe.reste > 0 ? <Puce ton="braise">{fcfa(pe.reste)}</Puce> : pe.reste < 0 ? <Puce ton="alerte">Doit {fcfa(-pe.reste)}</Puce> : <Puce ton="argent">À jour</Puce>}
-                <span className="text-2xl text-white/40">›</span>
+                <Fleche />
               </div>
             </button>
           )

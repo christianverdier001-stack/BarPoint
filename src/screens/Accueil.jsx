@@ -1,15 +1,10 @@
 import { useState } from 'react'
 import { useStore, joursArchive } from '../store.jsx'
 import { HIER } from '../data'
-import { Barres, Section, Bouton, Puce, IconeCaisse, IconePrises, IconeSoir } from '../components/ui.jsx'
+import { Barres, Section, Bouton, Puce, Fleche, IconeCaisse, IconePrises, IconeSoir } from '../components/ui.jsx'
 import { Art } from '../components/Art.jsx'
 import { useCompteur } from '../hooks.js'
 import { fcfa, nombre, casiersEtBouteilles, dateLongue } from '../utils'
-
-// Petite flèche ronde : dit « tu peux toucher cette carte »
-const Fleche = () => (
-  <span aria-hidden="true" className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white/[0.07] text-xl leading-none text-white/55 transition group-hover:bg-braise/20 group-hover:text-braise">›</span>
-)
 
 // Une carte chiffrée qu'on peut toucher : pastille de couleur, chiffre, flèche
 function Tuile({ label, valeur, ton = '', sous, pastille = 'bg-braise', onClick, retard = 0 }) {

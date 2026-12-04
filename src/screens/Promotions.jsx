@@ -27,7 +27,7 @@ export default function Promotions({ allerA, initial }) {
   return (
     <div className="flex-1 overflow-y-auto px-4 pb-6 pt-1 sans-barre">
       <Retour onClick={() => allerA('menu')} label="Menu" />
-      <h1 className="text-[24px] font-bold leading-none tracking-tight">Promotions</h1>
+      <h1 className="entre-doux text-[26px] font-bold leading-tight tracking-tight">Promotions</h1>
       <p className="mb-3 mt-2 text-lg text-white/65">Casse le prix de certaines boissons à certaines heures, ou allume une promo quand tu veux. Le prix promo s’applique tout seul à la caisse.</p>
 
       <Bouton brille onClick={() => setForm(null)}>+ Nouvelle promotion</Bouton>

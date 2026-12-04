@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useStore } from '../store.jsx'
 import AjoutServeur from '../components/AjoutServeur.jsx'
-import { Titre, Bouton, Puce } from '../components/ui.jsx'
+import { Titre, Bouton, Puce, Fleche } from '../components/ui.jsx'
 import { fcfa } from '../utils'
 import { libellePoste } from '../domaine/index.js'
 
@@ -15,17 +15,17 @@ export default function Equipe({ allerA }) {
 
   return (
     <div className="flex-1 overflow-y-auto px-4 pb-6 pt-1 sans-barre">
-      <Titre sous="Touche un serveur pour voir ce qu'il a pris, recevoir son argent ou terminer son service.">Équipe</Titre>
+      <Titre eyebrow="Ton équipe" sous="Touche un serveur pour voir ce qu'il a pris, recevoir son argent ou terminer son service.">Équipe</Titre>
 
-      <div className="mb-4 grid grid-cols-3 gap-2 text-center">
+      <div className="cascade mb-4 grid grid-cols-3 gap-2 text-center">
         {[
           ['En service', `${enService} / ${calc.lignesVente.length}`, ''],
           ['À récupérer', fcfa(calc.especesARecevoir), calc.especesARecevoir > 0 ? 'text-braise' : 'text-argent'],
           ['Chez les clients', fcfa(calc.totalAEncaisser), calc.totalAEncaisser > 0 ? 'text-braise' : ''],
         ].map(([l, v, t]) => (
-          <div key={l} className="carte !rounded-xl p-2.5">
+          <div key={l} className="carte !rounded-2xl p-3">
             <div className="text-base text-white/60">{l}</div>
-            <div className={`chiffres text-lg font-bold leading-tight ${t}`}>{v}</div>
+            <div className={`chiffres mt-0.5 text-xl font-bold leading-tight ${t}`}>{v}</div>
           </div>
         ))}
       </div>
@@ -36,19 +36,19 @@ export default function Equipe({ allerA }) {
           <input id="recherche-equipe" aria-label="Chercher un serveur" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Chercher un serveur" autoComplete="off" className="h-11 min-w-0 flex-1 bg-transparent pr-3 text-xl text-white placeholder:text-white/35 focus:outline-none" />
         </div>
       )}
-      <div className="flex flex-col gap-3 grille-pc">
+      <div className="cascade flex flex-col gap-3 grille-pc">
         {liste.map((s) => {
           const aPaye = s.doit <= 0
           return (
-            <button key={s.id} onClick={() => allerA('serveur', s.id)} className="carte p-3 text-left active:scale-[0.98]">
+            <button key={s.id} onClick={() => allerA('serveur', s.id)} className="carte cliquable group bord p-3 pl-4 text-left" style={{ "--bord": s.fin ? "rgba(255,255,255,.3)" : aPaye ? "#22c55e" : "#ff7a00" }}>
               <div className="flex items-center gap-3">
-                <div className="btn-braise flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-xl font-bold">{s.nom[0]}</div>
+                <div className="btn-braise flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-xl font-bold shadow-[0_0_0_3px_rgba(255,122,0,0.18)]">{s.nom[0]}</div>
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-xl font-bold leading-tight">{s.nom}</div>
                   <div className="text-base text-white/60">{libellePoste(s.role, s.poste).toLowerCase()}</div>
                 </div>
                 <Puce ton={s.fin ? 'neutre' : aPaye ? 'argent' : 'braise'}>{s.fin ? 'Terminé' : aPaye ? 'À jour' : 'À récupérer'}</Puce>
-                <span className="text-2xl text-white/40">›</span>
+                <Fleche />
               </div>
               <div className="mt-3 grid grid-cols-3 gap-2 text-center">
                 {[
@@ -56,7 +56,7 @@ export default function Equipe({ allerA }) {
                   ['À remettre', fcfa(Math.max(0, s.doit)), s.doit > 0 ? 'text-braise' : 'text-argent'],
                   ['Chez les clients', fcfa(s.aEncaisser), s.aEncaisser > 0 ? 'text-braise' : ''],
                 ].map(([l, v, t]) => (
-                  <div key={l} className="rounded-lg bg-black/25 p-2">
+                  <div key={l} className="rounded-xl bg-black/30 p-2 ring-1 ring-white/5">
                     <div className="text-sm text-white/55">{l}</div>
                     <div className={`chiffres text-lg font-bold ${t}`}>{v}</div>
                   </div>

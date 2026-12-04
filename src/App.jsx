@@ -130,7 +130,7 @@ export default function App() {
             <span className="shrink-0">Voir ›</span>
           </button>
         )}
-        <main className="contenu-large flex min-h-0 flex-1 flex-col">
+        <main key={ecran} className="contenu-large page-entre flex min-h-0 flex-1 flex-col">
           {ecran === 'accueil' && <Accueil allerA={allerA} />}
           {ecran === 'caisse' && <Caisse key={nav.id || 'prise'} initial={nav.id} allerA={allerA} />}
           {ecran === 'equipe' && <Equipe allerA={allerA} />}

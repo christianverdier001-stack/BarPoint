@@ -113,7 +113,7 @@ export default function Historique({ allerA }) {
   return (
     <div className="flex-1 overflow-y-auto px-4 pb-6 pt-1 sans-barre">
       <Retour onClick={() => allerA('menu')} label="Menu" />
-      <h1 className="text-[24px] font-bold leading-none tracking-tight">Soirées passées</h1>
+      <h1 className="entre-doux text-[26px] font-bold leading-tight tracking-tight">Soirées passées</h1>
       <p className="mb-3 mt-2 text-lg text-white/65">Chaque soirée clôturée est gardée en entier. Ce qui est annulé ou corrigé reste écrit, avec la raison.</p>
       <Segment options={[['soirees', 'Soirées', etat.soirees.length], ['journal', 'Annulations et corrections', etat.traces.length]]} valeur={vue} onChange={setVue} />
       {vue === 'soirees' && (

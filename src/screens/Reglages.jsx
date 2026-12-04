@@ -44,7 +44,7 @@ export default function Reglages({ allerA }) {
   return (
     <div className="flex-1 overflow-y-auto px-4 pb-6 pt-1 sans-barre col-etroite">
       <Retour onClick={() => allerA('menu')} label="Menu" />
-      <h1 className="mb-3 text-[24px] font-bold leading-none tracking-tight">Réglages</h1>
+      <h1 className="mb-3 entre-doux text-[26px] font-bold leading-tight tracking-tight">Réglages</h1>
 
       <div className="carte mb-3 p-4">
         <div className="text-lg text-white/60">Mon bar</div>

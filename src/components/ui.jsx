@@ -27,11 +27,18 @@ export function Bouton({ variante = 'braise', brille = false, className = '', ch
   )
 }
 
-export function Titre({ children, sous }) {
+// Petite flèche ronde : dit « tu peux toucher cette carte » (se colore quand le parent a la classe « group »)
+export const Fleche = () => (
+  <span aria-hidden="true" className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white/[0.07] text-xl leading-none text-white/55 transition group-hover:bg-braise/20 group-hover:text-braise">›</span>
+)
+
+// Titre de page : petite ligne orange au-dessus (le contexte), grand titre, phrase d'aide
+export function Titre({ children, sous, eyebrow }) {
   return (
-    <div className="mb-5 mt-1">
-      <h1 className="text-[19px] font-bold leading-none tracking-tight">{children}</h1>
-      {sous && <p className="mt-2 text-lg text-white/65">{sous}</p>}
+    <div className="entre-doux mb-5 mt-1">
+      {eyebrow && <div className="text-base font-semibold uppercase tracking-[0.16em] text-braise">{eyebrow}</div>}
+      <h1 className="text-[26px] font-bold leading-tight tracking-tight">{children}</h1>
+      {sous && <p className="mt-1.5 text-lg text-white/65">{sous}</p>}
     </div>
   )
 }
@@ -134,8 +141,8 @@ export const Logo = ({ taille = 26 }) => (
 // Bouton retour des sous-pages
 export function Retour({ onClick, label = 'Retour' }) {
   return (
-    <button onClick={onClick} className="mb-1 flex min-h-11 items-center gap-1 rounded-xl pr-3 text-lg font-semibold text-braise active:scale-95">
-      <span className="text-2xl leading-none">‹</span> {label}
+    <button onClick={onClick} className="group mb-2 inline-flex min-h-11 items-center gap-2 rounded-full pr-4 text-lg font-semibold text-braise transition active:scale-95">
+      <span aria-hidden="true" className="flex h-8 w-8 items-center justify-center rounded-full bg-braise/15 text-2xl leading-none transition group-hover:bg-braise/25">‹</span> {label}
     </button>
   )
 }
@@ -165,7 +172,7 @@ export function Section({ titre, action, onAction, children, className = '' }) {
   return (
     <section className={`mt-5 ${className}`}>
       <div className="mb-2 flex items-center justify-between">
-        <h2 className="text-2xl font-bold tracking-tight">{titre}</h2>
+        <h2 className="flex items-center gap-2 text-2xl font-bold tracking-tight"><span aria-hidden="true" className="h-5 w-1 rounded-full bg-gradient-to-b from-[#ffa24a] to-braise" />{titre}</h2>
         {action && (
           <button onClick={onAction} className="min-h-10 rounded-lg px-1 text-lg font-semibold text-braise">
             {action} ›

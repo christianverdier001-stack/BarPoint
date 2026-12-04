@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import Motif from '../components/Motif.jsx'
 import { useStore } from '../store.jsx'
-import { Carte, Bouton, Titre, Feuille, Segment, Puce } from '../components/ui.jsx'
+import { Carte, Bouton, Titre, Feuille, Segment, Puce, Fleche } from '../components/ui.jsx'
 import { Art } from '../components/Art.jsx'
 import ProduitForm from '../components/ProduitForm.jsx'
 import { casiersEtBouteilles, casiersCourt, heureMaintenant, nombre, fcfa } from '../utils'
@@ -387,7 +387,7 @@ export default function Stock({ allerA }) {
 
   return (
     <div className="flex-1 overflow-y-auto px-4 pb-6 pt-1 sans-barre">
-      <Titre sous="Touche un produit pour ajouter, compter ou régler son stock.">Stock</Titre>
+      <Titre eyebrow="Tes boissons" sous="Touche un produit pour ajouter, compter ou régler son stock.">Stock</Titre>
       <Segment options={[['stock', 'Stocks', calc.nbAlertes], ['commande', 'À commander'], ['mouvements', 'Historique']]} valeur={vue} onChange={setVue} />
 
       {vue === 'commande' && <Commander />}
@@ -403,18 +403,18 @@ export default function Stock({ allerA }) {
               <Bouton variante="neutre" className="mt-3 text-braise" onClick={() => allerA('produits')}>Ouvrir la carte</Bouton>
             </div>
           )}
-          <div className="flex flex-col gap-4 grille-pc grille-pc-3 pc:gap-4">
+          <div className="cascade flex flex-col gap-4 grille-pc grille-pc-3 pc:gap-4">
             {calc.stocks.map((s) => {
               const pct = s.recu > 0 ? Math.max(0, Math.round((s.reste / s.recu) * 100)) : 0
               const nb = s.taille > 1 ? Math.ceil(s.recu / s.taille) : 0
               const ton = { bas: ['alerte', 'Bas'], trop: ['braise', 'Trop'], normal: ['argent', 'Normal'] }[s.niveau]
               return (
                 <Carte key={s.id} className={`p-4 ${s.alerte ? '!border-alerte shadow-[0_0_40px_-12px_rgba(239,68,68,0.7)]' : ''}`}>
-                  <button onClick={() => setGere(s.id)} className="mb-3 flex w-full items-center gap-3 text-left active:opacity-80" aria-label={`Gérer le stock de ${s.nom}`}>
+                  <button onClick={() => setGere(s.id)} className="group mb-3 flex w-full items-center gap-3 text-left active:opacity-80" aria-label={`Gérer le stock de ${s.nom}`}>
                     <div className={`shrink-0 ${s.art === 'bouteille' ? 'h-12 w-7' : 'h-9 w-12'}`}><Art produit={s} /></div>
                     <h2 className="min-w-0 flex-1 truncate text-[19px] font-bold leading-none tracking-tight">{s.nom}</h2>
                     <Puce ton={ton[0]}>{ton[1]}</Puce>
-                    <span className="text-2xl text-white/40" aria-hidden="true">›</span>
+                    <Fleche />
                   </button>
 
                   {s.alerte && (

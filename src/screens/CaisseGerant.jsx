@@ -116,7 +116,7 @@ export default function CaisseGerant({ allerA, retour }) {
   return (
     <div className="flex-1 overflow-y-auto px-4 pb-6 pt-1 sans-barre col-etroite">
       <Retour onClick={() => allerA(retour || 'menu')} label={retour === 'point' ? 'Point du Soir' : retour === 'accueil' ? 'Accueil' : 'Menu'} />
-      <h1 className="text-[24px] font-bold leading-none tracking-tight">Caisse du gérant</h1>
+      <h1 className="entre-doux text-[26px] font-bold leading-tight tracking-tight">Caisse du gérant</h1>
       <p className="mb-3 mt-2 text-lg text-white/65">L'argent qui doit être dans le tiroir. L'app le calcule, tu le comptes.</p>
 
       <div className="carte-braise p-4 text-center">

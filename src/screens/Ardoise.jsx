@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import Motif from '../components/Motif.jsx'
 import { useStore } from '../store.jsx'
-import { Retour, Bouton, Feuille, Puce } from '../components/ui.jsx'
+import { Retour, Bouton, Feuille, Puce, Fleche } from '../components/ui.jsx'
 import { PAIEMENTS } from '../data'
 import { fcfa, nombre, heureMaintenant } from '../utils'
 
@@ -186,7 +186,7 @@ function Liste({ allerA }) {
   return (
     <div className="flex-1 overflow-y-auto px-4 pb-6 pt-1 sans-barre">
       <Retour onClick={() => allerA('menu')} label="Menu" />
-      <h1 className="text-[24px] font-bold leading-none tracking-tight">Ardoise</h1>
+      <h1 className="entre-doux text-[26px] font-bold leading-tight tracking-tight">Ardoise</h1>
       <p className="mb-3 mt-2 text-lg text-white/65">Les clients de confiance qui paient plus tard.</p>
 
       <div className={`mb-3 p-4 ${calc.ardoiseTotal > 0 ? 'carte-braise' : 'carte-argent'}`}>
@@ -198,7 +198,7 @@ function Liste({ allerA }) {
 
       <div className="flex flex-col gap-2.5 grille-pc">
         {[...calc.clients].sort((a, b) => b.du - a.du).map((c) => (
-          <button key={c.id} onClick={() => allerA('ardoise', c.id)} className="carte p-3 text-left active:scale-[0.98]">
+          <button key={c.id} onClick={() => allerA('ardoise', c.id)} className="carte cliquable group p-3 text-left">
             <div className="flex items-center gap-3">
               <div className="btn-braise flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-xl font-bold">{c.nom[0]}</div>
               <div className="min-w-0 flex-1">
@@ -206,7 +206,7 @@ function Liste({ allerA }) {
                 <div className="text-base text-white/60">{c.limite > 0 ? `Limite ${fcfa(c.limite)}` : 'Pas de limite'}</div>
               </div>
               {c.du > 0 ? <Puce ton={c.limite > 0 && c.du >= c.limite ? 'alerte' : 'braise'}>Doit {fcfa(c.du)}</Puce> : c.du < 0 ? <Puce ton="alerte">Avoir {fcfa(-c.du)}</Puce> : <Puce ton="argent">À jour</Puce>}
-              <span className="text-2xl text-white/40">›</span>
+              <Fleche />
             </div>
           </button>
         ))}

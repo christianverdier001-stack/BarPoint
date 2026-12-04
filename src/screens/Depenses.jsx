@@ -34,7 +34,7 @@ export default function Depenses({ allerA, retour }) {
       >
         <span className="text-3xl">‹</span> {retour === 'menu' ? 'Menu' : retour === 'accueil' ? 'Accueil' : 'Retour au Point du Soir'}
       </button>
-      <h1 className="text-[19px] font-bold leading-none tracking-tight">Dépenses du jour</h1>
+      <h1 className="entre-doux text-[26px] font-bold leading-tight tracking-tight">Dépenses du jour</h1>
       <div className="mb-4 mt-1 text-xl text-white/70">
         Total : <span className="chiffres font-bold text-[#ff7b7b]">{fcfa(calc.totalDepenses)}</span>
       </div>

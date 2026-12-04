@@ -72,7 +72,7 @@ export default function PointDuSoir({ allerA }) {
 
   return (
     <div className="flex-1 overflow-y-auto px-4 pb-6 pt-1 sans-barre">
-      <Titre sous="Chaque soir, tu sais combien on te doit.">Point du Soir - {dateJour}</Titre>
+      <Titre eyebrow="Fin de soirée" sous="Chaque soir, tu sais combien on te doit.">Point du Soir - {dateJour}</Titre>
 
       {etat.correction && (
         <div className="mb-4 rounded-2xl border border-braise/60 bg-braise/10 p-4">
@@ -88,10 +88,11 @@ export default function PointDuSoir({ allerA }) {
         </button>
       )}
 
-      <div className="flex flex-col gap-3 grille-pc">
-        <Carte className="p-4">
-          <div className="text-xl text-white/70">Total vendu</div>
-          <div className="chiffres text-[24px] font-bold leading-tight">{fcfa(vendu)}</div>
+      <div className="cascade flex flex-col gap-3 grille-pc">
+        <Carte className="carte-braise relative overflow-hidden !p-5">
+          <span aria-hidden="true" className="pointer-events-none absolute -right-14 -top-16 h-48 w-48 rounded-full bg-argent/15 blur-3xl" />
+          <div className="relative text-base font-semibold uppercase tracking-[0.16em] text-white/65">Total vendu</div>
+          <div className="chiffres degrade-argent relative text-[34px] font-bold leading-tight">{fcfa(vendu)}</div>
           <div className="mt-3 flex h-3 overflow-hidden rounded-full bg-white/10">
             {parts.map((p) => (
               <div key={p.l} className={`${p.c} transition-all duration-700`} style={{ width: `${(p.v / Math.max(1, calc.totalVendu)) * 100}%` }} />
@@ -107,13 +108,13 @@ export default function PointDuSoir({ allerA }) {
           </div>
         </Carte>
 
-        <Carte className="carte-braise !p-4">
+        <Carte className="carte-braise bord !p-4 pl-5">
           <div className="text-xl text-white/75">Espèces à recevoir</div>
           <div className="chiffres degrade-braise text-[24px] font-bold leading-tight">{fcfa(calc.especesARecevoir)}</div>
         </Carte>
 
         {calc.nbOuvertes > 0 && (
-          <button onClick={() => allerA('caisse', 'encaisser')} className="carte p-4 text-left active:scale-[0.98]">
+          <button onClick={() => allerA('caisse', 'encaisser')} className="carte cliquable group bord p-4 pl-5 text-left" style={{ "--bord": "#ff7a00" }}>
             <div className="flex items-center justify-between">
               <span className="text-xl text-white/70">Chez les clients (pas encore payé)</span>
               <span className="text-xl font-bold text-braise">Encaisser ›</span>
@@ -123,7 +124,7 @@ export default function PointDuSoir({ allerA }) {
           </button>
         )}
 
-        <button onClick={() => allerA('momo', null, 'point')} className="carte p-4 text-left active:scale-[0.98]">
+        <button onClick={() => allerA('momo', null, 'point')} className="carte cliquable group bord p-4 pl-5 text-left" style={{ "--bord": "#22c55e" }}>
           <div className="flex items-center justify-between">
             <span className="text-xl text-white/70">MoMo déclaré</span>
             <span className="text-xl font-bold text-braise">Vérifier ›</span>
@@ -134,7 +135,7 @@ export default function PointDuSoir({ allerA }) {
           </div>
         </button>
 
-        <button onClick={() => allerA('caissegerant', null, 'point')} className="carte p-4 text-left active:scale-[0.98]">
+        <button onClick={() => allerA('caissegerant', null, 'point')} className="carte cliquable group bord p-4 pl-5 text-left" style={{ "--bord": "#ffffff66" }}>
           <div className="flex items-center justify-between">
             <span className="text-xl text-white/70">Dans le tiroir (caisse du gérant)</span>
             <span className="text-xl font-bold text-braise">{calc.caisse.comptage ? 'Voir' : 'Compter'} ›</span>
@@ -145,7 +146,7 @@ export default function PointDuSoir({ allerA }) {
           </div>
         </button>
 
-        <button onClick={() => allerA('depenses')} className="carte p-4 text-left active:scale-[0.98]">
+        <button onClick={() => allerA('depenses')} className="carte cliquable group bord p-4 pl-5 text-left" style={{ "--bord": "#ef4444" }}>
           <div className="flex items-center justify-between">
             <span className="text-xl text-white/70">Dépenses du jour</span>
             <span className="text-xl font-bold text-braise">Ajouter ›</span>

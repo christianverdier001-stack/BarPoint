@@ -256,3 +256,20 @@ input { font-family: inherit; font-size: 16px; }
 /* apparition douce qui ne fige pas la carte ensuite (sinon elle ne réagirait plus au toucher) */
 .entre-doux { animation: entre 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) backwards; }
 @media (prefers-reduced-motion: reduce) { .entre-doux { animation: none; } }
+
+/* ---------- Pages : apparition douce + listes en cascade ---------- */
+@keyframes page-entre { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+.page-entre { animation: page-entre 0.32s ease-out backwards; }
+.cascade > * { animation: entre 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) backwards; }
+.cascade > *:nth-child(2) { animation-delay: 0.04s; }
+.cascade > *:nth-child(3) { animation-delay: 0.08s; }
+.cascade > *:nth-child(4) { animation-delay: 0.12s; }
+.cascade > *:nth-child(5) { animation-delay: 0.16s; }
+.cascade > *:nth-child(6) { animation-delay: 0.2s; }
+.cascade > *:nth-child(n+7) { animation-delay: 0.24s; }
+@media (prefers-reduced-motion: reduce) { .page-entre, .cascade > * { animation: none; } }
+/* pastille de couleur sur le bord d'une carte */
+.bord { position: relative; overflow: hidden; }
+.bord::before { content: ""; position: absolute; left: 0; top: 12px; bottom: 12px; width: 4px; border-radius: 0 4px 4px 0; background: var(--bord, #ff7a00); }
+/* numéro d'étape (1, 2...) devant une question */
+.badge-etape { display: inline-flex; height: 26px; width: 26px; flex-shrink: 0; align-items: center; justify-content: center; border-radius: 9999px; font-size: 13px; font-weight: 800; color: #1b0d00; background: linear-gradient(180deg, #ffa24a, #ff7a00); box-shadow: 0 0 0 3px rgba(255, 122, 0, 0.18); }

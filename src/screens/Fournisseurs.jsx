@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useStore, resteFacture } from '../store.jsx'
-import { Retour, Bouton, Feuille, Puce } from '../components/ui.jsx'
+import { Retour, Bouton, Feuille, Puce, Fleche } from '../components/ui.jsx'
 import { fcfa, nombre, heureMaintenant, casiersEtBouteilles } from '../utils'
 
 const num = (t) => parseInt(String(t).replace(/\D/g, ''), 10) || 0
@@ -206,7 +206,7 @@ function Liste({ allerA }) {
   return (
     <div className="flex-1 overflow-y-auto px-4 pb-6 pt-1 sans-barre">
       <Retour onClick={() => allerA('menu')} label="Menu" />
-      <h1 className="text-[24px] font-bold leading-none tracking-tight">Fournisseurs</h1>
+      <h1 className="entre-doux text-[26px] font-bold leading-tight tracking-tight">Fournisseurs</h1>
       <p className="mb-3 mt-2 text-lg text-white/65">Ceux chez qui tu achètes tes boissons, et ce que tu leur dois.</p>
 
       <div className={`mb-3 p-4 ${calc.dettesFournisseurs > 0 ? 'carte-braise' : 'carte-argent'}`}>
@@ -220,7 +220,7 @@ function Liste({ allerA }) {
           const dette = etat.factures.filter((x) => x.fournisseurId === f.id).reduce((t, x) => t + resteFacture(x), 0)
           const prods = etat.produits.filter((p) => p.fournisseurId === f.id && p.actif)
           return (
-            <button key={f.id} onClick={() => allerA('fournisseurs', f.id)} className="carte p-3 text-left active:scale-[0.98]">
+            <button key={f.id} onClick={() => allerA('fournisseurs', f.id)} className="carte cliquable group p-3 text-left">
               <div className="flex items-center gap-3">
                 <div className="btn-braise flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-xl font-bold">{f.nom[0]}</div>
                 <div className="min-w-0 flex-1">
@@ -228,7 +228,7 @@ function Liste({ allerA }) {
                   <div className="text-base text-white/60">{f.tel || 'Pas de téléphone'} · {prods.length} produit{prods.length > 1 ? 's' : ''}</div>
                 </div>
                 {dette > 0 ? <Puce ton="braise">Tu dois {fcfa(dette)}</Puce> : <Puce ton="argent">Payé</Puce>}
-                <span className="text-2xl text-white/40">›</span>
+                <Fleche />
               </div>
             </button>
           )
