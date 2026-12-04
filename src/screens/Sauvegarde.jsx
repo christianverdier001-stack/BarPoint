@@ -47,7 +47,7 @@ export default function Sauvegarde({ allerA }) {
   // ---------- démo : proposer de commencer pour de vrai ----------
   if (!etat.reel) {
     return (
-      <div className="flex-1 overflow-y-auto px-4 pb-6 pt-1 sans-barre">
+      <div className="flex-1 overflow-y-auto px-4 pb-6 pt-1 sans-barre col-etroite">
         <Retour onClick={() => allerA('menu')} label="Menu" />
         <h1 className="text-[24px] font-bold leading-none tracking-tight">Sauvegarde</h1>
         <div className="carte-braise mt-3 p-4">
@@ -77,7 +77,7 @@ export default function Sauvegarde({ allerA }) {
   // ---------- vrai bar ----------
   const age = etat.derniereCopie ? joursDepuis(etat.derniereCopie) : null
   return (
-    <div className="flex-1 overflow-y-auto px-4 pb-6 pt-1 sans-barre">
+    <div className="flex-1 overflow-y-auto px-4 pb-6 pt-1 sans-barre col-etroite">
       <Retour onClick={() => allerA('menu')} label="Menu" />
       <h1 className="text-[24px] font-bold leading-none tracking-tight">Sauvegarde</h1>
       <p className="mb-3 mt-2 text-lg text-white/65">Tes données de {etat.nomBar}.</p>

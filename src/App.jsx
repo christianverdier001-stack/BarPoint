@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useStore } from './store.jsx'
+import { useEcranLarge } from './ecranLarge.js'
 import Accueil from './screens/Accueil.jsx'
 import Caisse from './screens/Caisse.jsx'
 import Equipe from './screens/Equipe.jsx'
@@ -35,9 +36,34 @@ const ONGLETS = [
 ]
 // sous-pages : l'onglet qui reste allumé
 const PARENT = { serveur: 'equipe', depenses: 'point' }
+const SOUS_MENU = ['menu', 'produits', 'promotions', 'rapports', 'reglages', 'caissegerant', 'momo', 'fournisseurs', 'personnel', 'ardoise', 'sauvegarde', 'historique', 'compte']
+
+function ItemNav({ id, nom, Icone, actif, calc, allerA, lateral = false }) {
+  const pastille = (cls, n) => <span className={`absolute -right-3 -top-2 flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-xs font-bold ${cls}`}>{n}</span>
+  const badges = (
+    <span className="relative">
+      <Icone />
+      {id === 'caisse' && calc.nbOuvertes > 0 && pastille('bg-braise text-fond', calc.nbOuvertes)}
+      {id === 'stock' && calc.nbAlertes > 0 && pastille('bg-alerte text-white', calc.nbAlertes)}
+    </span>
+  )
+  return (
+    <button
+      onClick={() => allerA(id)}
+      aria-current={actif ? 'page' : undefined}
+      className={lateral
+        ? `flex min-h-11 items-center gap-3 rounded-xl px-3 text-left text-lg font-semibold transition ${actif ? 'bg-braise/15 text-braise' : 'text-white/60 hover:bg-white/5'}`
+        : `relative flex min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-2xl px-0.5 text-[11px] font-semibold leading-tight transition ${actif ? 'bg-braise/15 text-braise shadow-[0_0_24px_-6px_rgba(255,122,0,0.7)_inset]' : 'text-white/55'}`}
+    >
+      {badges}
+      <span className={lateral ? '' : 'text-center'}>{nom}</span>
+    </button>
+  )
+}
 
 export default function App() {
   const { etat, calc, dispatch, nuage } = useStore()
+  const large = useEcranLarge()
   const [nav, setNav] = useState({ ecran: 'accueil', id: null, retour: null })
   const allerA = (ecran, id = null, retour = null) => setNav({ ecran, id, retour })
   // bar du nuage choisi mais ni compte connecté ni copie sur ce téléphone : on ne peut qu'ouvrir la session
@@ -46,9 +72,30 @@ export default function App() {
   const onglet = PARENT[ecran] || ecran
 
   return (
-    <div className="fond-ecran flex h-full w-full items-center justify-center md:p-4">
-      <div className={`fond-app relative flex h-full w-full max-w-md flex-col overflow-hidden md:max-h-[900px] md:rounded-[44px] md:border md:border-white/10 md:shadow-[0_40px_120px_-20px_rgba(0,0,0,0.9)] ${ecran === 'rapports' ? 'lg:max-h-none lg:max-w-6xl' : ''}`}>
-        <header className="shrink-0 px-4 pb-2 pt-3">
+    <div className="fond-ecran flex h-full w-full items-center justify-center md:p-4 lg:p-0">
+      <div className="fond-app relative flex h-full w-full max-w-md flex-col overflow-hidden md:max-h-[900px] md:rounded-[44px] md:border md:border-white/10 md:shadow-[0_40px_120px_-20px_rgba(0,0,0,0.9)] lg:max-h-none lg:max-w-none lg:flex-row lg:rounded-none lg:border-0 lg:shadow-none">
+        {/* Ordinateur (écran large) : un menu à gauche à la place de la barre du bas et de l'en-tête */}
+        {large && <aside className="flex w-60 shrink-0 flex-col border-r border-white/10 bg-black/25 p-4" aria-label="Navigation principale">
+          <button onClick={() => allerA('accueil')} className="flex items-center gap-2 text-[17px] font-bold leading-tight tracking-tight">
+            <Logo taille={28} /> BarPoint
+          </button>
+          <div className="mt-3 flex flex-wrap items-center gap-2 text-base text-white/55">
+            {!etat.reel && <span className="shrink-0 rounded-md border border-white/20 px-1.5 text-sm font-bold tracking-wider text-white/60">DÉMO</span>}
+            <span className="min-w-0 truncate font-semibold text-white/80">{etat.nomBar}</span>
+          </div>
+          {etat.typeBar && <div className="text-sm text-white/45">{etat.typeBar}</div>}
+          <div className="mt-2"><Pastille nuage={nuage} onClick={() => allerA('compte')} /></div>
+          <nav className="mt-5 flex flex-col gap-1" aria-label="Menu latéral">
+            {ONGLETS.map(({ id, nom, Icone }) => <ItemNav key={id} id={id} nom={nom} Icone={Icone} actif={onglet === id} calc={calc} allerA={allerA} lateral />)}
+            <div className="my-2 border-t border-white/10" />
+            <button onClick={() => allerA('rapports')} aria-current={ecran === 'rapports' ? 'page' : undefined} className={`flex min-h-11 items-center gap-3 rounded-xl px-3 text-left text-lg font-semibold transition ${ecran === 'rapports' ? 'bg-braise/15 text-braise' : 'text-white/60 hover:bg-white/5'}`}><span className="w-6 text-center text-xl">📊</span> Rapports</button>
+            <button onClick={() => allerA('menu')} aria-current={ecran === 'menu' ? 'page' : undefined} className={`flex min-h-11 items-center gap-3 rounded-xl px-3 text-left text-lg font-semibold transition ${SOUS_MENU.includes(ecran) && ecran !== 'rapports' || ecran === 'menu' ? 'bg-braise/15 text-braise' : 'text-white/60 hover:bg-white/5'}`}><span className="w-6 text-center text-xl"><IconeMenu /></span> Menu</button>
+          </nav>
+          <button onClick={() => dispatch({ type: 'OUVRIR_OFFRE' })} className="btn-braise brille mt-auto min-h-11 rounded-full px-4 text-lg font-bold active:scale-95">Je veux ça</button>
+        </aside>}
+
+        <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+        {!large && <header className="shrink-0 px-4 pb-2 pt-3">
           <div className="flex items-center justify-between gap-2">
             <button onClick={() => allerA('accueil')} className="flex items-center gap-1.5 text-[14px] font-bold leading-tight tracking-tight">
               <Logo taille={24} /> BarPoint
@@ -57,7 +104,7 @@ export default function App() {
               <button onClick={() => dispatch({ type: 'OUVRIR_OFFRE' })} className="btn-braise brille min-h-10 shrink-0 rounded-full px-4 text-lg font-bold active:scale-95">
                 Je veux ça
               </button>
-              <button aria-label="Menu" onClick={() => allerA('menu')} className={`btn-verre flex h-10 w-10 items-center justify-center rounded-full active:scale-95 ${['menu', 'produits', 'promotions', 'rapports', 'reglages', 'caissegerant', 'momo', 'fournisseurs', 'personnel', 'ardoise', 'sauvegarde', 'historique', 'compte'].includes(ecran) && nav.retour !== 'point' ? 'text-braise' : ''}`}>
+              <button aria-label="Menu" onClick={() => allerA('menu')} className={`btn-verre flex h-10 w-10 items-center justify-center rounded-full active:scale-95 ${SOUS_MENU.includes(ecran) && nav.retour !== 'point' ? 'text-braise' : ''}`}>
                 <IconeMenu />
               </button>
             </div>
@@ -68,7 +115,7 @@ export default function App() {
             <Pastille nuage={nuage} onClick={() => allerA('compte')} />
           </div>
           {etat.typeBar && <div className="text-sm text-white/45">{etat.typeBar}</div>}
-        </header>
+        </header>}
 
         {etat.correction && ecran !== 'point' && (
           <button onClick={() => allerA('point')} className="mx-4 mb-2 flex min-h-10 shrink-0 items-center justify-between gap-2 rounded-xl border border-braise/60 bg-braise/15 px-3 text-left text-base font-semibold text-braise">
@@ -82,7 +129,7 @@ export default function App() {
             <span className="shrink-0">Voir ›</span>
           </button>
         )}
-        <main className="flex min-h-0 flex-1 flex-col">
+        <main className="contenu-large flex min-h-0 flex-1 flex-col">
           {ecran === 'accueil' && <Accueil allerA={allerA} />}
           {ecran === 'caisse' && <Caisse key={nav.id || 'prise'} initial={nav.id} allerA={allerA} />}
           {ecran === 'equipe' && <Equipe allerA={allerA} />}
@@ -105,32 +152,10 @@ export default function App() {
           {ecran === 'compte' && <Compte allerA={allerA} portail={portail} />}
         </main>
 
-        <nav className="verre mx-3 mb-3 mt-1 grid lg:w-[26.5rem] lg:self-center shrink-0 grid-cols-5 gap-0.5 rounded-[22px] p-1.5 shadow-[0_10px_40px_-8px_rgba(0,0,0,0.9)]" aria-label="Menu principal">
-          {ONGLETS.map(({ id, nom, Icone }) => {
-            const actif = onglet === id
-            return (
-              <button
-                key={id}
-                onClick={() => allerA(id)}
-                aria-current={actif ? 'page' : undefined}
-                className={`relative flex min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-2xl px-0.5 text-[11px] font-semibold leading-tight transition ${
-                  actif ? 'bg-braise/15 text-braise shadow-[0_0_24px_-6px_rgba(255,122,0,0.7)_inset]' : 'text-white/55'
-                }`}
-              >
-                <span className="relative">
-                  <Icone />
-                  {id === 'caisse' && calc.nbOuvertes > 0 && (
-                    <span className="absolute -right-3 -top-2 flex h-5 min-w-5 items-center justify-center rounded-full bg-braise px-1 text-xs font-bold text-fond">{calc.nbOuvertes}</span>
-                  )}
-                  {id === 'stock' && calc.nbAlertes > 0 && (
-                    <span className="absolute -right-3 -top-2 flex h-5 min-w-5 items-center justify-center rounded-full bg-alerte px-1 text-xs font-bold text-white">{calc.nbAlertes}</span>
-                  )}
-                </span>
-                <span className="text-center">{nom}</span>
-              </button>
-            )
-          })}
-        </nav>
+        {!large && <nav className="verre mx-3 mb-3 mt-1 grid shrink-0 grid-cols-5 gap-0.5 rounded-[22px] p-1.5 shadow-[0_10px_40px_-8px_rgba(0,0,0,0.9)]" aria-label="Menu principal">
+          {ONGLETS.map(({ id, nom, Icone }) => <ItemNav key={id} id={id} nom={nom} Icone={Icone} actif={onglet === id} calc={calc} allerA={allerA} />)}
+        </nav>}
+        </div>
 
         {etat.toast && (
           <div className="pointer-events-none absolute inset-x-4 top-20 z-[70] flex justify-center">

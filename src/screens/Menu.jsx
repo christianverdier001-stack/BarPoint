@@ -27,7 +27,7 @@ export default function Menu({ allerA }) {
     <div className="flex-1 overflow-y-auto px-4 pb-6 pt-1 sans-barre">
       <Retour onClick={() => allerA('accueil')} label="Accueil" />
       <h1 className="mb-4 text-[24px] font-bold leading-none tracking-tight">Menu</h1>
-      <div className="flex flex-col gap-2">
+      <div className="flex flex-col gap-2 grille-pc grille-pc-3">
         {lignes.map(([titre, sous, action, emoji]) => (
           <button key={titre} onClick={action} className="carte flex min-h-[60px] items-center gap-3 !rounded-2xl !p-3 text-left active:scale-[0.98]">
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/10 text-xl">{emoji}</span>

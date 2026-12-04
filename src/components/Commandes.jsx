@@ -439,7 +439,7 @@ export default function Commandes({ serveurId = null, limite = 6 }) {
       {liste.length === 0 ? (
         <p className="carte p-4 text-xl text-white/55">Rien pour le moment.</p>
       ) : (
-        <ul className="flex flex-col gap-2.5">
+        <ul className="flex flex-col gap-2.5 grille-pc">
           {visibles.map((c) => <Ticket key={c.id} c={c} cloture={etat.cloture && !etat.correction} onAction={(type, cc) => setAction({ type, c: cc })} />)}
         </ul>
       )}

@@ -14,7 +14,7 @@ export default function ServeurDetail({ serveurId, allerA }) {
   if (!s) return null
 
   return (
-    <div className="flex-1 overflow-y-auto px-4 pb-6 pt-1 sans-barre">
+    <div className="flex-1 overflow-y-auto px-4 pb-6 pt-1 sans-barre col-etroite">
       <Retour onClick={() => allerA('equipe')} label="Équipe" />
 
       <div className="carte-braise mb-3 p-4">

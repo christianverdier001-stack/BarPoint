@@ -66,7 +66,7 @@ export default function Compte({ allerA, portail = false }) {
 
   if (!disponible) {
     return (
-      <div className="flex-1 overflow-y-auto px-4 pb-6 pt-1 sans-barre">
+      <div className="flex-1 overflow-y-auto px-4 pb-6 pt-1 sans-barre col-etroite">
         {!portail && <Retour onClick={() => allerA('menu')} label="Menu" />}
         <h1 className="mb-3 text-[24px] font-bold leading-none tracking-tight">Compte et synchronisation</h1>
         <p className="text-xl text-white/70">Cette version de BarPoint n’a pas la synchronisation. Ton bar reste sur ce téléphone.</p>
@@ -94,7 +94,7 @@ export default function Compte({ allerA, portail = false }) {
   const resumeNuage = resume(nuage)
 
   return (
-    <div className="flex-1 overflow-y-auto px-4 pb-6 pt-1 sans-barre">
+    <div className="flex-1 overflow-y-auto px-4 pb-6 pt-1 sans-barre col-etroite">
       {!portail && <Retour onClick={() => allerA('menu')} label="Menu" />}
       <h1 className="mb-4 text-[24px] font-bold leading-none tracking-tight">Compte et synchronisation</h1>
 

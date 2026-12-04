@@ -48,6 +48,7 @@ export default function Caisse({ initial, allerA }) {
           </div>
         )}
 
+        <div className="lg:grid lg:grid-cols-2 lg:items-stretch lg:gap-4">
         <div ref={refServeur} className={`mt-4 rounded-2xl border p-3 transition ${etat.serveurId ? 'border-white/10 bg-white/[0.03]' : 'border-braise/60 bg-braise/10 shadow-[0_0_30px_-10px_rgba(255,122,0,0.7)]'} ${secoue ? 'secoue' : ''}`}>
           <h2 className="text-2xl font-bold tracking-tight">Quel serveur vient prendre ?</h2>
           <p className="mb-2 text-lg text-white/60">{etat.serveurId ? 'Tout ce qui sort du comptoir est noté au nom du serveur.' : 'Obligatoire : choisis le serveur qui demande les boissons.'}</p>
@@ -74,7 +75,7 @@ export default function Caisse({ initial, allerA }) {
           </div>
         </div>
 
-        <div className="mt-3 rounded-2xl border border-white/10 bg-white/[0.03] p-3">
+        <div className="mt-3 rounded-2xl border border-white/10 bg-white/[0.03] p-3 lg:mt-4">
           <label htmlFor="table-prise" className="block text-xl font-bold">Pour quelle table ?</label>
           <p className="mb-1.5 text-base text-white/55">Facultatif : une table ou le nom du client, pour le retrouver quand il paie.</p>
           <div className="flex items-center rounded-xl border-2 border-white/15 bg-white/5 pr-2 focus-within:border-braise">
@@ -83,7 +84,10 @@ export default function Caisse({ initial, allerA }) {
           </div>
           <TablesEnCours onChoisir={(t) => dispatch({ type: 'SET_TABLE', table: t })} actuelle={etat.table} />
         </div>
+        </div>
 
+        <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_23rem] lg:items-start lg:gap-6">
+        <div className="min-w-0">
         <div className="mt-3 flex gap-2 overflow-x-auto sans-barre">
           {['Tout', ...new Set(calc.produits.map((p) => p.categorie))].map((c) => (
             <button key={c} onClick={() => setCat(c)} aria-pressed={cat === c} className={`min-h-10 shrink-0 rounded-full border px-4 text-lg font-semibold transition ${cat === c ? 'border-braise bg-braise/15 text-braise' : 'border-white/10 bg-white/5 text-white/70'}`}>
@@ -92,7 +96,7 @@ export default function Caisse({ initial, allerA }) {
           ))}
         </div>
 
-        <div className={`mt-3 flex flex-col gap-2 transition ${etat.serveurId ? '' : 'opacity-50'}`}>
+        <div className={`mt-3 flex flex-col gap-2 grille-pc grille-pc-3 transition ${etat.serveurId ? '' : 'opacity-50'}`}>
           {calc.produits.filter((p) => cat === 'Tout' || p.categorie === cat).map((p) => {
             const q = etat.panier[p.id] || 0
             const st = p.stockId ? calc.stocks.find((x) => x.id === p.id) : null
@@ -133,7 +137,9 @@ export default function Caisse({ initial, allerA }) {
           })}
         </div>
 
-        <div className="carte mt-4 p-4">
+        </div>
+        <div className="lg:sticky lg:top-0">
+        <div className="carte mt-4 p-4 lg:mt-3">
           <div className="mb-2 flex items-center justify-between">
             <h2 className="text-2xl font-bold tracking-tight">{etat.serveurId ? `Prise de ${etat.serveurs.find((x) => x.id === etat.serveurId).nom}` : 'Prise en cours'}{etat.table.trim() && <span className="text-braise"> · {etat.table.trim()}</span>}</h2>
             {!vide && (
@@ -160,7 +166,9 @@ export default function Caisse({ initial, allerA }) {
           </div>
         </div>
 
-        <p className="mt-3 rounded-xl bg-white/5 p-3 text-lg text-white/65">Le client paiera plus tard. Quand il aura payé, tu encaisseras dans l'onglet « À encaisser ».</p>
+        <p className="mt-3 rounded-xl bg-white/5 p-3 text-lg  text-white/65">Le client paiera plus tard. Quand il aura payé, tu encaisseras dans l'onglet « À encaisser ».</p>
+        </div>
+        </div>
         </>)}
       </div>
 
@@ -168,7 +176,7 @@ export default function Caisse({ initial, allerA }) {
       <div className="px-3 pb-2 pt-2" style={{ background: 'linear-gradient(180deg, transparent, #121212 40%)' }}>
         <button
           onClick={encaisser}
-          className={`flex min-h-[50px] w-full flex-col items-center justify-center rounded-2xl px-2 transition active:scale-[0.97] ${
+          className={`flex min-h-[50px] w-full flex-col items-center justify-center rounded-2xl px-2 transition active:scale-[0.97] lg:ml-auto lg:w-[23rem] ${
             vide || etat.cloture ? 'btn-verre text-white/50' : 'btn-braise brille'
           }`}
         >

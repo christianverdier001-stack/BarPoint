@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
+import { useEcranLarge } from '../ecranLarge.js'
 import { useStore, joursArchive } from '../store.jsx'
 import { HISTORIQUE } from '../data'
 import { Retour, Barres, Segment, Bouton, Feuille } from '../components/ui.jsx'
@@ -20,20 +21,6 @@ function fabriquerCsv(jours) {
   for (const j of jours) lignes.push([j.date, j.vendu, j.vendu - j.momo, j.momo, j.cout, j.depenses, j.benefice, j.manque])
   lignes.push(['TOTAL', somme(jours, 'vendu'), somme(jours, 'vendu') - somme(jours, 'momo'), somme(jours, 'momo'), somme(jours, 'cout'), somme(jours, 'depenses'), somme(jours, 'benefice'), somme(jours, 'manque')])
   return '﻿' + lignes.map((l) => l.join(';')).join('\r\n')
-}
-
-// Écran large (ordinateur) : une vraie mise en page à colonnes et un tableau. Sur téléphone, rien ne change.
-const requeteLarge = '(min-width: 1024px)'
-function useEcranLarge() {
-  const lire = () => typeof matchMedia === 'function' && matchMedia(requeteLarge).matches
-  const [large, setLarge] = useState(lire)
-  useEffect(() => {
-    if (typeof matchMedia !== 'function') return undefined
-    const m = matchMedia(requeteLarge), f = () => setLarge(m.matches)
-    m.addEventListener('change', f); f()
-    return () => m.removeEventListener('change', f)
-  }, [])
-  return large
 }
 
 function Exporter({ jours, nom, onFermer }) {

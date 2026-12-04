@@ -105,7 +105,7 @@ export default function ParServeur() {
           {recherche ? `Rien ne correspond à « ${recherche} ».` : '✓ Tout est encaissé. Aucune prise en attente.'}
         </div>
       ) : (
-        <ul className="flex flex-col gap-2.5">
+        <ul className="flex flex-col gap-2.5 grille-pc">
           {groupes.map((g) => {
             const ouvert = !!ouverts[g.cle]
             const encaissees = g.prises.filter((c) => c.statut === 'payee').length

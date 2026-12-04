@@ -107,7 +107,7 @@ function Fiche({ id, allerA }) {
   const sal = pe.salaire
   const horodate = { avance: 'Avance', retenue: 'Retenue', paiement: 'Salaire payé' }
   return (
-    <div className="flex-1 overflow-y-auto px-4 pb-6 pt-1 sans-barre">
+    <div className="flex-1 overflow-y-auto px-4 pb-6 pt-1 sans-barre col-etroite">
       <Retour onClick={() => allerA('personnel')} label="Personnel" />
       <div className="carte-braise p-4">
         <div className="flex items-center gap-3">
@@ -236,7 +236,7 @@ function Liste({ allerA }) {
         {calc.personnelAPayer === 0 && <div className="text-lg text-argent">✓ Tout le monde est payé</div>}
       </div>
 
-      <div className="flex flex-col gap-2.5">
+      <div className="flex flex-col gap-2.5 grille-pc">
         {calc.lignes.map((l) => {
           const pe = calc.personnel[l.id]
           if (!pe) return null

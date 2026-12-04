@@ -57,6 +57,8 @@ export default function Accueil({ allerA }) {
         </span>
       </div>
 
+      <div className="lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-6">
+      <div>
       {calc.promosEnCours.length > 0 && (
         <button onClick={() => allerA('promotions')} className="mb-3 flex w-full items-center gap-2 rounded-xl border border-braise/40 bg-braise/10 px-3 py-2 text-left text-lg active:scale-[0.98]">
           <b className="text-braise">Promo en cours :</b> <span className="min-w-0 flex-1 truncate">{calc.promosEnCours.map((p) => p.nom).join(', ')}</span> <span className="text-white/40">›</span>
@@ -126,6 +128,8 @@ export default function Accueil({ allerA }) {
         )}
       </Section>
 
+      </div>
+      <div>
       <Section titre="Stock des boissons" action="Gérer" onAction={() => allerA('stock')}>
         <div className="carte flex flex-col gap-3.5 p-4">
           {calc.stocks.length === 0 && <p className="text-lg text-white/55">Aucun produit dont tu suis le stock.</p>}
@@ -198,7 +202,9 @@ export default function Accueil({ allerA }) {
           ))}
         </div>
       </Section>
-      <Bouton variante="neutre" className="mt-4 text-braise" onClick={() => allerA('point')}>Faire le point du soir</Bouton>
+      </div>
+      </div>
+      <Bouton variante="neutre" className="mt-4 text-braise lg:max-w-sm" onClick={() => allerA('point')}>Faire le point du soir</Bouton>
     </div>
   )
 }

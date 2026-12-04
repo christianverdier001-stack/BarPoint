@@ -17,7 +17,7 @@ export default function MobileMoney({ allerA, retour }) {
   const liste = m.liste.filter((x) => filtre === 'tous' || x.statut === 'attendu').sort((a, b) => b.heure.localeCompare(a.heure))
 
   return (
-    <div className="flex-1 overflow-y-auto px-4 pb-6 pt-1 sans-barre">
+    <div className="flex-1 overflow-y-auto px-4 pb-6 pt-1 sans-barre col-etroite">
       <Retour onClick={() => allerA(retour || 'menu')} label={retour === 'point' ? 'Point du Soir' : 'Menu'} />
       <h1 className="text-[24px] font-bold leading-none tracking-tight">Mobile Money</h1>
       <p className="mb-3 mt-2 text-lg text-white/65">Vérifie que l'argent déclaré par les serveurs est bien arrivé sur ton téléphone.</p>
@@ -74,7 +74,7 @@ export default function MobileMoney({ allerA, retour }) {
       {liste.length === 0 ? (
         <div className="carte p-4 text-xl font-semibold text-argent">✓ Tous les paiements sont vérifiés.</div>
       ) : (
-        <ul className="flex flex-col gap-2">
+        <ul className="flex flex-col gap-2 grille-pc">
           {liste.map((x) => (
             <li key={x.id} className={`carte !rounded-2xl p-3 ${x.statut === 'introuvable' ? '!border-alerte/50' : ''}`}>
               <div className="flex items-start justify-between gap-2">

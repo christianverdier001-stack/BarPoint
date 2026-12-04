@@ -50,7 +50,7 @@ export default function Produits({ allerA }) {
         return (
           <div key={c} className="mt-5">
             <h2 className="mb-2 text-lg font-semibold uppercase tracking-wider text-white/50">{c} ({liste.length})</h2>
-            <div className="flex flex-col gap-2">
+            <div className="flex flex-col gap-2 grille-pc">
               {liste.map((p) => <Ligne key={p.id} p={p} st={stockDe(p.id)} onClick={() => setForm(p)} />)}
             </div>
           </div>
@@ -60,7 +60,7 @@ export default function Produits({ allerA }) {
       {retires.length > 0 && (
         <div className="mt-5">
           <h2 className="mb-2 text-lg font-semibold uppercase tracking-wider text-white/50">Retirés de la carte ({retires.length})</h2>
-          <div className="flex flex-col gap-2">
+          <div className="flex flex-col gap-2 grille-pc">
             {retires.map((p) => <Ligne key={p.id} p={p} st={null} onClick={() => setForm(p)} />)}
           </div>
         </div>

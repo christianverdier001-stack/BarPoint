@@ -42,7 +42,7 @@ export default function Reglages({ allerA }) {
   const { etat, dispatch } = useStore()
   const r = etat.reglages
   return (
-    <div className="flex-1 overflow-y-auto px-4 pb-6 pt-1 sans-barre">
+    <div className="flex-1 overflow-y-auto px-4 pb-6 pt-1 sans-barre col-etroite">
       <Retour onClick={() => allerA('menu')} label="Menu" />
       <h1 className="mb-3 text-[24px] font-bold leading-none tracking-tight">Réglages</h1>
 

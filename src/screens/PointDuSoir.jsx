@@ -89,7 +89,7 @@ export default function PointDuSoir({ allerA }) {
         </button>
       )}
 
-      <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-3 grille-pc">
         <Carte className="p-4">
           <div className="text-xl text-white/70">Total vendu</div>
           <div className="chiffres text-[24px] font-bold leading-tight">{fcfa(vendu)}</div>
@@ -182,7 +182,7 @@ export default function PointDuSoir({ allerA }) {
       </div>
 
       <h2 className="mb-2 mt-7 text-2xl font-bold tracking-tight">Qui doit te remettre ?</h2>
-      <div className="flex flex-col gap-2">
+      <div className="flex flex-col gap-2 grille-pc">
         {calc.lignes.map((l) =>
           l.doit > 0 ? (
             <Carte key={l.id} className="flex items-center gap-3 !rounded-2xl !p-3 pl-4">

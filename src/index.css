@@ -210,3 +210,15 @@ input { font-family: inherit; font-size: 16px; }
     linear-gradient(180deg, #262626 0%, #1a1a1a 100%);
 }
 @media (prefers-reduced-motion: reduce) { .tampon { animation: none; } }
+
+/* Ordinateur : le contenu de chaque écran est centré et ne dépasse pas 72 rem ; la barre de défilement reste au bord de la fenêtre. */
+@media (min-width: 1024px) {
+  main.contenu-large > div.overflow-y-auto { padding-top: 1.5rem; }
+  main.contenu-large > div { padding-left: max(2rem, calc((100% - 72rem) / 2)); padding-right: max(2rem, calc((100% - 72rem) / 2)); }
+  main.contenu-large > div.col-etroite { padding-left: max(2rem, calc((100% - 46rem) / 2)); padding-right: max(2rem, calc((100% - 46rem) / 2)); }
+}
+.grille-pc { }
+@media (min-width: 1024px) {
+  .grille-pc { display: grid; grid-template-columns: repeat(auto-fill, minmax(24rem, 1fr)); align-items: start; }
+  .grille-pc-3 { grid-template-columns: repeat(auto-fill, minmax(19rem, 1fr)); }
+}

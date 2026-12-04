@@ -32,7 +32,7 @@ export default function Promotions({ allerA, initial }) {
 
       <Bouton brille onClick={() => setForm(null)}>+ Nouvelle promotion</Bouton>
 
-      <div className="mt-4 flex flex-col gap-3">
+      <div className="mt-4 flex flex-col gap-3 grille-pc">
         {etat.promos.length === 0 && <p className="carte p-4 text-xl text-white/55">Aucune promotion pour le moment.</p>}
         {etat.promos.map((p) => {
           const enCours = promoEnCours(p)

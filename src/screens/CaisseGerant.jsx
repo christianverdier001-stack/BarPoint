@@ -114,7 +114,7 @@ export default function CaisseGerant({ allerA, retour }) {
   )
 
   return (
-    <div className="flex-1 overflow-y-auto px-4 pb-6 pt-1 sans-barre">
+    <div className="flex-1 overflow-y-auto px-4 pb-6 pt-1 sans-barre col-etroite">
       <Retour onClick={() => allerA(retour || 'menu')} label={retour === 'point' ? 'Point du Soir' : 'Menu'} />
       <h1 className="text-[24px] font-bold leading-none tracking-tight">Caisse du gérant</h1>
       <p className="mb-3 mt-2 text-lg text-white/65">L'argent qui doit être dans le tiroir. L'app le calcule, tu le comptes.</p>
@@ -159,7 +159,7 @@ export default function CaisseGerant({ allerA, retour }) {
       <button onClick={() => allerA('depenses', null, 'caissegerant')} className="mt-2 min-h-11 w-full rounded-xl text-lg font-semibold text-braise">Noter une dépense ›</button>
 
       <h2 className="mb-2 mt-5 text-2xl font-bold tracking-tight">Ce qui est entré et sorti</h2>
-      <ul className="flex flex-col gap-2">
+      <ul className="flex flex-col gap-2 grille-pc">
         {histoire.map((h) => (
           <li key={h.cle} className={`carte flex items-center gap-3 !rounded-xl !p-3 text-lg ${h.annulee ? 'opacity-55' : ''}`}>
             <span className="chiffres w-12 shrink-0 text-white/55">{h.heure}</span>

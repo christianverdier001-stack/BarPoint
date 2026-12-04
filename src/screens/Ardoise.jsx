@@ -107,7 +107,7 @@ function Fiche({ id, allerA }) {
   if (!cl) return null
   const lignes = etat.ardoise.filter((l) => l.clientId === id)
   return (
-    <div className="flex-1 overflow-y-auto px-4 pb-6 pt-1 sans-barre">
+    <div className="flex-1 overflow-y-auto px-4 pb-6 pt-1 sans-barre col-etroite">
       <Retour onClick={() => allerA('ardoise')} label="Ardoise" />
       <div className="carte-braise p-4">
         <div className="flex items-start justify-between gap-2">
@@ -196,7 +196,7 @@ function Liste({ allerA }) {
         {calc.avoirTotal > 0 && <div className="mt-1 text-lg font-semibold text-[#ff7b7b]">Tu dois {fcfa(calc.avoirTotal)} en avoirs à des clients.</div>}
       </div>
 
-      <div className="flex flex-col gap-2.5">
+      <div className="flex flex-col gap-2.5 grille-pc">
         {[...calc.clients].sort((a, b) => b.du - a.du).map((c) => (
           <button key={c.id} onClick={() => allerA('ardoise', c.id)} className="carte p-3 text-left active:scale-[0.98]">
             <div className="flex items-center gap-3">

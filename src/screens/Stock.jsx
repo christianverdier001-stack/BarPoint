@@ -221,7 +221,7 @@ function Commander() {
   return (
     <div>
       <p className="mb-3 text-lg text-white/70">Écris combien de {calc.stocks.some((s) => s.taille > 1) ? 'casiers' : 'unités'} tu veux commander. Laisse vide pour ne rien commander.</p>
-      <div className="flex flex-col gap-2">
+      <div className="flex flex-col gap-2 grille-pc">
         {calc.stocks.map((s) => (
           <Carte key={s.id} className={`!rounded-2xl !p-3 ${s.alerte ? '!border-alerte/60' : ''}`}>
             <div className="flex items-center gap-3">
@@ -359,7 +359,7 @@ function Historique() {
   const statutCmd = (id) => etat.commandesF.find((c) => c.id === id)?.statut
   const liste = (l) => Object.entries(l).map(([id, q]) => `${q} ${nom(id)}`).join(', ')
   return (
-    <ul className="flex flex-col gap-2">
+    <ul className="flex flex-col gap-2 grille-pc">
       {etat.mouvements.map((m) => (
         <li key={m.id} className={`carte flex items-center gap-3 !rounded-xl !p-3 text-lg ${(m.type === 'sortie' && annulee(m.ticketId)) || m.type === 'commande' ? 'opacity-60' : ''}`}>
           <span className="chiffres text-white/55">{m.heure}</span>
@@ -403,7 +403,7 @@ export default function Stock({ allerA }) {
               <Bouton variante="neutre" className="mt-3 text-braise" onClick={() => allerA('produits')}>Ouvrir la carte</Bouton>
             </div>
           )}
-          <div className="flex flex-col gap-4">
+          <div className="flex flex-col gap-4 grille-pc grille-pc-3 lg:gap-4">
             {calc.stocks.map((s) => {
               const pct = s.recu > 0 ? Math.max(0, Math.round((s.reste / s.recu) * 100)) : 0
               const nb = s.taille > 1 ? Math.ceil(s.recu / s.taille) : 0

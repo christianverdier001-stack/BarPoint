@@ -112,7 +112,7 @@ function Fiche({ id, allerA }) {
   const sourceTexte = { tiroir: 'avec le tiroir', ailleurs: 'autrement', plustard: '' }
 
   return (
-    <div className="flex-1 overflow-y-auto px-4 pb-6 pt-1 sans-barre">
+    <div className="flex-1 overflow-y-auto px-4 pb-6 pt-1 sans-barre col-etroite">
       <Retour onClick={() => allerA('fournisseurs')} label="Fournisseurs" />
       <div className="carte-braise p-4">
         <div className="flex items-start justify-between gap-2">
@@ -215,7 +215,7 @@ function Liste({ allerA }) {
         {calc.dettesFournisseurs === 0 && <div className="text-lg text-argent">✓ Tout est payé</div>}
       </div>
 
-      <div className="flex flex-col gap-2.5">
+      <div className="flex flex-col gap-2.5 grille-pc">
         {etat.fournisseurs.map((f) => {
           const dette = etat.factures.filter((x) => x.fournisseurId === f.id).reduce((t, x) => t + resteFacture(x), 0)
           const prods = etat.produits.filter((p) => p.fournisseurId === f.id && p.actif)

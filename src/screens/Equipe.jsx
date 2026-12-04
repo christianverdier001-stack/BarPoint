@@ -35,7 +35,7 @@ export default function Equipe({ allerA }) {
           <input id="recherche-equipe" aria-label="Chercher un serveur" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Chercher un serveur" autoComplete="off" className="h-11 min-w-0 flex-1 bg-transparent pr-3 text-xl text-white placeholder:text-white/35 focus:outline-none" />
         </div>
       )}
-      <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-3 grille-pc">
         {liste.map((s) => {
           const aPaye = s.doit <= 0
           return (

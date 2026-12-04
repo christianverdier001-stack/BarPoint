@@ -139,13 +139,13 @@ export default function Pitch() {
         </button>
       </div>
 
-      <div key={i} className="relative z-10 flex min-h-0 flex-1 flex-col overflow-y-auto px-6 py-2">
+      <div key={i} className="relative z-10 flex min-h-0 w-full flex-1 flex-col overflow-y-auto px-6 py-2 lg:mx-auto lg:max-w-xl">
         {i === 0 && <Slide1 />}
         {i === 1 && <Slide2 />}
         {i === 2 && <Slide3 />}
       </div>
 
-      <div className="relative z-10 px-5 pb-6 pt-2">
+      <div className="relative z-10 w-full px-5 pb-6 pt-2 lg:mx-auto lg:max-w-xl">
         <div className="mb-4 flex justify-center gap-2" aria-hidden="true">
           {[0, 1, 2].map((n) => (
             <span key={n} className={`h-2 rounded-full transition-all ${n === i ? 'w-8 bg-braise' : 'w-2 bg-white/25'}`} />

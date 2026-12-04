@@ -80,9 +80,9 @@ export function Feuille({ titre, onFermer, children }) {
     return () => window.removeEventListener('keydown', f)
   }, [onFermer])
   return (
-    <div className="absolute inset-0 z-40 flex items-end bg-black/80" style={{ backdropFilter: 'blur(4px)' }} onClick={onFermer}>
+    <div className="absolute inset-0 z-40 flex items-end bg-black/80 lg:items-center lg:justify-center" style={{ backdropFilter: 'blur(4px)' }} onClick={onFermer}>
       <div
-        className="apparait carte max-h-[92%] w-full overflow-y-auto !rounded-b-none !rounded-t-[28px] p-4 pb-8"
+        className="apparait carte max-h-[92%] w-full overflow-y-auto !rounded-b-none !rounded-t-[28px] p-4 pb-8 lg:max-h-[88%] lg:max-w-xl lg:!rounded-[28px] lg:p-6"
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-label={titre}

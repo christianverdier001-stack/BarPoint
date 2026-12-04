@@ -86,7 +86,7 @@ function Journal() {
   if (etat.traces.length === 0) return <p className="carte p-4 text-xl text-white/55">Rien n'a été annulé ni corrigé pour le moment.</p>
   return (
     <>
-      <ul className="flex flex-col gap-2">
+      <ul className="flex flex-col gap-2 grille-pc">
         {liste.map((t) => {
           const [mot, ton] = GENRE[t.genre] || ['', 'text-white/60']
           return (
@@ -117,7 +117,7 @@ export default function Historique({ allerA }) {
       <p className="mb-3 mt-2 text-lg text-white/65">Chaque soirée clôturée est gardée en entier. Ce qui est annulé ou corrigé reste écrit, avec la raison.</p>
       <Segment options={[['soirees', 'Soirées', etat.soirees.length], ['journal', 'Annulations et corrections', etat.traces.length]]} valeur={vue} onChange={setVue} />
       {vue === 'soirees' && (
-        <div className="flex flex-col gap-2">
+        <div className="flex flex-col gap-2 grille-pc">
           {soirees.length === 0 && <p className="carte p-4 text-xl text-white/55">Aucune soirée gardée pour le moment. La première apparaît quand tu clôtures dans Point du Soir.</p>}
           {soirees.map((s) => <Soiree key={s.id} s={s} />)}
           {etat.archive.some((x) => x.ancienne) && <p className="rounded-xl bg-white/5 p-3 text-base text-white/60">Les soirées d'avant cette version n'ont que leurs totaux, dans les Rapports.</p>}

@@ -27,7 +27,7 @@ export default function Depenses({ allerA, retour }) {
   }
 
   return (
-    <div className="flex-1 overflow-y-auto px-4 pb-6 pt-1 sans-barre">
+    <div className="flex-1 overflow-y-auto px-4 pb-6 pt-1 sans-barre col-etroite">
       <button
         onClick={() => allerA(retour || 'point')}
         className="mb-2 flex min-h-11 items-center gap-2 rounded-2xl pr-4 text-xl font-bold text-braise active:scale-95"
