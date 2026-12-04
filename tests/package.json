@@ -1,1 +1,1 @@
-{ "name": "barpoint-tests", "private": true, "type": "module", "dependencies": { "pg": "^8.23.1" } }
+{"name":"barpoint-tests","private":true,"type":"module","dependencies":{"pg":"^8.23.1"},"devDependencies":{"@supabase/supabase-js":"^2.120.0"}}
