@@ -369,5 +369,54 @@ const payer = (e, who, lignes, pay = 'especes', extra = {}) => { e = prise(e, wh
   const mauvais3 = R(a1, { ...act, opId: 'prise-t16d', panier: { beninoise: 1 }, serveurId: 'personne' })
   T('T16d', 'Prise autonome invalide (produit inconnu, quantité négative, serveur inconnu) : refusée, rien noté', '0 ticket pour les 3', `${mauvais.journal.length}/${mauvais2.journal.length}/${mauvais3.journal.length}`, mauvais.journal.length + mauvais2.journal.length + mauvais3.journal.length === 0)
 }
+
+// ---- D14 : la soirée se coupe à 6 h du matin ----
+{
+  process.env.TZ = 'Africa/Porto-Novo' // heure du Bénin : l'appareil du gérant
+  const { coupureDue, coupureApres, jourActivite, idDeterministe } = M
+  const heure = (j, h, m = 0) => new Date(2026, 11, j, h, m, 0, 0).getTime()   // décembre 2026, heure de l'appareil
+  const at = (e, le, a) => R(e, { ...H, opId: `d14-${N++}`, le, ...a })
+  const preparer = (leOuverture) => {
+    let e = etatVide('Bar D14'); e = at(e, leOuverture - 5000, { type: 'AJOUTER_SERVEUR', nom: 'Jean', role: 'serveur' })
+    e = at(e, leOuverture - 4000, { type: 'AJOUTER_CASIERS', id: 'beninoise', casiers: 2 })
+    e = at(e, leOuverture - 3000, { type: 'CHOISIR_SERVEUR', id: e.serveurs[0].id }); e = at(e, leOuverture - 2000, { type: 'SET_QTE', id: 'beninoise', qte: 2 })
+    return at(e, leOuverture, { type: 'PRISE' })
+  }
+  const lundi21 = heure(7, 21)
+  let e = preparer(lundi21)
+  T('K1a', 'La soirée s’ouvre à la première vente (pas au réglage du bar)', `ouvertLe = lundi 21 h ; avant la vente : vide`, `ouvertLe=${e.ouvertLe === lundi21} avant=${preparer && etatVide('x').ouvertLe}`, e.ouvertLe === lundi21 && !etatVide('x').ouvertLe)
+  T('K1b', 'Mardi 5 h 59 : rien à couper', 'null', String(coupureDue(e, heure(8, 5, 59))), coupureDue(e, heure(8, 5, 59)) === null)
+  const g = coupureDue(e, heure(8, 6, 0))
+  T('K1c', 'Mardi 6 h 00 : la coupure est due, datée de 6 h pile', 'CLOTURER auto à mardi 6 h 00', `${g?.type} ${g?.auto} ${g && new Date(g.le).getHours()}h${g && new Date(g.le).getMinutes()}`, !!g && g.type === 'CLOTURER' && g.auto === 'coupure' && g.le === heure(8, 6, 0))
+  T('K1d', 'Même soirée = même identifiant (deux téléphones ne coupent pas deux fois)', 'identiques et au format uuid', `${g.opId}`, g.opId === coupureDue(e, heure(8, 9, 0)).opId && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-8[0-9a-f]{3}-[0-9a-f]{12}$/.test(g.opId) && idDeterministe('a') !== idDeterministe('b'))
+  const c = R(e, g)
+  const s = c.soirees.at(-1)
+  T('K2a', 'La coupure clôture la soirée, qui porte le nom du jour d’OUVERTURE (lundi) et non de la coupure (mardi)', 'cloture, date « Lun 7 Déc », auto=coupure', `cloture=${c.cloture} date=${s?.date} auto=${s?.auto}`, c.cloture && s.date === 'Lun 7 Déc' && s.auto === 'coupure' && s.iso === '2026-12-07')
+  T('K2b', 'La commande pas encore payée passe en impayée (rien ne disparaît), et une trace dit pourquoi', 'impayee + trace « à 6 h du matin »', `${c.journal[0].statut} / ${c.traces?.at(-1)?.label}`, c.journal[0].statut === 'impayee' && /6 h du matin/.test(c.traces.at(-1).label))
+  T('K2c', 'Rejouer la coupure ne change rien (double réception)', 'même état', 'identique=' + (R(c, g) === c), R(c, g) === c)
+  T('K2d', 'Une fois coupée, plus de nouvelle coupure', 'null', String(coupureDue(c, heure(9, 7))), coupureDue(c, heure(9, 7)) === null)
+  const refus = at(c, heure(8, 7, 0), { type: 'PRISE' })
+  T('K2e', 'Une vente à 7 h après la coupure est refusée avec un message (la soirée est close)', 'journal inchangé', `${refus.journal.length} ticket(s)`, refus.journal.length === c.journal.length)
+  // nouvelle journée, nouvelle soirée
+  let n = at(c, heure(8, 8, 0), { type: 'NOUVELLE_JOURNEE', fond: 5000 })
+  T('K3a', 'Nouvelle journée : plus d’ouverture en cours', 'ouvertLe vide, soirée ouverte', `ouvertLe=${n.ouvertLe} cloture=${n.cloture}`, !n.ouvertLe && !n.cloture)
+  T('K3b', 'Sans vente, aucune coupure (une soirée vide ne s’archive pas toute seule)', 'null', String(coupureDue(n, heure(10, 6))), coupureDue(n, heure(10, 6)) === null)
+  n = at(n, heure(8, 20), { type: 'AJOUTER_CASIERS', id: 'beninoise', casiers: 1 }); n = at(n, heure(8, 20, 1), { type: 'CHOISIR_SERVEUR', id: n.serveurs[0].id }); n = at(n, heure(8, 20, 2), { type: 'SET_QTE', id: 'beninoise', qte: 1 }); n = at(n, heure(8, 20, 3), { type: 'PRISE' })
+  T('K3c', 'La soirée suivante s’ouvre à sa propre première vente', 'ouvertLe = mardi 20 h 03 (heure de la première vente)', `${new Date(n.ouvertLe).toISOString()}`, n.ouvertLe === heure(8, 20, 3))
+  // ouverte après minuit : coupée à 6 h le même matin
+  const nuit = preparer(heure(8, 2, 30))
+  T('K4', 'Ouverte à 2 h 30 du matin : coupée à 6 h le MÊME matin, et nommée la veille', 'coupure mardi 6 h, date « Lun 7 Déc »', `${new Date(coupureDue(nuit, heure(8, 6, 1)).le).getDate()} ${R(nuit, coupureDue(nuit, heure(8, 6, 1))).soirees.at(-1).date}`, coupureDue(nuit, heure(8, 6, 1)).le === heure(8, 6) && R(nuit, coupureDue(nuit, heure(8, 6, 1))).soirees.at(-1).date === 'Lun 7 Déc')
+  T('K5a', 'Jour d’activité : 2 h du matin appartient à la veille', 'lundi', jourActivite(heure(8, 2)).getDate() + '', jourActivite(heure(8, 2)).getDate() === 7 && jourActivite(heure(8, 6)).getDate() === 8)
+  T('K5b', 'La 6 h suivante est strictement après l’instant donné (6 h pile → le lendemain)', 'mardi 6 h puis mercredi 6 h', `${new Date(coupureApres(heure(8, 5, 59))).getDate()} ${new Date(coupureApres(heure(8, 6))).getDate()}`, coupureApres(heure(8, 5, 59)) === heure(8, 6) && coupureApres(heure(8, 6)) === heure(9, 6))
+  // démo : jamais
+  let d = etatDepart(); d = at(d, heure(7, 21), { type: 'AJOUTER_SERVEUR', nom: 'X', role: 'serveur' })
+  T('K6', 'En démo : aucune coupure', 'null', String(coupureDue(d, heure(20, 6))), coupureDue(d, heure(20, 6)) === null)
+  // correction ouverte : pas de coupure
+  const corr = at(c, heure(8, 6, 30), { type: 'CORRECTION_OUVRIR', motif: 'Oubli' })
+  T('K7', 'Pendant une correction, pas de coupure', 'null', String(coupureDue(corr, heure(10, 6))), coupureDue(corr, heure(10, 6)) === null)
+  // rejouer depuis une sauvegarde : l'heure d'ouverture est gardée
+  const relu = lireSauvegarde(exporterSauvegarde(e))
+  T('K8', 'L’heure d’ouverture survit à une sauvegarde / restauration', 'ouvertLe identique', `${relu?.etat?.ouvertLe === lundi21}`, relu?.etat?.ouvertLe === lundi21)
+}
 console.log('\nRÉSUMÉ', res.filter((r) => r.ok).length, 'conformes /', res.length)
 import { writeFileSync } from 'node:fs'; writeFileSync('tests-result.json', JSON.stringify(res, null, 1))

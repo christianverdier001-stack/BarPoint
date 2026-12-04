@@ -76,6 +76,12 @@ export default function App() {
             <span className="shrink-0">Terminer ›</span>
           </button>
         )}
+        {etat.reel && etat.cloture && !etat.correction && ecran !== 'point' && etat.soirees?.at(-1)?.id === etat.soireeId && etat.soirees.at(-1)?.auto === 'coupure' && (
+          <button onClick={() => allerA('point')} data-testid="bandeau-coupure" className="mx-4 mb-2 flex min-h-10 shrink-0 items-center justify-between gap-2 rounded-xl border border-braise/60 bg-braise/15 px-3 text-left text-base font-semibold text-braise">
+            <span className="min-w-0">La soirée du {etat.soirees.at(-1).date} a été clôturée automatiquement à 6 h. Compte le tiroir, puis lance la nouvelle journée.</span>
+            <span className="shrink-0">Voir ›</span>
+          </button>
+        )}
         <main className="flex min-h-0 flex-1 flex-col">
           {ecran === 'accueil' && <Accueil allerA={allerA} />}
           {ecran === 'caisse' && <Caisse key={nav.id || 'prise'} initial={nav.id} allerA={allerA} />}

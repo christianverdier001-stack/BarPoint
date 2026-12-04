@@ -9,7 +9,7 @@
 //     gardé dans une file, puis envoyé à la base dans l'ordre. L'état affiché est recalé sur la base à l'ouverture,
 //     au retour du réseau, au retour sur l'app et après un refus.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
-import { calculer, maintenant, etatDepart, nouvelId } from './domaine/index.js'
+import { calculer, maintenant, etatDepart, nouvelId, coupureDue } from './domaine/index.js'
 import { depot } from './donnees/depot.js'
 import { client } from './donnees/clientSupabase.js'
 import { creerNuage, lireConfig, ecrireConfig, avecEcran } from './donnees/nuage.js'
@@ -66,6 +66,7 @@ export function StoreProvider({ children }) {
       changer(e)
       N.ecrireCopie(e)
       setLecture({ phase: 'a_jour', erreur: null, le: Date.now() })
+      setTimeout(() => { const c = coupureDue(ref.current, Date.now()); if (c) dispatchRef.current(c) }, 0)
     } else {
       const bloque = /bar_introuvable|lecture_reservee_au_gerant/.test(r.erreur)
       setLecture((x) => ({ phase: bloque ? 'refuse' : x.phase === 'demarrage' ? 'copie' : x.phase === 'a_jour' ? 'copie' : x.phase, erreur: r.erreur, le: x.le }))
@@ -123,23 +124,30 @@ export function StoreProvider({ children }) {
       setSauvegarde((x) => ({ ...x, ok: false }))
     }
   }, [N])
+  // D14 : la coupure à 6 h. Vérifiée au démarrage, toutes les 30 s, et quand l'app redevient visible.
+  const couper = useCallback(() => { const c = coupureDue(ref.current, Date.now()); if (c) dispatchRef.current(c) }, [])
   useEffect(() => {
-    const t = setInterval(() => setTick((x) => x + 1), 30000)
-    return () => clearInterval(t)
-  }, [])
+    couper()
+    const t = setInterval(() => { setTick((x) => x + 1); couper() }, 30000)
+    const visible = () => { if (document.visibilityState === 'visible') couper() }
+    document.addEventListener('visibilitychange', visible)
+    return () => { clearInterval(t); document.removeEventListener('visibilitychange', visible) }
+  }, [couper])
 
   // La façade : c'est ici, et nulle part ailleurs, qu'un geste reçoit son identifiant unique et sa date.
   // Un écran qui veut pouvoir réessayer le même geste garde l'objet action et le renvoie tel quel (même opId : une seule opération).
   const dispatchRef = useRef(null)
   const dispatch = useCallback((a) => {
-    if (['PRISE', 'ENCAISSER_COMMANDE', 'REMISE', 'CLOTURER'].includes(a.type)) {
+    if (['PRISE', 'ENCAISSER_COMMANDE', 'REMISE', 'CLOTURER'].includes(a.type) && !a.auto) {
       try { navigator.vibrate?.(25) } catch { /* rien */ }
     }
     let geste = a.opId && a.le ? a : { ...a, opId: a.opId || nouvelId(), le: a.le || Date.now() }
+    // D14 : si la 6 h de coupure est passée, la soirée est d'abord clôturée (datée de 6 h), puis le geste arrive dans une soirée close
+    if (geste.type !== 'CLOTURER') { const c = coupureDue(ref.current, geste.le); if (c) dispatchRef.current(c) }
     let accepte = true // rendu à l'écran : false = le geste n'a pas été fait (il voit alors un message à la place)
     if (N && INTERDITS_NUAGE.has(geste.type)) {
       geste = { type: 'TOAST', texte: 'Ce bar est synchronisé : cette action n’existe pas ici.', ton: 'erreur' }; accepte = false
-    } else if (N && BARRES_PAR_LA_FILE.has(geste.type)) {
+    } else if (N && BARRES_PAR_LA_FILE.has(geste.type) && geste.auto !== 'coupure') {
       const p = N.peutCloturer()
       if (!p.ok) { geste = { type: 'TOAST', texte: p.raison, ton: 'erreur' }; accepte = false }
     } else if (geste.type === 'REMETTRE_DEMO') {

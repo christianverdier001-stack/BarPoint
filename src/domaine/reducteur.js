@@ -5,6 +5,7 @@ import { PLAFOND, ajouterTraces, annulerCaisseLiee, appliquerRetours, avecToast,
 import { calculer } from './calcul.js'
 import { GELEES, toucheLeTiroir } from './droits.js'
 import { cleTable, fcfa, isoJour, libelleJour } from '../utils'
+import { OUVRENT_SOIREE, jourActivite } from './coupure.js'
 import { COURBE_DEPART, DEPART, PAIEMENTS } from '../data'
 
 // ---- La soirée clôturée : une photo complète, qui ne bouge plus (sauf par une correction tracée) ----
@@ -16,15 +17,17 @@ export const bilanDe = (c) => ({
 export function photoSoiree(etat, a, ancienne, auto = false) {
   const c = calculer(etat, maintenant(jourDe(a)))
   const d = jourDe(a)
+  // D14 : la soirée porte le nom de son jour d'OUVERTURE (ce qui se passe avant 6 h du matin compte pour la veille)
+  const dj = etat.ouvertLe ? jourActivite(etat.ouvertLe) : d
   return {
     id: ancienne?.id || sid(a),
-    iso: ancienne?.iso || isoJour(d),
-    mois: ancienne?.mois ?? d.getMonth(),
-    date: ancienne?.date || libelleJour(d),
+    iso: ancienne?.iso || isoJour(dj),
+    mois: ancienne?.mois ?? dj.getMonth(),
+    date: ancienne?.date || libelleJour(dj),
     clotureLe: ancienne?.clotureLe ?? a.le,
     clotureHeure: ancienne?.clotureHeure ?? a.heure,
     nomBar: etat.nomBar,
-    auto: ancienne ? !!ancienne.auto : auto,
+    auto: ancienne ? (ancienne.auto || false) : auto,
     corrigee: !!ancienne?.corrigee,
     corrections: ancienne?.corrections || [],
     annexes: ancienne?.annexes || null,
@@ -67,7 +70,7 @@ export function cloturer(etat, a, auto) {
     const soiree = photoSoiree(e, a, null, auto)
     const soirees = [...(e.soirees || []), soiree]
     e = { ...e, soirees, soireeId: soiree.id, archive: reconstruireArchive(e, soirees) }
-    e = ajouterTraces(e, a, { genre: 'decision', objet: 'clôture', label: `Soirée du ${soiree.date} clôturée${auto ? ' (automatiquement, avant la nouvelle soirée)' : ''}`, motif: '', ref: soiree.id, montant: soiree.bilan.benefice })
+    e = ajouterTraces(e, a, { genre: 'decision', objet: 'clôture', label: `Soirée du ${soiree.date} clôturée${auto === 'coupure' ? ' automatiquement à 6 h du matin (personne ne l’avait clôturée)' : auto ? ' (automatiquement, avant la nouvelle soirée)' : ''}`, motif: '', ref: soiree.id, montant: soiree.bilan.benefice })
   }
   return e
 }
@@ -110,8 +113,10 @@ export function reducteur(etat, a0) {
   if (base.cloture && !base.correction && (GELEES.has(a.type) || toucheLeTiroir(a))) {
     return avecToast(base, base.reel ? 'La soirée est clôturée : elle ne bouge plus. Pour la corriger, ouvre une correction dans Point du Soir. Sinon, lance la nouvelle soirée.' : 'La soirée est clôturée. Lance une nouvelle soirée.', 'erreur')
   }
-  const apres = reducteurMetier(base, a)
+  let apres = reducteurMetier(base, a)
   if (apres === base) return base
+  // D14 : la soirée s'ouvre au premier geste qui compte vraiment (une vente, une dépense, un mouvement d'argent)
+  if (base.reel && !apres.cloture && !apres.ouvertLe && OUVRENT_SOIREE.has(a.type) && achange(base, apres)) apres = { ...apres, ouvertLe: a.le }
   // un refus ou un geste sans effet (seul un message change) n'est pas une opération faite : on ne le mémorise pas
   if (!memorise || !achange(base, apres)) return apres
   return { ...apres, opsFaites: [a.opId, ...(apres.opsFaites || [])].slice(0, MAX_OPS) }
@@ -826,7 +831,7 @@ export function reducteurMetier(etat, a) {
     // ---------- Clôture ----------
     case 'CLOTURER': {
       if (etat.cloture) return etat
-      return cloturer(etat, a, false)
+      return cloturer(etat, a, a.auto === 'coupure' ? 'coupure' : false)
     }
     // Corriger une soirée déjà clôturée : on ouvre une correction (avec son motif), on corrige, on termine.
     // La soirée garde sa version d'avant, et ses rapports sont marqués « corrigé après clôture ».
@@ -879,6 +884,7 @@ export function reducteurMetier(etat, a) {
         serveurId: null,
         table: '',
         cloture: false,
+        ouvertLe: null,
       }, 'Nouvelle soirée prête. Le stock restant et l’argent du tiroir sont gardés.', 'ok')
     }
 
