@@ -2,6 +2,7 @@ import { useStore } from '../store.jsx'
 import { Retour } from '../components/ui.jsx'
 import { fcfa } from '../utils'
 import { resume } from './Compte.jsx'
+import { dejaInstallee, modeInstallation, reproposer } from '../installer.js'
 
 const Fleche = () => <span className="text-2xl text-white/40">›</span>
 
@@ -20,6 +21,7 @@ export default function Menu({ allerA }) {
     ['Promotions', calc.promosEnCours.length ? `${calc.promosEnCours.length} en cours : ${calc.promosEnCours.map((p) => p.nom).join(', ')}` : 'Happy hour, prix cassés', () => allerA('promotions'), '🏷️'],
     ['Rapports', 'Plusieurs jours, pour le comptable', () => allerA('rapports'), '📊'],
     ...(etat.reel ? [['Soirées passées', etat.soirees.length ? `${etat.soirees.length} gardée${etat.soirees.length > 1 ? 's' : ''} en détail · ${etat.traces.length} trace${etat.traces.length > 1 ? 's' : ''}` : 'Le détail de chaque soirée et les corrections', () => allerA('historique'), '🗂️']] : []),
+    ...(!dejaInstallee() && modeInstallation() ? [['Installer l’application', 'Une icône sur ton écran, même sans réseau', reproposer, '📲']] : []),
     ['Réglages', "Alertes, moyens de paiement", () => allerA('reglages'), '⚙️'],
     ['Je veux BarPoint dans mon bar', 'Être rappelé sur WhatsApp', () => dispatch({ type: 'OUVRIR_OFFRE' }), '🍺'],
   ]

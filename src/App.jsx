@@ -21,6 +21,7 @@ import Sauvegarde from './screens/Sauvegarde.jsx'
 import Reglages from './screens/Reglages.jsx'
 import Historique from './screens/Historique.jsx'
 import Pitch from './screens/Pitch.jsx'
+import InstallerApp from './components/InstallerApp.jsx'
 import Offre from './screens/Offre.jsx'
 import Compte, { Pastille } from './screens/Compte.jsx'
 import { IconeAccueil, IconeCaisse, IconeServeurs, IconeStock, IconeSoir, IconeMenu, Logo } from './components/ui.jsx'
@@ -205,6 +206,7 @@ export default function App() {
 
         {etat.offre && <Offre />}
         {etat.intro && <Pitch />}
+        <InstallerApp />
       </div>
     </div>
   )
