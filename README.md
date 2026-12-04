@@ -2,8 +2,7 @@
 
 Application pour les bars du Bénin : prises de commande, encaissements (espèces, MTN MoMo, Moov Money, Celtiis Cash), stock, ardoise, caisse du gérant, clôture de soirée. En français, en FCFA.
 
-**État honnête :** par défaut, l'application marche entièrement dans le téléphone (démo qui n'écrit rien + « vrai bar » gardé dans le navigateur). Construite avec `VITE_SUPABASE_URL` et `VITE_SUPABASE_KEY`, elle propose en plus un compte et un bar en ligne pour le **gérant seul** (file d'attente, reprise après coupure, relecture depuis la base), testé sur le vrai projet Supabase avec un navigateur émulé, **pas sur un vrai Android**. Les serveurs ne peuvent pas encore se connecter. Détail : `docs/phase3-rapport.md`.
-Une base de données (PostgreSQL / Supabase) est écrite, **déployée sur un vrai projet Supabase et testée dessus** (13 contrôles réels passés), mais **pas branchée** dans l'application.
+**État honnête :** par défaut, l'application marche entièrement dans le téléphone (démo qui n'écrit rien + « vrai bar » gardé dans le navigateur). Construite avec `VITE_SUPABASE_URL` et `VITE_SUPABASE_KEY`, elle propose en plus un compte et un bar en ligne pour le **gérant seul** (file d'attente, reprise après coupure, relecture depuis la base), testé sur le vrai projet Supabase avec un navigateur émulé, **pas sur un vrai Android**. Les serveurs n'ont pas de compte (décision D1 : ce sont des fiches). La soirée se clôture seule à 6 h si on l'oublie (D14). L'app est installable sur téléphone et s'ouvre sans réseau. Détail : `docs/phase3-rapport.md`. **Pour mettre en ligne : `docs/mise-en-service.md`.**
 
 **Ouvre l'application par un lien https (hébergement), pas comme un fichier.** En mode fichier local (`file://`), le navigateur de test a perdu les données au rechargement environ une fois sur trois. Pas vérifié sur un vrai Android.
 
@@ -11,10 +10,10 @@ Une base de données (PostgreSQL / Supabase) est écrite, **déployée sur un vr
 ```
 npm install
 npm run dev        # développement
-npm run build      # fabrique dist/index.html (un seul fichier)
-npm run html       # idem + BarPoint-page.html
+npm run build      # fabrique dist/ en plusieurs fichiers : c'est ce que publie l'hébergeur (installable, hors ligne)
+npm run html       # UN seul fichier HTML (BarPoint-page.html), pour l'envoyer ou l'ouvrir directement
 ```
-Hébergement : le dossier à publier est `dist/` (commande de build : `npm run build`). Pas encore essayé sur Vercel.
+Hébergement prévu : Netlify (`netlify.toml`, en-têtes dans `public/_headers`). Variables : `VITE_SUPABASE_URL` et `VITE_SUPABASE_KEY` (voir `.env.example`).
 
 ## Où est quoi
 ```

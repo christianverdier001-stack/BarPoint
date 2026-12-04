@@ -33,7 +33,7 @@ Les « coupures » du test navigateur sont simulées en refusant les requêtes v
 1. **Seul le gérant peut ouvrir un bar en ligne.** Un compte serveur ne peut ni être invité ni lire le journal (la base le bloque exprès en V1, et l'app affiche « réservé au gérant »). C'est la phase 4.
 2. **Le bar déjà noté sur le téléphone n'est pas copié en ligne.** Un bar en ligne démarre vide. L'état local est une photo, pas une suite de gestes : on ne peut pas la convertir sans inventer des opérations.
 3. **Une action refusée par la base est perdue** (la raison est affichée, l'écran se recale sur la base). C'est voulu : la rejouer n'aurait pas de sens (soirée clôturée ailleurs, droit retiré).
-4. **La coupure automatique à 6 h (D14) n'est pas codée.**
+4. ~~La coupure automatique à 6 h (D14)~~ : **faite depuis** (voir `docs/mise-en-service.md`).
 5. **Pas de test sur vrai Android, ni sur réseau 2G/3G réel.** Seulement Chromium émulé.
 6. **Le plan gratuit Supabase met le projet en pause après environ une semaine sans activité** : pas acceptable pour un vrai bar (Pro environ 25 $/mois).
 7. « Confirm email » est désactivé pour les tests : à **réactiver** avant de vrais gérants.

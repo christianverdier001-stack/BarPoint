@@ -161,6 +161,16 @@ export default function Compte({ allerA, portail = false }) {
         </section>
       )}
 
+      <details className="carte mb-4 !p-4" data-testid="bloc-donnees">
+        <summary className="cursor-pointer text-xl font-bold">Où sont mes données ?</summary>
+        <div className="mt-3 flex flex-col gap-2 text-lg text-white/75">
+          <p>Avec un compte, les ventes, le stock et les chiffres de ton bar sont gardés en ligne, sur des serveurs en Europe, et aussi dans ton téléphone pour travailler sans internet.</p>
+          <p>Seul ton compte peut relire les données de ton bar. Les serveurs de ton équipe n’ont pas de compte : ce sont des fiches.</p>
+          <p>Ce qui est écrit ne s’efface pas : une erreur se corrige en laissant une trace, pas en effaçant.</p>
+          <p>Fais quand même une copie de temps en temps (Menu, Sauvegarde) et garde-la ailleurs, par exemple sur WhatsApp. Pour effacer ton compte et ton bar, demande-le sur WhatsApp au numéro du formulaire « Je veux BarPoint ».</p>
+        </div>
+      </details>
+
       {confirmer && (
         <div className="carte mb-4 !border-braise/50 !p-4" role="alertdialog">
           {confirmer === 'sortir' ? (
