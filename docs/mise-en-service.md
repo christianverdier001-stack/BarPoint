@@ -33,6 +33,12 @@ Tu pousses sur `main` : Vercel reconstruit et publie tout seul. Chaque construct
 - **« Confirm email »** : il est **désactivé** aujourd'hui. Conséquence : n'importe qui peut créer un compte avec n'importe quelle adresse, sans la prouver. L'activer est inutile tant qu'il n'y a pas un service d'envoi d'e-mails à toi (le service intégré à Supabase n'envoie qu'aux membres de ton équipe Supabase). Quand tu auras un domaine et un service d'envoi (Resend, Brevo...), on branchera les e-mails, puis on activera la confirmation.
 - **Mot de passe oublié** : pas de réinitialisation automatique pour la même raison. En attendant, tu le fais à la main : **Authentication, Users**, ouvre le compte, **Send password recovery** ou change le mot de passe.
 
+## Charges du mois (loyer, électricité, eau, internet)
+
+Menu, **Charges du mois**. Le gérant y met ses charges fixes (nom, montant habituel, jour de paiement facultatif) et marque chacune « payée » avec le vrai montant (l'électricité change chaque mois). L'accueil prévient 3 jours avant l'échéance, et **Rapports**, sur la page d'un mois, donne le résultat **après charges**. Ces charges ne touchent ni le tiroir ni le bénéfice du soir.
+
+**Pour un bar en ligne, la base doit connaître les 4 nouveaux gestes** : la migration `20261205000000_droits_charges.sql` est jouée par l'intégration GitHub de Supabase quand `main` reçoit le changement. Vérification : Supabase, **Database, Migrations** doit lister `20261205000000`. Tant qu'elle n'est pas jouée, un bar en ligne voit ses ajouts de charges refusés (message « la base a refusé une action ») ; un bar sur un seul téléphone n'est pas concerné.
+
 ## 3. Données de test
 
 Les tests créent de vrais comptes (`test-barpoint-…@gmail.com`) et de vrais bars. Pour tout nettoyer, dans **SQL Editor** de Supabase :

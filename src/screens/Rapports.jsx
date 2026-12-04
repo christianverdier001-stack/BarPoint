@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useEcranLarge } from '../ecranLarge.js'
-import { useStore, joursArchive } from '../store.jsx'
+import { useStore, joursArchive, chargesDuMois, moisDe } from '../store.jsx'
 import { HISTORIQUE } from '../data'
 import { Retour, Barres, Segment, Bouton, Feuille, Courbe } from '../components/ui.jsx'
 import { fcfa, nombre, isoJour, libelleJour } from '../utils'
@@ -16,14 +16,19 @@ const moy = (l, k) => (l.length ? Math.round(somme(l, k) / l.length) : 0)
 const pct = (a, b) => (b > 0 ? Math.round(((a - b) / b) * 100) : null)
 
 // Un fichier que le comptable ouvre dans Excel (séparateur point-virgule, accents gardés)
-function fabriquerCsv(jours) {
+function fabriquerCsv(jours, charges) {
   const lignes = [['Date', 'Ventes', 'Especes', 'Mobile Money', 'Cout des boissons', 'Depenses', 'Benefice', "Manque d'argent"]]
   for (const j of jours) lignes.push([j.date, j.vendu, j.vendu - j.momo, j.momo, j.cout, j.depenses, j.benefice, j.manque])
   lignes.push(['TOTAL', somme(jours, 'vendu'), somme(jours, 'vendu') - somme(jours, 'momo'), somme(jours, 'momo'), somme(jours, 'cout'), somme(jours, 'depenses'), somme(jours, 'benefice'), somme(jours, 'manque')])
+  if (charges) {
+    lignes.push([], ['CHARGES DU MOIS', 'Montant', 'Etat'])
+    for (const l of charges.lignes) lignes.push([l.charge.nom, l.montant, l.paye ? 'paye' : 'a payer'])
+    lignes.push(['TOTAL CHARGES', charges.total], ['RESULTAT APRES CHARGES', somme(jours, 'benefice') - charges.total])
+  }
   return '﻿' + lignes.map((l) => l.join(';')).join('\r\n')
 }
 
-function Exporter({ jours, nom, onFermer }) {
+function Exporter({ jours, nom, charges, onFermer }) {
   const { dispatch } = useStore()
   const total = (k) => somme(jours, k)
   const resume = [
@@ -34,11 +39,12 @@ function Exporter({ jours, nom, onFermer }) {
     `Dépenses : ${fcfa(total('depenses'))}`,
     `Bénéfice : ${fcfa(total('benefice'))}`,
     `Manques d'argent : ${fcfa(total('manque'))}`,
+    ...(charges ? [`Charges du mois : ${fcfa(charges.total)}${charges.reste > 0 ? ` (dont ${fcfa(charges.reste)} pas encore payés)` : ''}`, `Résultat après charges : ${fcfa(total('benefice') - charges.total)}`] : []),
   ].join('\n')
 
   const telecharger = async () => {
     try {
-      const r = await proposerFichier(`BarPoint-rapport-${nom.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.csv`, fabriquerCsv(jours), 'text/csv;charset=utf-8')
+      const r = await proposerFichier(`BarPoint-rapport-${nom.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.csv`, fabriquerCsv(jours, charges), 'text/csv;charset=utf-8')
       if (r === 'ok') dispatch({ type: 'TOAST', texte: 'Fichier prêt : ouvre-le avec Excel.', ton: 'ok' })
     } catch {
       dispatch({ type: 'TOAST', texte: "Le téléchargement n'a pas marché ici. Copie le résumé.", ton: 'erreur' })
@@ -56,7 +62,7 @@ function Exporter({ jours, nom, onFermer }) {
     <Feuille titre="Envoyer au comptable" onFermer={onFermer}>
       <pre className="whitespace-pre-wrap rounded-xl bg-black/25 p-3 text-lg leading-snug text-white/85">{resume}</pre>
       <Bouton brille className="mt-4" onClick={telecharger}>Télécharger le détail (Excel)</Bouton>
-      <p className="mt-1 text-base text-white/55">Un tableau, une ligne par soirée, avec les totaux en bas.</p>
+      <p className="mt-1 text-base text-white/55">Un tableau, une ligne par soirée, avec les totaux en bas{charges ? ', puis les charges du mois et le résultat' : ''}.</p>
       <Bouton variante="neutre" className="mt-3" onClick={copier}>Copier le résumé</Bouton>
       <Bouton variante="fantome" className="mt-2" onClick={onFermer}>Fermer</Bouton>
     </Feuille>
@@ -112,6 +118,9 @@ export default function Rapports({ allerA, retour }) {
   const momo = somme(choisie, 'momo')
   const pctMomo = ventes > 0 ? Math.round((momo / ventes) * 100) : 0
   const marge = ventes > 0 ? Math.round((benefice / ventes) * 100) : 0
+  // le résultat d'un MOIS : les soirées moins les charges du mois (loyer, électricité...). Pas pour 7 ou 30 jours.
+  const chargesMois = cleMois ? chargesDuMois(etat, cleMois) : null
+  const avecCharges = chargesMois && chargesMois.lignes.length > 0 ? chargesMois : null
 
   // graphique : une barre par soirée jusqu'à 8 soirées, sinon une barre par semaine
   const donnees = useMemo(() => {
@@ -198,6 +207,30 @@ export default function Rapports({ allerA, retour }) {
           <div className="mt-1 text-base text-white/55">{fcfa(momo)} · le reste en espèces</div>
         </div>
       </div>
+
+      {cleMois && (
+        <div className="carte entre-doux mt-3 p-4" data-testid="resultat-mois">
+          <div className="mb-2 flex items-center gap-2 text-lg font-semibold text-white/80"><span aria-hidden="true" className="h-4 w-1 rounded-full bg-gradient-to-b from-[#ffa24a] to-braise" />Résultat de {MOIS_LONG(cleMois + '-01')} après charges</div>
+          {avecCharges ? (
+            <>
+              <div className="flex items-baseline justify-between gap-2 py-1 text-lg"><span className="text-white/70">Bénéfice des soirées</span><span className="chiffres font-bold">{fcfa(benefice)}</span></div>
+              <div className="flex items-baseline justify-between gap-2 py-1 text-lg"><span className="text-white/70">Charges du mois</span><span className="chiffres font-bold text-[#ff7b7b]">− {fcfa(avecCharges.total)}</span></div>
+              {avecCharges.reste > 0 && <div className="text-base text-white/55">dont {fcfa(avecCharges.reste)} pas encore payés (montant habituel)</div>}
+              <div className="mt-2 flex items-baseline justify-between gap-2 border-t border-white/15 pt-2">
+                <span className="text-lg font-semibold">Résultat</span>
+                <span className={`chiffres text-2xl font-bold ${benefice - avecCharges.total >= 0 ? 'text-argent' : 'text-[#ff7b7b]'}`} data-testid="resultat-chiffre">{fcfa(benefice - avecCharges.total)}</span>
+              </div>
+              {cleMois === moisDe(Date.now()) && <div className="mt-1 text-base text-white/55">Le mois n'est pas fini : le résultat bouge encore.</div>}
+              <button onClick={() => allerA('charges')} className="mt-2 text-lg font-semibold text-braise">Voir les charges du mois ›</button>
+            </>
+          ) : (
+            <>
+              <p className="text-lg text-white/70">Ajoute ton loyer, l'électricité, l'eau, internet : tu verras ici ce qu'il te reste vraiment à la fin du mois.</p>
+              <button onClick={() => allerA('charges')} className="mt-2 text-lg font-semibold text-braise">Ajouter mes charges ›</button>
+            </>
+          )}
+        </div>
+      )}
 
       </div>
       <div className="lg:-mt-3">
@@ -288,7 +321,7 @@ export default function Rapports({ allerA, retour }) {
       {etat.reel && <button onClick={() => allerA('historique')} className="mt-3 min-h-11 w-full rounded-xl text-lg font-semibold text-braise">Voir le détail de chaque soirée et les corrections ›</button>}
       <p className="mt-3 rounded-xl bg-white/5 p-3 text-lg text-white/65">Le bénéfice ici = ventes − coût des boissons − dépenses. Les salaires du personnel ne sont pas retirés.</p>
 
-      {export_ && <Exporter jours={choisie} nom={nomPeriode.replace('les ', '').replace('tout ce que BarPoint a gardé', 'tout')} onFermer={() => setExport(false)} />}
+      {export_ && <Exporter jours={choisie} charges={chargesMois} nom={nomPeriode.replace('les ', '').replace('tout ce que BarPoint a gardé', 'tout')} onFermer={() => setExport(false)} />}
     </div>
   )
 }

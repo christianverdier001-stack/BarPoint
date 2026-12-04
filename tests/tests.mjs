@@ -437,6 +437,62 @@ const payer = (e, who, lignes, pay = 'especes', extra = {}) => { e = prise(e, wh
   T('P6', 'Le même nom (majuscules, espaces) retrouve la fiche : pas de doublon', 'toujours 1 fournisseur, 2 produits liés', `${fz.fournisseurs.length} / ${fz.produits.filter((p) => p.fournisseurId === f1.id).length}`, fz.fournisseurs.length === 1 && fz.produits.filter((p) => p.fournisseurId === f1.id).length === 2)
   const sans = run(etatVide('Bar G'), { type: 'PRODUIT_SAUVER', heure: '10:00', produit: { ...prod, fournisseurNom: '   ' } })
   T('P7', 'Un nom vide ne crée aucun fournisseur', '0 fournisseur', String(sans.fournisseurs.length), sans.fournisseurs.length === 0)
+// ---- Charges du mois : loyer, électricité, eau, internet ----
+{
+  const MOIS = M.moisDe(LE0), AVANT = M.moisAvantCle(MOIS)
+  const ch = (e, nom, montant, jour) => run(e, { type: 'CHARGE_SAUVER', charge: { nom, montant, jour } })
+  const fiche = (e, nom) => (e.charges || []).find((c) => c.nom === nom)
+  let e = ch(ch(etatVide('Bar C'), 'Loyer', 150000, 5), 'Électricité', 45000, '')
+  T('C1', 'Une charge se crée avec son montant et son jour ; un vrai bar démarre sans charge', '2 charges, Loyer jour 5, départ à 0', `${e.charges.length} / ${fiche(e, 'Loyer')?.jour} / départ ${etatVide('x').charges.length}`, e.charges.length === 2 && fiche(e, 'Loyer').jour === 5 && fiche(e, 'Électricité').jour === 0 && etatVide('x').charges.length === 0)
+  const refus = [run(e, { type: 'CHARGE_SAUVER', charge: { nom: '  ', montant: 1000 } }), run(e, { type: 'CHARGE_SAUVER', charge: { nom: 'Eau', montant: 0 } }), run(e, { type: 'CHARGE_SAUVER', charge: { nom: 'Eau', montant: 8000, jour: 40 } }), run(e, { type: 'CHARGE_SAUVER', charge: { nom: ' électricité ', montant: 9000 } })]
+  T('C2', 'Refusées : nom vide, montant 0, jour 40, nom déjà pris (majuscules et accents ignorés)', '4 refus, toujours 2 charges', refus.map((x) => x.charges.length).join(','), refus.every((x) => x.charges.length === 2 && x.toast?.ton === 'erreur'))
+  e = run(e, { type: 'CHARGE_SAUVER', charge: { id: fiche(e, 'Loyer').id, nom: 'Loyer', montant: 160000, jour: 5 } })
+  T('C3', 'Modifier une charge change son montant, sans doublon', '160000, 2 charges', `${fiche(e, 'Loyer').montant} / ${e.charges.length}`, fiche(e, 'Loyer').montant === 160000 && e.charges.length === 2)
+  const loyer = fiche(e, 'Loyer')
+  let p = run(e, { type: 'CHARGE_PAYER', chargeId: loyer.id, mois: MOIS, montant: 160000 })
+  let d = M.chargesDuMois(p, MOIS)
+  T('C4', 'Payer le loyer : payé 160 000, reste 45 000', 'payé 160000 reste 45000 total 205000', `${d.paye} ${d.reste} ${d.total}`, d.paye === 160000 && d.reste === 45000 && d.total === 205000 && d.nbAPayer === 1)
+  T('C5', 'Un mois qui n’est pas encore arrivé est refusé', 'aucun paiement', String(run(e, { type: 'CHARGE_PAYER', chargeId: loyer.id, mois: M.moisApresCle(MOIS), montant: 1000 }).paiementsCharges.length), run(e, { type: 'CHARGE_PAYER', chargeId: loyer.id, mois: M.moisApresCle(MOIS), montant: 1000 }).paiementsCharges.length === 0)
+  const nTraces = p.traces.length
+  let p2 = run(p, { type: 'CHARGE_PAYER', chargeId: loyer.id, mois: MOIS, montant: 150000 })
+  T('C6', 'Repayer avec un autre montant le corrige (un seul paiement) et laisse une trace', '1 paiement à 150000, +1 trace', `${p2.paiementsCharges.length} / ${M.chargesDuMois(p2, MOIS).paye} / +${p2.traces.length - nTraces}`, p2.paiementsCharges.length === 1 && M.chargesDuMois(p2, MOIS).paye === 150000 && p2.traces.length === nTraces + 1)
+  const sansMotif = run(p2, { type: 'CHARGE_ANNULER_PAIEMENT', id: p2.paiementsCharges[0].id, motif: '' })
+  const annule = run(p2, { type: 'CHARGE_ANNULER_PAIEMENT', id: p2.paiementsCharges[0].id, motif: 'Cliqué par erreur' })
+  d = M.chargesDuMois(annule, MOIS)
+  T('C7', 'Annuler un paiement demande un motif, remet la charge à payer et garde la ligne', 'refus sans motif ; ensuite payé 0, 1 ligne barrée, trace', `${M.chargesDuMois(sansMotif, MOIS).paye} / ${d.paye} / ${annule.paiementsCharges.length} / ${annule.traces[0]?.genre}`, M.chargesDuMois(sansMotif, MOIS).paye === 150000 && d.paye === 0 && d.nbAPayer === 2 && annule.paiementsCharges.length === 1 && annule.paiementsCharges[0].annulee && annule.traces[0].genre === 'annulation')
+  // une charge créée ce mois ne réclame rien pour les mois d'avant ; un retrait ne touche ni le passé ni ce qui est payé
+  T('C8', 'Une charge créée ce mois n’existe pas pour le mois précédent', '0 ligne avant, 2 ce mois', `${M.chargesDuMois(e, AVANT).lignes.length} / ${M.chargesDuMois(e, MOIS).lignes.length}`, M.chargesDuMois(e, AVANT).lignes.length === 0 && M.chargesDuMois(e, MOIS).lignes.length === 2)
+  const retire = run(p, { type: 'CHARGE_SUPPRIMER', id: loyer.id })
+  const elec = fiche(retire, 'Électricité')
+  const retire2 = run(retire, { type: 'CHARGE_SUPPRIMER', id: elec.id })
+  T('C9', 'Retirer une charge : son paiement du mois reste compté, une charge non payée disparaît du mois', 'loyer payé gardé, électricité absente', `${M.chargesDuMois(retire2, MOIS).lignes.map((l) => l.charge.nom).join(',')} / ${M.chargesDuMois(retire2, MOIS).total}`, M.chargesDuMois(retire2, MOIS).lignes.length === 1 && M.chargesDuMois(retire2, MOIS).total === 160000)
+  const nom2 = run(retire2, { type: 'CHARGE_SAUVER', charge: { nom: 'Loyer', montant: 100000, jour: 1 } })
+  T('C10', 'Un nom retiré peut être recréé', '2 fiches « Loyer » (1 retirée)', `${nom2.charges.filter((c) => c.nom === 'Loyer').length}`, nom2.charges.filter((c) => c.nom === 'Loyer').length === 2)
+  // alertes de l'accueil : dans 3 jours ou moins, ou en retard ; jamais si payé ou sans échéance
+  const le = (j) => new Date(2026, 11, j, 10).getTime()
+  let u = ch(ch(ch(ch(etatVide('Bar U'), 'Loyer', 1000, 5), 'Eau', 1000, 9), 'Internet', 1000, 20), 'Gaz', 1000, '')
+  const noms = (t) => M.chargesUrgentes(u, t).map((x) => `${x.charge.nom}${x.enRetard ? '!' : ''}${x.aujourdhui ? '*' : ''}`).join(',')
+  T('C11', 'À partir de 3 jours avant l’échéance ; « ! » en retard, « * » aujourd’hui ; rien sans échéance', 'le 3 : Loyer ; le 5 : Loyer* ; le 7 : Loyer!,Eau ; le 10 : Loyer!,Eau!', `${noms(le(1)) || '-'} | ${noms(le(3))} | ${noms(le(5))} | ${noms(le(7))} | ${noms(le(10))}`, noms(le(1)) === '' && noms(le(3)) === 'Loyer' && noms(le(5)) === 'Loyer*' && noms(le(7)) === 'Loyer!,Eau' && noms(le(10)) === 'Loyer!,Eau!')
+  u = run(u, { type: 'CHARGE_PAYER', chargeId: fiche(u, 'Loyer').id, mois: M.moisDe(le(10)), montant: 1000 })
+  T('C12', 'Une charge payée ne s’affiche plus en alerte', 'le 10 : Eau!', noms(le(10)), noms(le(10)) === 'Eau!')
+  const j = (a, b) => M.echeance(a, b)
+  T('C13', 'Le 31 d’un mois de 30 jours tombe le 30 ; sans jour : pas d’échéance', '30 avril ; null', `${j('2026-04', 31)?.getDate()} ; ${j('2026-04', 0)}`, j('2026-04', 31).getDate() === 30 && j('2026-04', 0) === null)
+  // les charges du mois ne touchent ni le bénéfice du soir ni le tiroir
+  const avant = calculer(e, LE0), apres = calculer(p, LE0)
+  T('C14', 'Payer une charge ne change ni le bénéfice du soir ni le tiroir', 'identiques', `${avant.benefice}=${apres.benefice} / ${avant.caisse.attendu}=${apres.caisse.attendu}`, avant.benefice === apres.benefice && avant.caisse.attendu === apres.caisse.attendu)
+  // le même geste rejoué ne paie pas deux fois
+  const g1 = { type: 'CHARGE_PAYER', chargeId: loyer.id, mois: MOIS, montant: 160000, opId: 'rejeu1', le: LE0, heure: '10:00' }
+  const rejoue = R(R(e, g1), g1)
+  T('C15', 'Le même geste reçu deux fois ne paie qu’une fois', '1 paiement', String(rejoue.paiementsCharges.length), rejoue.paiementsCharges.length === 1)
+  // une ancienne copie (sans charges) se charge sans erreur
+  const ancien = JSON.parse(exporterSauvegarde(etatVide('Ancien'))); delete ancien.etat.charges; delete ancien.etat.paiementsCharges
+  const lu = diagnostiquerSauvegarde(JSON.stringify(ancien))
+  T('C16', 'Une copie faite avant les charges se charge : 0 charge', 'chargée, 0 charge', `${!!lu.etat} / ${lu.etat?.charges?.length}`, !!lu.etat && lu.etat.charges.length === 0 && lu.etat.paiementsCharges.length === 0)
+  // la démo montre des exemples : mois dernier payé, ce mois le loyer, une alerte à venir
+  const demo = etatDepart(), auj = new Date()
+  const dm = M.chargesDuMois(demo, M.moisDe(auj)), dp = M.chargesDuMois(demo, M.moisAvantCle(M.moisDe(auj)))
+  T('C17', 'La démo : 4 charges, mois dernier tout payé, ce mois le loyer payé et une charge urgente', '4 / reste 0 / loyer payé / ≥1 urgente', `${dm.lignes.length} / ${dp.reste} / ${dm.lignes.find((l) => l.charge.nom === 'Loyer')?.paye} / ${M.chargesUrgentes(demo, auj.getTime()).length}`, dm.lignes.length === 4 && dp.reste === 0 && dm.lignes.find((l) => l.charge.nom === 'Loyer').paye && M.chargesUrgentes(demo, auj.getTime()).length >= 1)
+}
 // ---- Copie automatique : fréquences et échéances ----
 {
   const h = (j, hh = 10) => new Date(2026, 5, j, hh, 0, 0).getTime()

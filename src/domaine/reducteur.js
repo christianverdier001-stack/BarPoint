@@ -5,6 +5,7 @@ import { PLAFOND, estFeminin, posteValide, ajouterTraces, annulerCaisseLiee, app
 import { calculer } from './calcul.js'
 import { GELEES, toucheLeTiroir } from './droits.js'
 import { cleTable, fcfa, isoJour, libelleJour } from '../utils'
+import { libelleMois, moisAvantCle, moisDe, moisValide } from './charges.js'
 import { OUVRENT_SOIREE, jourActivite } from './coupure.js'
 import { COURBE_DEPART, DEPART, PAIEMENTS } from '../data'
 
@@ -768,6 +769,57 @@ export function reducteurMetier(etat, a) {
       if (!motif) return avecToast(etat, 'Dis pourquoi tu annules cette dépense.', 'erreur')
       const apres = ajouterTraces({ ...etat, depenses: etat.depenses.map((x) => (x.id === d.id ? { ...x, annulee: marque(a, motif) } : x)) }, a, { genre: 'annulation', objet: 'dépense', label: `${d.label} : ${fcfa(d.montant)}`, montant: d.montant, motif, ref: d.id, avant: { label: d.label, montant: d.montant, heure: d.heure, caisse: d.caisse } })
       return avecToast(apres, 'Dépense annulée.', 'info')
+    }
+
+    // ---------- Charges du mois (loyer, électricité, eau, internet...) ----------
+    // Elles ne touchent ni le tiroir ni le bénéfice du soir : elles se comptent par mois (Rapports, Charges du mois).
+    case 'CHARGE_SAUVER': {
+      const f = a.charge || {}
+      const nom = String(f.nom || '').trim().slice(0, 40)
+      const montant = montantOk(f.montant)
+      const jourBrut = f.jour === '' || f.jour == null ? 0 : Math.floor(Number(f.jour))
+      if (!nom) return avecToast(etat, 'Écris le nom de la charge (loyer, électricité...).', 'erreur')
+      if (!montant) return avecToast(etat, 'Écris le montant du mois (un nombre plus grand que zéro).', 'erreur')
+      if (!Number.isFinite(jourBrut) || jourBrut < 0 || jourBrut > 31) return avecToast(etat, 'Le jour du mois doit être entre 1 et 31 (ou laisse vide).', 'erreur')
+      const charges = etat.charges || []
+      const existe = f.id && charges.find((c) => c.id === f.id)
+      if (charges.some((c) => c.id !== f.id && !c.fin && cleTable(c.nom) === cleTable(nom))) return avecToast(etat, `« ${nom} » existe déjà dans tes charges.`, 'erreur')
+      const fiche = existe
+        ? { ...existe, nom, montant, jour: jourBrut }
+        : { id: sid(a, 'c'), nom, montant, jour: jourBrut, depuis: moisDe(a.le) }
+      return avecToast({ ...etat, charges: existe ? charges.map((c) => (c.id === fiche.id ? fiche : c)) : [...charges, fiche] }, existe ? `${nom} mis à jour.` : `${nom} ajoutée aux charges du mois.`, 'ok')
+    }
+    // On retire une charge à partir de ce mois : les mois passés et les paiements déjà notés restent dans les rapports
+    case 'CHARGE_SUPPRIMER': {
+      const c = (etat.charges || []).find((x) => x.id === a.id)
+      if (!c || c.fin) return etat
+      return avecToast({ ...etat, charges: etat.charges.map((x) => (x.id === c.id ? { ...x, fin: moisAvantCle(moisDe(a.le)) } : x)) }, `${c.nom} retirée des charges. L'historique reste.`, 'info')
+    }
+    case 'CHARGE_PAYER': {
+      const c = (etat.charges || []).find((x) => x.id === a.chargeId)
+      if (!c) return avecToast(etat, 'Cette charge n’existe plus.', 'erreur')
+      if (!moisValide(a.mois) || a.mois > moisDe(a.le)) return avecToast(etat, 'On ne peut pas noter le paiement d’un mois qui n’est pas encore arrivé.', 'erreur')
+      const montant = montantOk(a.montant)
+      if (!montant) return avecToast(etat, 'Écris le montant payé (un nombre plus grand que zéro).', 'erreur')
+      const paiements = etat.paiementsCharges || []
+      const deja = paiements.find((p) => p.chargeId === c.id && p.mois === a.mois && !p.annulee)
+      if (deja && deja.montant === montant) return avecToast(etat, 'Ce paiement est déjà noté.', 'info')
+      const quand = libelleMois(a.mois)
+      if (deja) {
+        // le montant se corrige ; l'ancien montant reste dans l'historique
+        const apres = { ...etat, paiementsCharges: paiements.map((p) => (p.id === deja.id ? { ...p, montant, le: a.le, heure: a.heure } : p)) }
+        return avecToast(ajouterTraces(apres, a, { genre: 'correction', objet: 'charge', label: `${c.nom}, ${quand}`, montant, motif: '', ref: deja.id, avant: { montant: deja.montant } }), `${c.nom} : ${fcfa(montant)} (corrigé).`, 'ok')
+      }
+      return avecToast({ ...etat, paiementsCharges: [...paiements, { id: sid(a, 'p'), chargeId: c.id, mois: a.mois, montant, le: a.le, heure: a.heure }] }, `${c.nom} payé : ${fcfa(montant)} pour ${quand}.`, 'ok')
+    }
+    case 'CHARGE_ANNULER_PAIEMENT': {
+      const p = (etat.paiementsCharges || []).find((x) => x.id === a.id)
+      if (!p || p.annulee) return etat
+      const motif = motifOk(a.motif)
+      if (!motif) return avecToast(etat, 'Dis pourquoi tu annules ce paiement.', 'erreur')
+      const c = (etat.charges || []).find((x) => x.id === p.chargeId)
+      const apres = { ...etat, paiementsCharges: etat.paiementsCharges.map((x) => (x.id === p.id ? { ...x, annulee: marque(a, motif) } : x)) }
+      return avecToast(ajouterTraces(apres, a, { genre: 'annulation', objet: 'charge', label: `${c?.nom || 'Charge'}, ${libelleMois(p.mois)} : ${fcfa(p.montant)}`, montant: p.montant, motif, ref: p.id, avant: { montant: p.montant } }), 'Paiement annulé : la charge est de nouveau à payer.', 'info')
     }
 
     // ---------- Promotions ----------

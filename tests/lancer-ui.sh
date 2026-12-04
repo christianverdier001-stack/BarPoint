@@ -12,7 +12,7 @@ sleep 1
 cp "$HERE"/ui-*.js "$HERE/seed-navigateur.json" "$W"/
 for f in "$W"/ui-*.js; do mv "$f" "${f%.js}.cjs"; done
 export NODE_PATH="$(npm root -g)"
-for t in ui-navigateur ui-demo ui-stock-bloque ui-stockage-plein ui-offre ui-coupure ui-csp ui-rapports-pc ui-pc ui-personnel ui-depenses ui-installer ui-accueil ui-miseajour ui-produit-fournisseur ui-copie-auto ui-whatsapp ui-logos ui-splash; do
+for t in ui-navigateur ui-demo ui-stock-bloque ui-stockage-plein ui-offre ui-coupure ui-csp ui-rapports-pc ui-pc ui-personnel ui-depenses ui-installer ui-accueil ui-miseajour ui-produit-fournisseur ui-copie-auto ui-whatsapp ui-logos ui-splash ui-charges; do
   (cd "$W" && timeout 250 node $t.cjs > $t.log 2>&1); c=$?
   echo "$t : OK=$(grep -c "^OK" "$W/$t.log") ECHEC=$(grep -c "^ECHEC" "$W/$t.log") sortie=$c"; [ "$t" = ui-stockage-plein ] && tail -2 "$W/$t.log"
   grep -E "^ECHEC|Error" "$W/$t.log" | head -3

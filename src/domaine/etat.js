@@ -1,5 +1,5 @@
 // L’état de départ : la démo, et un vrai bar vide.
-import { ARDOISE_DEPART, BAR, CLIENTS_DEPART, COURBE_DEPART, DEPART, FACTURES_DEPART, FOURNISSEURS_DEPART, MOMO_DEPART, PERSONNEL_DEPART, PRODUITS, PROMOS_DEPART, REGLAGES_DEPART } from '../data'
+import { ARDOISE_DEPART, BAR, CHARGES_DEPART, PAIEMENTS_CHARGES_DEPART, CLIENTS_DEPART, COURBE_DEPART, DEPART, FACTURES_DEPART, FOURNISSEURS_DEPART, MOMO_DEPART, PERSONNEL_DEPART, PRODUITS, PROMOS_DEPART, REGLAGES_DEPART } from '../data'
 
 export const copie = (o) => JSON.parse(JSON.stringify(o))
 
@@ -27,6 +27,8 @@ export function etatDepart() {
       presence: {}, // présent ou absent ce soir (sinon : présent s'il a travaillé)
       factures: FACTURES_DEPART, // ce que le bar doit aux fournisseurs
       momoControle: { mtn: null, moov: null, celtiis: null }, // ce que le gérant a vraiment reçu sur chaque compte
+      charges: CHARGES_DEPART, // les charges qui reviennent chaque mois : loyer, électricité, eau, internet...
+      paiementsCharges: PAIEMENTS_CHARGES_DEPART, // ce qui a été payé, mois par mois
     }),
     inventaire: null, // dernier comptage
     reel: false, // false = démo (rien n'est gardé), true = vrai bar (tout est gardé sur le téléphone)
@@ -75,6 +77,8 @@ export function etatVide(nomBar) {
     personnel: {},
     factures: [],
     commandesF: [],
+    charges: [],
+    paiementsCharges: [],
     intro: false,
     reel: true,
     nomBar: (nomBar || '').trim() || 'Mon bar',

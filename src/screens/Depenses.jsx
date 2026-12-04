@@ -2,7 +2,7 @@ import { useState } from 'react'
 import Motif from '../components/Motif.jsx'
 import { useStore } from '../store.jsx'
 import { TYPES_DEPENSE } from '../data'
-import { Carte, Bouton } from '../components/ui.jsx'
+import { Carte, Bouton, Fleche } from '../components/ui.jsx'
 import { fcfa, nombre, heureMaintenant } from '../utils'
 
 export default function Depenses({ allerA, retour }) {
@@ -38,6 +38,12 @@ export default function Depenses({ allerA, retour }) {
       <div className="mb-4 mt-1 text-xl text-white/70">
         Total : <span className="chiffres font-bold text-[#ff7b7b]">{fcfa(calc.totalDepenses)}</span>
       </div>
+
+      <button onClick={() => allerA('charges')} className="carte cliquable group mb-4 flex w-full items-center gap-3 !p-3 text-left">
+        <span aria-hidden="true" className="text-3xl">🧾</span>
+        <span className="min-w-0 flex-1"><span className="block text-lg font-bold">Loyer, électricité, eau, internet ?</span><span className="block text-base text-white/60">Ces charges se paient chaque mois : elles sont dans Charges du mois.</span></span>
+        <Fleche />
+      </button>
 
       <div className="grid grid-cols-2 gap-3">
         {TYPES_DEPENSE.map((t, i) => (

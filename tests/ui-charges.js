@@ -1,0 +1,109 @@
+// Charges du mois : loyer, électricité, eau, internet. Démo (exemples), vrai bar (départ vide), payer, corriger, annuler, ajouter, rapports.
+const { chromium } = require('playwright')
+const URL_APP = process.env.URL_APP || 'http://localhost:8765/index.html'
+const res = []
+const T = (nom, ok, info = '') => { res.push(ok); console.log(`${ok ? 'OK   ' : 'ECHEC'} ${nom}${info ? ' : ' + info : ''}`) }
+const MOIS = (d) => d.toLocaleDateString('fr-FR', { month: 'long' })
+const nbDe = (t, re) => { const m = t.replace(/\s/g, '').match(re); return m ? Number(m[1]) : null }
+;(async () => {
+  const b = await chromium.launch({ proxy: process.env.HTTPS_PROXY ? { server: process.env.HTTPS_PROXY, bypass: 'localhost,127.0.0.1' } : undefined })
+  const auj = new Date(), moisAvant = new Date(auj.getFullYear(), auj.getMonth() - 1, 1)
+  for (const [nom, w, h] of [['téléphone', 390, 844], ['ordinateur', 1366, 900]]) {
+    const ctx = await b.newContext({ viewport: { width: w, height: h } }); const p = await ctx.newPage()
+    const erreurs = []; p.on('pageerror', (e) => erreurs.push(e.message))
+    await p.goto(URL_APP, { waitUntil: 'networkidle' })
+    const pas = p.getByRole('button', { name: 'Passer' }).first(); if (await pas.count()) { await pas.click(); await p.waitForTimeout(300) }
+    const versMenu = async () => { if (w >= 1024) await p.getByRole('navigation', { name: 'Menu latéral' }).getByRole('button', { name: 'Menu' }).click(); else await p.getByLabel('Menu', { exact: true }).first().click(); await p.waitForTimeout(300) }
+    const corps = async () => p.locator('body').innerText()
+    const reste = async () => nbDe(await p.getByTestId('resume-charges').innerText(), /Resteàpayer(\d+)FCFA/i)
+    const ligne = (n) => p.getByRole('button', { name: new RegExp(`^${n},`) })
+
+    // ---- l'accueil de la démo prévient d'une charge qui arrive ----
+    T(`${nom} : l'accueil prévient d'une charge à payer bientôt (Internet)`, /Internet.*à payer (avant le|aujourd)/i.test(await corps()))
+    await p.getByRole('button', { name: /Internet.*à payer/i }).first().click(); await p.waitForTimeout(400)
+    T(`${nom} : toucher l'alerte ouvre les charges du mois`, /Charges du mois/i.test(await corps()) && (await p.getByTestId('resume-charges').count()) === 1)
+
+    // ---- la démo : 4 charges d'exemple ----
+    T(`${nom} : la démo montre Loyer, Électricité, Eau, Internet`, (await Promise.all(['Loyer', 'Électricité', 'Eau', 'Internet'].map(async (n) => (await ligne(n).count()) === 1))).every(Boolean))
+    T(`${nom} : le loyer est payé, internet à payer`, /Loyer.*, payé$/.test(await ligne('Loyer').getAttribute('aria-label')) && /Internet.*à payer$/.test(await ligne('Internet').getAttribute('aria-label')))
+    const r0 = await reste()
+    T(`${nom} : « Reste à payer » = électricité + eau + internet (78 000)`, r0 === 78000, String(r0))
+
+    // ---- payer ----
+    await ligne('Internet').click(); await p.waitForTimeout(300)
+    T(`${nom} : la fenêtre propose le montant habituel (25 000)`, nbDe(await p.locator('#charge-paye').inputValue(), /(\d+)/) === 25000)
+    await p.getByRole('button', { name: 'Marquer comme payé' }).click(); await p.waitForTimeout(400)
+    T(`${nom} : Internet est payé, le reste baisse de 25 000`, /Internet.*, payé$/.test(await ligne('Internet').getAttribute('aria-label')) && (await reste()) === r0 - 25000, String(await reste()))
+
+    // ---- corriger le montant (l'électricité change chaque mois) ----
+    await ligne('Électricité').click(); await p.waitForTimeout(300)
+    await p.locator('#charge-paye').fill('52 300'); await p.getByRole('button', { name: 'Marquer comme payé' }).click(); await p.waitForTimeout(400)
+    T(`${nom} : l'électricité payée 52 300 (autre que l'habituel)`, /52\s?300/.test(await ligne('Électricité').innerText()) && /payé$/.test(await ligne('Électricité').getAttribute('aria-label')))
+    await ligne('Électricité').click(); await p.waitForTimeout(300)
+    await p.locator('#charge-paye').fill('54 000'); await p.getByRole('button', { name: 'Corriger le montant' }).click(); await p.waitForTimeout(400)
+    T(`${nom} : corriger le montant payé (54 000)`, /54\s?000/.test(await ligne('Électricité').innerText()))
+
+    // ---- annuler un paiement : il faut un motif ----
+    await ligne('Internet').click(); await p.waitForTimeout(300)
+    await p.getByRole('button', { name: 'Annuler ce paiement' }).click(); await p.waitForTimeout(300)
+    const confirmer = p.getByRole('button', { name: 'Oui, annuler le paiement' })
+    T(`${nom} : annuler sans raison est impossible`, await confirmer.isDisabled())
+    await p.getByRole('button', { name: 'Erreur de saisie' }).click(); await confirmer.click(); await p.waitForTimeout(400)
+    T(`${nom} : paiement annulé, Internet redevient « à payer »`, /Internet.*à payer$/.test(await ligne('Internet').getAttribute('aria-label')))
+
+    // ---- ajouter une charge écrite à la main, et refuser un doublon ----
+    await p.getByRole('button', { name: '+ Ajouter une charge' }).click(); await p.waitForTimeout(300)
+    T(`${nom} : un cadre de texte libre est toujours là, et les noms déjà pris ne sont pas proposés`, (await p.locator('#charge-nom').count()) === 1 && (await p.getByRole('button', { name: 'Loyer', exact: true }).count()) === 0)
+    await p.locator('#charge-nom').fill('loyer'); await p.locator('#charge-montant').fill('5000')
+    await p.getByRole('button', { name: 'Ajouter cette charge' }).click(); await p.waitForTimeout(250)
+    T(`${nom} : un nom déjà pris (« loyer ») est refusé avec un message`, /existe déjà/.test(await corps()))
+    await p.locator('#charge-nom').fill('Gardiennage'); await p.locator('#charge-montant').fill('12 000'); await p.locator('#charge-jour').fill('28')
+    await p.getByRole('button', { name: 'Ajouter cette charge' }).click(); await p.waitForTimeout(400)
+    T(`${nom} : « Gardiennage » est ajoutée, à payer avant le 28`, /Gardiennage.*à payer$/.test(await ligne('Gardiennage').getAttribute('aria-label')) && /avant le 28/.test(await ligne('Gardiennage').innerText()))
+
+    // ---- les mois : le dernier est entièrement payé, le suivant n'existe pas ----
+    T(`${nom} : « mois suivant » est bloqué sur le mois en cours`, await p.getByRole('button', { name: 'Mois suivant' }).isDisabled())
+    await p.getByRole('button', { name: 'Mois précédent' }).click(); await p.waitForTimeout(300)
+    T(`${nom} : le mois dernier (${MOIS(moisAvant)}) : tout est payé, Gardiennage n'y est pas`, new RegExp(MOIS(moisAvant), 'i').test(await corps()) && /Tout est payé/i.test(await p.getByTestId('resume-charges').innerText()) && (await ligne('Gardiennage').count()) === 0)
+
+    // ---- Rapports : le résultat du mois après charges ----
+    await versMenu(); await p.getByText('Rapports', { exact: true }).first().click(); await p.waitForTimeout(500)
+    await p.getByRole('tab', { name: new RegExp(`^${MOIS(moisAvant)}`, 'i') }).click(); await p.waitForTimeout(400)
+    const carte = p.getByTestId('resultat-mois')
+    const tc = await carte.innerText()
+    T(`${nom} : Rapports du mois dernier : bénéfice, charges 230 500 et résultat`, /Bénéfice des soirées/.test(tc) && nbDe(tc, /Chargesdumois−(\d+)FCFA/i) === 230500 && (await p.getByTestId('resultat-chiffre').count()) === 1, tc.replace(/\s+/g, ' ').slice(0, 140))
+    await ctx.close()
+    T(`${nom} : aucune erreur JavaScript (démo)`, erreurs.length === 0, erreurs.join('|'))
+  }
+
+  // ---- un vrai bar démarre sans charge, et garde celles qu'on ajoute ----
+  {
+    const ctx = await b.newContext({ viewport: { width: 390, height: 844 } }); const p = await ctx.newPage()
+    const erreurs = []; p.on('pageerror', (e) => erreurs.push(e.message))
+    await p.goto(URL_APP, { waitUntil: 'networkidle' })
+    const pas = p.getByRole('button', { name: 'Passer' }).first(); if (await pas.count()) { await pas.click(); await p.waitForTimeout(300) }
+    const versMenu = async () => { await p.getByLabel('Menu', { exact: true }).first().click(); await p.waitForTimeout(300) }
+    await versMenu(); await p.getByText('Sauvegarde', { exact: true }).first().click(); await p.waitForTimeout(300)
+    await p.getByRole('button', { name: 'Commencer mon vrai bar' }).click(); await p.waitForTimeout(300)
+    await p.locator('#nom-bar').fill('Chez Test'); await p.getByRole('button', { name: "C'est parti" }).click(); await p.waitForTimeout(600)
+    await versMenu()
+    T('Vrai bar : le menu propose les charges, sans rien dedans', /Charges du mois/.test(await p.locator('body').innerText()) && /Loyer, électricité, eau, internet/.test(await p.locator('body').innerText()))
+    await p.getByText('Charges du mois', { exact: true }).first().click(); await p.waitForTimeout(400)
+    T('Vrai bar : « Aucune charge pour l\'instant »', /Aucune charge pour l’instant/.test(await p.locator('body').innerText()))
+    await p.getByRole('button', { name: '+ Ajouter une charge' }).click(); await p.waitForTimeout(300)
+    await p.getByRole('button', { name: 'Loyer', exact: true }).click(); await p.locator('#charge-montant').fill('150000'); await p.locator('#charge-jour').fill('5')
+    await p.getByRole('button', { name: 'Ajouter cette charge' }).click(); await p.waitForTimeout(500)
+    await p.reload({ waitUntil: 'networkidle' }); await p.waitForTimeout(700)
+    const pas2 = p.getByRole('button', { name: 'Passer' }).first(); if (await pas2.count()) { await pas2.click(); await p.waitForTimeout(300) }
+    await versMenu(); await p.getByText('Charges du mois', { exact: true }).first().click(); await p.waitForTimeout(400)
+    T('Vrai bar : le loyer ajouté (chip + montant + jour) est gardé après rechargement', (await p.getByRole('button', { name: /^Loyer,/ }).count()) === 1 && /150\s?000/.test(await p.getByRole('button', { name: /^Loyer,/ }).innerText()))
+    await versMenu(); await p.getByText('Rapports', { exact: true }).first().click(); await p.waitForTimeout(500)
+    await p.getByRole('tab', { name: new RegExp(`^${MOIS(auj)}`, 'i') }).click().catch(() => {}); await p.waitForTimeout(300)
+    T('Vrai bar : Rapports du mois en cours montre les charges (150 000) et note que le mois n\'est pas fini', /Charges du mois/.test(await p.locator('body').innerText()) && /150\s?000/.test(await p.getByTestId('resultat-mois').innerText()) && /pas fini/.test(await p.getByTestId('resultat-mois').innerText()))
+    T('Vrai bar : aucune erreur JavaScript', erreurs.length === 0, erreurs.join('|'))
+    await ctx.close()
+  }
+  await b.close()
+  console.log(`RÉSUMÉ ui-charges : ${res.filter(Boolean).length} conformes / ${res.length}`)
+  process.exit(res.every(Boolean) ? 0 : 1)
+})()

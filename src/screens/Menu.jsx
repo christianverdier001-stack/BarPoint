@@ -1,4 +1,4 @@
-import { useStore } from '../store.jsx'
+import { useStore, chargesDuMois, moisDe } from '../store.jsx'
 import { Retour, Fleche } from '../components/ui.jsx'
 import { fcfa } from '../utils'
 import { resume } from './Compte.jsx'
@@ -8,6 +8,7 @@ import { dejaInstallee, modeInstallation, reproposer } from '../installer.js'
 
 export default function Menu({ allerA }) {
   const { etat, calc, dispatch, sauvegarde, nuage } = useStore()
+  const chm = chargesDuMois(etat, moisDe(Date.now()))
   const lignes = [
     ['Sauvegarde', etat.reel ? (sauvegarde.ok ? 'Gardé sur ce téléphone' : '⚠ Impossible de garder') : 'Démo : rien n’est gardé', () => allerA('sauvegarde'), '💾'],
     ...(nuage.disponible ? [['Compte et synchronisation', nuage.actif ? `${resume(nuage)?.texte || ''} · ${nuage.bar.nom}` : nuage.session ? `Connecté : ${nuage.session.user?.email}` : 'Garder ton bar en ligne', () => allerA('compte'), '☁️']] : []),
@@ -17,6 +18,7 @@ export default function Menu({ allerA }) {
     ['Mobile Money', calc.momoDetail.nbAVerifier ? `${fcfa(calc.momoDetail.aVerifier)} à vérifier` : 'Tout est vérifié', () => allerA('momo', null, 'menu'), '📱'],
     ['Caisse du gérant', `Dans le tiroir : ${fcfa(calc.caisse.attendu)}`, () => allerA('caissegerant', null, 'menu'), '💰'],
     ['Dépenses du jour', `${fcfa(calc.totalDepenses)} aujourd'hui`, () => allerA('depenses', null, 'menu'), '💸'],
+    ['Charges du mois', chm.lignes.length === 0 ? 'Loyer, électricité, eau, internet' : chm.nbAPayer > 0 ? `${fcfa(chm.reste)} à payer ce mois` : 'Tout est payé ce mois', () => allerA('charges'), '🧾'],
     ['Carte, prix et stocks', `${calc.produits.length} produits sur la carte`, () => allerA('produits'), '🍺'],
     ['Promotions', calc.promosEnCours.length ? `${calc.promosEnCours.length} en cours : ${calc.promosEnCours.map((p) => p.nom).join(', ')}` : 'Happy hour, prix cassés', () => allerA('promotions'), '🏷️'],
     ['Rapports', 'Plusieurs jours, pour le comptable', () => allerA('rapports'), '📊'],

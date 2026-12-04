@@ -5,7 +5,9 @@ Les fichiers de `migrations/` se jouent dans l'ordre de leur nom. Ils créent le
 | Fichier | Rôle |
 |---|---|
 | `20261203000000_base.sql` | tables, règles d'accès (RLS), gardien, journal non modifiable, création d'un bar |
-| `20261203000100_droits.sql` | table des 54 gestes réservés au gérant. **Générée** : ne pas modifier à la main, voir `npm run base:generer` |
+| `20261203000100_droits.sql` | table des 54 premiers gestes réservés au gérant. **Générée** : ne pas modifier à la main, voir `npm run base:generer` |
+
+| `20261205000000_droits_charges.sql` | les 4 gestes des charges du mois (`CHARGE_SAUVER`, `CHARGE_SUPPRIMER`, `CHARGE_PAYER`, `CHARGE_ANNULER_PAIEMENT`). **Générée** aussi : un geste ajouté plus tard va dans un nouveau fichier (voir `LOTS` dans `scripts/generer-droits-sql.mjs`) |
 
 Ne jamais modifier une migration déjà jouée : en ajouter une nouvelle.
 

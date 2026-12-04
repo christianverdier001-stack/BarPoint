@@ -18,6 +18,7 @@ import Fournisseurs from './screens/Fournisseurs.jsx'
 import Personnel from './screens/Personnel.jsx'
 import Ardoise from './screens/Ardoise.jsx'
 import Sauvegarde from './screens/Sauvegarde.jsx'
+import Charges from './screens/Charges.jsx'
 import Reglages from './screens/Reglages.jsx'
 import Historique from './screens/Historique.jsx'
 import Pitch from './screens/Pitch.jsx'
@@ -38,7 +39,7 @@ const ONGLETS = [
 ]
 // sous-pages : l'onglet qui reste allumé
 const PARENT = { serveur: 'equipe', depenses: 'point' }
-const SOUS_MENU = ['menu', 'produits', 'promotions', 'rapports', 'reglages', 'caissegerant', 'momo', 'fournisseurs', 'personnel', 'ardoise', 'sauvegarde', 'historique', 'compte']
+const SOUS_MENU = ['menu', 'produits', 'promotions', 'rapports', 'reglages', 'caissegerant', 'momo', 'fournisseurs', 'personnel', 'ardoise', 'sauvegarde', 'historique', 'compte', 'charges']
 
 function ItemNav({ id, nom, Icone, actif, calc, allerA, lateral = false }) {
   const pastille = (cls, n) => <span className={`absolute -right-3 -top-2 flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-xs font-bold ${cls}`}>{n}</span>
@@ -145,6 +146,7 @@ export default function App() {
           {ecran === 'produits' && <Produits allerA={allerA} retour={nav.retour} />}
           {ecran === 'rapports' && <Rapports allerA={allerA} retour={nav.retour} />}
           {ecran === 'sauvegarde' && <Sauvegarde allerA={allerA} />}
+          {ecran === 'charges' && <Charges allerA={allerA} />}
           {ecran === 'ardoise' && <Ardoise key={nav.id || 'liste'} allerA={allerA} id={nav.id} />}
           {ecran === 'personnel' && <Personnel key={nav.id || 'liste'} allerA={allerA} id={nav.id} />}
           {ecran === 'fournisseurs' && <Fournisseurs key={nav.id || 'liste'} allerA={allerA} id={nav.id} />}

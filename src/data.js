@@ -89,6 +89,21 @@ export const FOURNISSEURS_DEPART = [
   { id: 'f1', nom: 'Dépôt du Calavi', tel: '01 97 00 00 11' },
   { id: 'f2', nom: 'Grossiste de Cotonou', tel: '01 96 00 00 22' },
 ]
+// Les charges du mois de la démo (fausses données). L'internet tombe dans 2 jours : la démo montre toujours une alerte à traiter.
+// Le mois dernier est entièrement payé ; ce mois-ci, le loyer l'est.
+const moisCle = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
+const maintenantDemo = new Date()
+const moisPrecedentDemo = moisCle(new Date(maintenantDemo.getFullYear(), maintenantDemo.getMonth() - 1, 1))
+export const CHARGES_DEPART = [
+  { id: 'ch1', nom: 'Loyer', montant: 150000, jour: 5 },
+  { id: 'ch2', nom: 'Électricité', montant: 45000, jour: 15 },
+  { id: 'ch3', nom: 'Eau', montant: 8000, jour: 20 },
+  { id: 'ch4', nom: 'Internet', montant: 25000, jour: Math.min(28, maintenantDemo.getDate() + 2) },
+]
+export const PAIEMENTS_CHARGES_DEPART = [
+  ...CHARGES_DEPART.map((c, i) => ({ id: `pc-${c.id}-prec`, chargeId: c.id, mois: moisPrecedentDemo, montant: c.id === 'ch2' ? 47500 : c.montant, le: new Date(maintenantDemo.getFullYear(), maintenantDemo.getMonth() - 1, Math.min(c.jour, 28), 10).getTime(), heure: '10:00' })),
+  { id: 'pc-ch1-cours', chargeId: 'ch1', mois: moisCle(maintenantDemo), montant: 150000, le: Date.now() - 86400000, heure: '10:00' },
+]
 // Ce que le bar doit aux fournisseurs. Une dette de la veille pour la démo (fausse donnée).
 export const FACTURES_DEPART = [
   { id: 'F1', fournisseurId: 'f1', montant: 18000, heure: 'Hier', motif: 'Livraison', paiements: [] },
