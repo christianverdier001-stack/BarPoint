@@ -260,9 +260,9 @@ export default function PointDuSoir({ allerA }) {
             brille
             className="mt-4 min-h-[48px] text-2xl"
             onClick={() => {
-              dispatch({ type: 'CLOTURER' })
+              const ok = dispatch({ type: 'CLOTURER' })
               setConfirmer(false)
-              setBilan(true)
+              if (ok !== false) setBilan(true) // refusé (des lignes attendent d'être envoyées) : pas de bilan, le message explique
             }}
           >
             OUI, CLÔTURER

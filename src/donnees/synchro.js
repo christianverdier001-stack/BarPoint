@@ -110,7 +110,7 @@ export function creerSynchro({ envoyer, stockage, cle, surChangement = () => {},
     // À appeler quand le réseau revient, quand la page redevient visible, ou après une reconnexion.
     reprendre() { arreterEssai(); essais = 0; connexionRequise = false; return vider() },
     // Une soirée ne se clôture pas tant que des opérations n'ont pas atteint la base (F7).
-    peutCloturer() { return file.length === 0 ? { ok: true } : { ok: false, raison: `${file.length} opération${file.length > 1 ? 's attendent' : ' attend'} encore d'être envoyée${file.length > 1 ? 's' : ''} à la base. Attends qu'elles soient confirmées, puis clôture.` } },
+    peutCloturer() { return file.length === 0 ? { ok: true } : { ok: false, raison: `${file.length} opération${file.length > 1 ? 's attendent' : ' attend'} encore d'être envoyée${file.length > 1 ? 's' : ''} à la base. Attends la confirmation (la pastille passe à « Synchronisé »), puis clôture.` } },
     effacerRefus() { refus = []; ecrire(); dire() },
     // Vider la file (déconnexion volontaire, changement de bar) : les opérations non envoyées sont PERDUES.
     abandonner() { arreterEssai(); file = []; refus = []; try { stockage.removeItem(cle) } catch { /* rien */ } dire() },

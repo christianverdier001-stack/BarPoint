@@ -1,0 +1,129 @@
+// Test navigateur du mode « compte et synchronisation » CONTRE LE VRAI PROJET SUPABASE (chaque lancement crée un compte et un bar de test).
+// Coupures simulées en refusant les requêtes vers Supabase (le téléphone reste connecté à l'app, seule la base est injoignable).
+const { chromium } = require('playwright')
+const URL_APP = process.env.URL_APP || 'http://localhost:8766/index.html'
+const HOTE = 'pjugenjfdrsdnwdflcch.supabase.co'
+const { createClient } = require(process.env.SUPABASE_JS || './node_modules/@supabase/supabase-js')
+const res = []
+const T = (nom, ok, info = '') => { res.push({ nom, ok }); console.log(`${ok ? 'OK   ' : 'ECHEC'} ${nom}${info ? ' : ' + info : ''}`) }
+const suffixe = Date.now().toString(36)
+const email = `test-barpoint-ui-${suffixe}@gmail.com`, mdp = `Tst-${suffixe}-Zx9`, nomBar = `Bar test UI ${suffixe}`
+const attendre = async (f, ms = 20000, pas = 250) => { const t0 = Date.now(); for (;;) { try { const v = await f(); if (v) return v } catch { /* on réessaie */ } if (Date.now() - t0 > ms) return false; await new Promise((r) => setTimeout(r, pas)) } }
+
+;(async () => {
+  const b = await chromium.launch({ proxy: { server: process.env.HTTPS_PROXY, bypass: 'localhost,127.0.0.1' } })
+  const nouveau = async () => {
+    const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 })
+    const page = await ctx.newPage()
+    page.erreurs = []
+    page.on('pageerror', (e) => page.erreurs.push('pageerror: ' + e.message))
+    return { ctx, page }
+  }
+  const passer = async (p) => { const bt = p.getByRole('button', { name: 'Passer' }).first(); if (await bt.count()) { await bt.click().catch(() => {}); await p.waitForTimeout(250) } }
+  const txt = (p) => p.locator('body').innerText()
+  const pastille = (p) => p.getByTestId('pastille-synchro').innerText().catch(() => '')
+  const clic = async (p, nom, opts = {}) => { await p.getByRole('button', { name: nom, ...opts }).first().click(); await p.waitForTimeout(250) }
+  const onglet = async (p, nom) => { await p.getByRole('navigation', { name: 'Menu principal' }).getByRole('button', { name: nom }).click(); await p.waitForTimeout(300) }
+  const coupe = (p) => p.route(`**://${HOTE}/**`, (r) => r.abort('internetdisconnected'))
+  const rend = (p) => p.unroute(`**://${HOTE}/**`)
+  const ajouterServeur = async (p, nom) => { await onglet(p, 'Équipe'); await clic(p, '+ Ajouter un serveur'); await p.locator('#nom-serveur').fill(nom); await clic(p, 'Ajouter', { exact: true }) }
+
+  // Le contrôle indépendant : un autre client, connecté avec le même compte, relit la base sans passer par l'app
+  const verif = createClient(`https://${HOTE}`, process.env.SUPABASE_KEY, { auth: { persistSession: false } })
+  let barId = null
+  const ops = async (type) => {
+    const r = await verif.from('operation').select('id, type').eq('etablissement_id', barId)
+    if (r.error) throw new Error(r.error.message)
+    return type ? r.data.filter((x) => x.type === type) : r.data
+  }
+
+  // ---------- C0 : sans connexion configurée, rien ne change (le bar du téléphone) ----------
+  {
+    const { ctx, page } = await nouveau(); await page.goto(URL_APP); await page.waitForTimeout(500); await passer(page)
+    const t = await txt(page)
+    if (!/DÉMO/.test(t)) console.log('   écran:', t.replace(/\n+/g, ' | ').slice(0, 300), ' erreurs:', page.erreurs.join(' | '))
+    T('C0 Aucun bar du nuage choisi : l’app reste la démo, sans pastille de synchro', /DÉMO/.test(t) && (await pastille(page)) === '')
+    await ctx.close()
+  }
+
+  // ---------- C1 : créer un compte depuis l'écran ----------
+  const A = await nouveau(); const p = A.page
+  await p.goto(URL_APP); await p.waitForTimeout(500); await passer(p)
+  await p.getByRole('button', { name: 'Menu', exact: true }).click(); await p.waitForTimeout(300)
+  T('C1a Le menu propose « Compte et synchronisation »', /Compte et synchronisation/.test(await txt(p)))
+  await p.getByText('Compte et synchronisation').first().click(); await p.waitForTimeout(300)
+  await p.locator('#compte-email').fill(email); await p.locator('#compte-mdp').fill(mdp)
+  await clic(p, 'Créer mon compte')
+  const c1b = await attendre(async () => (await p.getByTestId('email-connecte').innerText()) === email, 20000)
+  T('C1b Compte créé et connecté', c1b, c1b ? '' : 'message à l’écran : ' + (await p.getByRole('alert').first().innerText().catch(() => '(aucun)')) + ' | erreurs : ' + p.erreurs.join(' | '))
+
+  // ---------- C2 : créer le bar, la page redémarre sur ce bar ----------
+  await p.locator('#compte-nouveau').fill(nomBar)
+  await Promise.all([p.waitForNavigation({ timeout: 20000 }).catch(() => null), clic(p, 'Créer ce bar en ligne')])
+  await p.waitForTimeout(800)
+  T('C2a Le bar créé est ouvert, avec son nom', (await txt(p)).includes(nomBar))
+  T('C2b La pastille passe à « Synchronisé »', await attendre(async () => /Synchronisé/.test(await pastille(p)), 20000), await pastille(p))
+  { const s = await verif.auth.signInWithPassword({ email, password: mdp }); const l = await verif.from('adhesion').select('etablissement_id, etablissement(nom)'); barId = l.data?.[0]?.etablissement_id; T('C2c Le bar existe dans la base, au nom du compte', !s.error && l.data?.[0]?.etablissement?.nom === nomBar, barId) }
+
+  // ---------- C3 : un geste est visible tout de suite, puis arrive dans la base ----------
+  await ajouterServeur(p, 'Fatou')
+  T('C3a Serveur visible immédiatement', /Fatou/.test(await txt(p)))
+  T('C3b La ligne arrive dans la base', await attendre(async () => (await ops('AJOUTER_SERVEUR')).length === 1, 15000))
+  T('C3c Pastille revenue à « Synchronisé »', await attendre(async () => /Synchronisé/.test(await pastille(p)), 10000), await pastille(p))
+
+  // ---------- C4 (F6) : la base est injoignable : on continue, rien ne se perd ----------
+  await coupe(p)
+  await ajouterServeur(p, 'Kossi')
+  const t4 = await txt(p)
+  T('C4a Base injoignable : le serveur est quand même pris et visible', /Kossi/.test(t4))
+  T('C4b La pastille dit qu’il y a quelque chose à envoyer ou que l’on est hors ligne', await attendre(async () => /à envoyer|Hors ligne/.test(await pastille(p)), 10000), await pastille(p))
+  T('C4c La base n’a rien reçu pendant la coupure', (await ops('AJOUTER_SERVEUR')).length === 1)
+  // F6 + rechargement : fermer l'app avec des lignes en attente
+  await p.reload(); await p.waitForTimeout(1200)
+  await onglet(p, 'Équipe')
+  T('C4d Page rechargée pendant la coupure : Kossi est toujours là (copie + file gardées dans le téléphone)', /Kossi/.test(await txt(p)) && /Fatou/.test(await txt(p)))
+  T('C4e … et la pastille montre ce qui attend', /à envoyer|Hors ligne/.test(await pastille(p)), await pastille(p))
+  // retour du réseau
+  await rend(p); await p.evaluate(() => window.dispatchEvent(new Event('online')))
+  T('C4f Réseau revenu : tout part, la pastille repasse à « Synchronisé »', await attendre(async () => /Synchronisé/.test(await pastille(p)), 30000), await pastille(p))
+  T('C4g La base a les 2 serveurs, sans doublon', (await ops('AJOUTER_SERVEUR')).length === 2, String((await ops('AJOUTER_SERVEUR')).length))
+
+  // ---------- C5 (F7) : pas de clôture tant que des lignes attendent ----------
+  await coupe(p)
+  await ajouterServeur(p, 'Yao')
+  await onglet(p, 'Point du Soir')
+  await clic(p, 'CLÔTURER LA JOURNÉE'); await clic(p, 'OUI, CLÔTURER')
+  const t5 = await txt(p)
+  T('C5a Clôture refusée avec une explication', /encore d.être envoyée/.test(t5), (t5.match(/[^\n]*encore d.être[^\n]*/) || [''])[0].slice(0, 80))
+  T('C5b Pas de bilan affiché comme si la soirée était clôturée', !/Voir le bilan/.test(t5) && !/Bilan de la soirée/i.test(t5))
+  await rend(p); await p.evaluate(() => window.dispatchEvent(new Event('online')))
+  await attendre(async () => /Synchronisé/.test(await pastille(p)), 30000)
+  T('C5c Rien n’a clôturé la soirée en base', (await ops('CLOTURER')).length === 0)
+  await p.waitForTimeout(500)
+  await clic(p, 'CLÔTURER LA JOURNÉE'); await clic(p, 'OUI, CLÔTURER')
+  T('C5d Une fois tout parti, la clôture passe et arrive dans la base', await attendre(async () => (await ops('CLOTURER')).length === 1, 15000))
+
+  // ---------- C6 : un autre téléphone retrouve le bar (relu depuis la base) ----------
+  const B = await nouveau(); const q = B.page
+  await q.goto(URL_APP); await q.waitForTimeout(500); await passer(q)
+  await q.getByRole('button', { name: 'Menu', exact: true }).click(); await q.waitForTimeout(300)
+  await q.getByText('Compte et synchronisation').first().click(); await q.waitForTimeout(300)
+  await q.locator('#compte-email').fill(email); await q.locator('#compte-mdp').fill(mdp)
+  await clic(q, 'Me connecter')
+  T('C6a Le 2e téléphone se connecte et voit « Mes bars »', await attendre(async () => (await txt(q)).includes(nomBar), 20000))
+  await Promise.all([q.waitForNavigation({ timeout: 20000 }).catch(() => null), q.getByRole('button', { name: new RegExp(nomBar) }).click()])
+  await q.waitForTimeout(800)
+  await attendre(async () => /Synchronisé/.test(await pastille(q)), 20000)
+  await onglet(q, 'Équipe')
+  const t6 = await txt(q)
+  T('C6b Le 2e téléphone reconstruit le bar depuis la base : Fatou, Kossi, Yao', /Fatou/.test(t6) && /Kossi/.test(t6) && /Yao/.test(t6))
+  await onglet(q, 'Point du Soir')
+  T('C6c … et la soirée est bien clôturée', /NOUVELLE JOURNÉE|clôtur/i.test(await txt(q)))
+
+  const erreurs = [...A.page.erreurs, ...B.page.erreurs]
+  T('C7 Aucune erreur JavaScript dans l’app', erreurs.length === 0, erreurs.slice(0, 2).join(' | '))
+  console.log(`\nÀ supprimer à la main dans Supabase (Authentication, Users) : ${email}   (bar : ${nomBar})`)
+  const ko = res.filter((x) => !x.ok).length
+  console.log(`RÉSUMÉ ui-nuage : ${res.length - ko} conformes / ${res.length}`)
+  await b.close(); process.exit(ko ? 1 : 0)
+})().catch((e) => { console.log('ECHEC (plantage du test)', e.stack.split('\n').slice(0, 4).join(' | ')); process.exit(2) })

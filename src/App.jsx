@@ -21,6 +21,7 @@ import Reglages from './screens/Reglages.jsx'
 import Historique from './screens/Historique.jsx'
 import Pitch from './screens/Pitch.jsx'
 import Offre from './screens/Offre.jsx'
+import Compte, { Pastille } from './screens/Compte.jsx'
 import { IconeAccueil, IconeCaisse, IconeServeurs, IconeStock, IconeSoir, IconeMenu, Logo } from './components/ui.jsx'
 import { fcfa } from './utils'
 import { BAR } from './data'
@@ -36,10 +37,12 @@ const ONGLETS = [
 const PARENT = { serveur: 'equipe', depenses: 'point' }
 
 export default function App() {
-  const { etat, calc, dispatch } = useStore()
+  const { etat, calc, dispatch, nuage } = useStore()
   const [nav, setNav] = useState({ ecran: 'accueil', id: null, retour: null })
   const allerA = (ecran, id = null, retour = null) => setNav({ ecran, id, retour })
-  const { ecran } = nav
+  // bar du nuage choisi mais ni compte connecté ni copie sur ce téléphone : on ne peut qu'ouvrir la session
+  const portail = nuage.actif && nuage.session === null && !nuage.aCopie
+  const ecran = portail ? 'compte' : nav.ecran
   const onglet = PARENT[ecran] || ecran
 
   return (
@@ -54,7 +57,7 @@ export default function App() {
               <button onClick={() => dispatch({ type: 'OUVRIR_OFFRE' })} className="btn-braise brille min-h-10 shrink-0 rounded-full px-4 text-lg font-bold active:scale-95">
                 Je veux ça
               </button>
-              <button aria-label="Menu" onClick={() => allerA('menu')} className={`btn-verre flex h-10 w-10 items-center justify-center rounded-full active:scale-95 ${['menu', 'produits', 'promotions', 'rapports', 'reglages', 'caissegerant', 'momo', 'fournisseurs', 'personnel', 'ardoise', 'sauvegarde', 'historique'].includes(ecran) && nav.retour !== 'point' ? 'text-braise' : ''}`}>
+              <button aria-label="Menu" onClick={() => allerA('menu')} className={`btn-verre flex h-10 w-10 items-center justify-center rounded-full active:scale-95 ${['menu', 'produits', 'promotions', 'rapports', 'reglages', 'caissegerant', 'momo', 'fournisseurs', 'personnel', 'ardoise', 'sauvegarde', 'historique', 'compte'].includes(ecran) && nav.retour !== 'point' ? 'text-braise' : ''}`}>
                 <IconeMenu />
               </button>
             </div>
@@ -62,6 +65,7 @@ export default function App() {
           <div className="mt-0.5 flex items-center gap-2 text-base text-white/55">
             {!etat.reel && <span className="shrink-0 rounded-md border border-white/20 px-1.5 text-sm font-bold tracking-wider text-white/60">DÉMO</span>}
             <span className="truncate font-semibold text-white/75">{etat.nomBar}</span>
+            <Pastille nuage={nuage} onClick={() => allerA('compte')} />
           </div>
           {etat.typeBar && <div className="text-sm text-white/45">{etat.typeBar}</div>}
         </header>
@@ -92,6 +96,7 @@ export default function App() {
           {ecran === 'promotions' && <Promotions key={nav.id || 'liste'} allerA={allerA} initial={nav.id} />}
           {ecran === 'reglages' && <Reglages allerA={allerA} />}
           {ecran === 'historique' && <Historique allerA={allerA} />}
+          {ecran === 'compte' && <Compte allerA={allerA} portail={portail} />}
         </main>
 
         <nav className="verre mx-3 mb-3 mt-1 grid shrink-0 grid-cols-5 gap-0.5 rounded-[22px] p-1.5 shadow-[0_10px_40px_-8px_rgba(0,0,0,0.9)]" aria-label="Menu principal">

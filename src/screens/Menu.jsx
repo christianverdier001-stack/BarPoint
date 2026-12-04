@@ -1,13 +1,15 @@
 import { useStore } from '../store.jsx'
 import { Retour } from '../components/ui.jsx'
 import { fcfa } from '../utils'
+import { resume } from './Compte.jsx'
 
 const Fleche = () => <span className="text-2xl text-white/40">›</span>
 
 export default function Menu({ allerA }) {
-  const { etat, calc, dispatch, sauvegarde } = useStore()
+  const { etat, calc, dispatch, sauvegarde, nuage } = useStore()
   const lignes = [
     ['Sauvegarde', etat.reel ? (sauvegarde.ok ? 'Gardé sur ce téléphone' : '⚠ Impossible de garder') : 'Démo : rien n’est gardé', () => allerA('sauvegarde'), '💾'],
+    ...(nuage.disponible ? [['Compte et synchronisation', nuage.actif ? `${resume(nuage)?.texte || ''} · ${nuage.bar.nom}` : nuage.session ? `Connecté : ${nuage.session.user?.email}` : 'Garder ton bar en ligne', () => allerA('compte'), '☁️']] : []),
     ['Ardoise', calc.ardoiseTotal > 0 ? `On te doit ${fcfa(calc.ardoiseTotal)}` : 'Les clients qui paient plus tard', () => allerA('ardoise'), '📒'],
     ['Personnel', calc.personnelAPayer > 0 ? `Tu dois ${fcfa(calc.personnelAPayer)}` : 'Salaires et avances', () => allerA('personnel'), '👥'],
     ['Fournisseurs', calc.dettesFournisseurs > 0 ? `Tu dois ${fcfa(calc.dettesFournisseurs)}` : 'Tout est payé', () => allerA('fournisseurs'), '🚚'],

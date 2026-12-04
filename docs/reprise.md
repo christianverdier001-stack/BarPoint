@@ -29,3 +29,10 @@ Un premier essai a échoué à `creer_etablissement` (« permission denied »). 
 
 ## Pas testé sur le vrai projet
 Le rôle serveur (aucun moyen d'ajouter un serveur à un bar sans la clé secrète : il faudra une fonction d'invitation), la file d'attente hors ligne, l'envoi réel d'e-mails de confirmation.
+
+
+## État au 4 décembre 2026 : phase 3 faite (voir docs/phase3-rapport.md)
+
+- App branchée à Supabase pour un gérant seul : compte, bar, file d'attente, pastille, recalage. Tests : `tests/lancer-ui-nuage.sh` (vrai projet, 24/24), `tests/base-synchro.mjs` (14/14), sabotages `tests/sabotage-synchro.sh`.
+- Pour construire avec la synchro : variables `VITE_SUPABASE_URL` et `VITE_SUPABASE_KEY` (fichier `.env`, ignoré par git). Sans elles, l'app reste en mode démo + téléphone.
+- Prochaine étape : phase 4 (invitation des serveurs, lecture par un serveur), D14 (coupure 6 h), hébergement, décision sur le plan Supabase payant.

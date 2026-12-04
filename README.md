@@ -2,7 +2,7 @@
 
 Application pour les bars du Bénin : prises de commande, encaissements (espèces, MTN MoMo, Moov Money, Celtiis Cash), stock, ardoise, caisse du gérant, clôture de soirée. En français, en FCFA.
 
-**État honnête :** l'application marche entièrement dans le téléphone. Il n'y a ni comptes, ni synchronisation entre appareils, ni mode hors ligne testé. Le mode démo n'écrit rien ; le « vrai bar » est gardé dans le navigateur (localStorage).
+**État honnête :** par défaut, l'application marche entièrement dans le téléphone (démo qui n'écrit rien + « vrai bar » gardé dans le navigateur). Construite avec `VITE_SUPABASE_URL` et `VITE_SUPABASE_KEY`, elle propose en plus un compte et un bar en ligne pour le **gérant seul** (file d'attente, reprise après coupure, relecture depuis la base), testé sur le vrai projet Supabase avec un navigateur émulé, **pas sur un vrai Android**. Les serveurs ne peuvent pas encore se connecter. Détail : `docs/phase3-rapport.md`.
 Une base de données (PostgreSQL / Supabase) est écrite, **déployée sur un vrai projet Supabase et testée dessus** (13 contrôles réels passés), mais **pas branchée** dans l'application.
 
 **Ouvre l'application par un lien https (hébergement), pas comme un fichier.** En mode fichier local (`file://`), le navigateur de test a perdu les données au rechargement environ une fois sur trois. Pas vérifié sur un vrai Android.
