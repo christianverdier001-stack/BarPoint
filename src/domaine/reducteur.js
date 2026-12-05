@@ -819,7 +819,7 @@ export function reducteurMetier(etat, a) {
       if (!motif) return avecToast(etat, 'Dis pourquoi tu annules ce paiement.', 'erreur')
       const c = (etat.charges || []).find((x) => x.id === p.chargeId)
       const apres = { ...etat, paiementsCharges: etat.paiementsCharges.map((x) => (x.id === p.id ? { ...x, annulee: marque(a, motif) } : x)) }
-      return avecToast(ajouterTraces(apres, a, { genre: 'annulation', objet: 'charge', label: `${c?.nom || 'Charge'}, ${libelleMois(p.mois)} : ${fcfa(p.montant)}`, montant: p.montant, motif, ref: p.id, avant: { montant: p.montant } }), 'Paiement annulé : la charge est de nouveau à payer.', 'info')
+      return avecToast(ajouterTraces(apres, a, { genre: 'annulation', objet: 'charge', label: `${c?.nom || 'Charge'}, ${libelleMois(p.mois)} : ${fcfa(p.montant)}`, montant: p.montant, motif, ref: p.id, avant: { montant: p.montant } }), 'Marqué non payé : la charge est de nouveau à payer.', 'info')
     }
 
     // ---------- Promotions ----------

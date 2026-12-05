@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import Motif from '../components/Motif.jsx'
 import { useStore, chargesDuMois, moisDe, moisAvantCle, moisApresCle, libelleMois, SUGGESTIONS_CHARGES, SUGGESTIONS_VARIABLES } from '../store.jsx'
 import { Retour, Titre, Bouton, Feuille, Puce, Fleche } from '../components/ui.jsx'
 import { cleTable, fcfa, nombre, heureMaintenant } from '../utils'
@@ -78,7 +77,7 @@ function Detail({ ligne, mois, existantes, onFermer }) {
   const { dispatch } = useStore()
   const { charge, paiement } = ligne
   const [montant, setMontant] = useState(String(paiement ? paiement.montant : charge.montant))
-  const [vue, setVue] = useState('payer') // payer | annuler | modifier | retirer
+  const [vue, setVue] = useState('payer') // payer | modifier | retirer
   const valeur = num(montant)
   const payer = () => {
     if (!valeur) return dispatch({ type: 'TOAST', texte: 'Écris le montant payé.', ton: 'erreur' })
@@ -86,18 +85,6 @@ function Detail({ ligne, mois, existantes, onFermer }) {
     onFermer()
   }
   if (vue === 'modifier') return <ChargeForm charge={charge} existantes={existantes} onFermer={onFermer} />
-  if (vue === 'annuler') {
-    return (
-      <Motif
-        titre="Annuler ce paiement ?"
-        intro={<p className="text-lg text-white/70">Le paiement de {charge.nom} ({fcfa(paiement.montant)}, {libelleMois(mois)}) reste écrit, barré, avec la raison. La charge redevient « à payer ».</p>}
-        choix={['Erreur de saisie', 'Mauvais mois', 'Pas encore payé']}
-        bouton="Oui, annuler le paiement"
-        onConfirmer={(motif) => { dispatch({ type: 'CHARGE_ANNULER_PAIEMENT', id: paiement.id, motif, heure: heureMaintenant() }); onFermer() }}
-        onFermer={onFermer}
-      />
-    )
-  }
   if (vue === 'retirer') {
     return (
       <Feuille titre={`Retirer ${charge.nom} ?`} onFermer={onFermer}>
@@ -114,7 +101,8 @@ function Detail({ ligne, mois, existantes, onFermer }) {
       {!paiement && ligne.variable && <p className="mt-1 text-base text-white/55">{ligne.estime ? `Estimation d’après le dernier paiement : ${fcfa(ligne.prevu)}.` : `Montant noté : ${fcfa(charge.montant)}.`} Écris la vraie facture.</p>}
       {!paiement && !ligne.variable && charge.montant !== valeur && valeur > 0 && <p className="mt-1 text-base text-white/55">Le montant habituel est {fcfa(charge.montant)}.</p>}
       <Bouton brille className="mt-4" onClick={payer} disabled={paiement && valeur === paiement.montant} style={paiement && valeur === paiement.montant ? { opacity: 0.45 } : undefined}>{paiement ? 'Corriger le montant' : 'Marquer comme payé'}</Bouton>
-      {paiement && <Bouton variante="alerte" className="mt-2" onClick={() => setVue('annuler')}>Annuler ce paiement</Bouton>}
+      {paiement && <Bouton variante="neutre" className="mt-2" onClick={() => { dispatch({ type: 'CHARGE_ANNULER_PAIEMENT', id: paiement.id, motif: 'Marqué non payé (erreur ou pas encore payé)', heure: heureMaintenant() }); onFermer() }}>Marquer comme non payé</Bouton>}
+      {paiement && <p className="mt-1 text-base text-white/55">Pour corriger une erreur. L’ancien paiement reste écrit dans l’historique.</p>}
       <div className="mt-4 grid grid-cols-2 gap-2">
         <Bouton variante="neutre" onClick={() => setVue('modifier')}>Modifier la charge</Bouton>
         <Bouton variante="fantome" onClick={() => setVue('retirer')}>Retirer</Bouton>

@@ -48,13 +48,13 @@ const nbDe = (t, re) => { const m = t.replace(/\s/g, '').match(re); return m ? N
     await p.locator('#charge-paye').fill('54 000'); await p.getByRole('button', { name: 'Corriger le montant' }).click(); await p.waitForTimeout(400)
     T(`${nom} : corriger le montant payé (54 000)`, /54\s?000/.test(await ligne('Électricité').innerText()))
 
-    // ---- annuler un paiement : il faut un motif ----
+    // ---- une erreur : « Marquer comme non payé », en un geste ----
     await ligne('Internet').click(); await p.waitForTimeout(300)
-    await p.getByRole('button', { name: 'Annuler ce paiement' }).click(); await p.waitForTimeout(300)
-    const confirmer = p.getByRole('button', { name: 'Oui, annuler le paiement' })
-    T(`${nom} : annuler sans raison est impossible`, await confirmer.isDisabled())
-    await p.getByRole('button', { name: 'Erreur de saisie' }).click(); await confirmer.click(); await p.waitForTimeout(400)
-    T(`${nom} : paiement annulé, Internet redevient « à payer »`, /Internet.*à payer$/.test(await ligne('Internet').getAttribute('aria-label')))
+    T(`${nom} : sur une charge payée, la fenêtre propose « Marquer comme non payé »`, (await p.getByRole('button', { name: 'Marquer comme non payé' }).count()) === 1)
+    const r1 = await reste()
+    await p.getByRole('button', { name: 'Marquer comme non payé' }).click(); await p.waitForTimeout(400)
+    T(`${nom} : un seul geste : Internet redevient « à payer », le reste remonte de 25 000`, /Internet.*à payer$/.test(await ligne('Internet').getAttribute('aria-label')) && (await reste()) === r1 + 25000, String(await reste()))
+    T(`${nom} : et le bouton « ✓ Payé » rapide est de retour`, (await p.getByRole('button', { name: 'Marquer Internet comme payé' }).count()) === 1)
 
     // ---- ajouter une charge écrite à la main, et refuser un doublon ----
     await p.getByRole('button', { name: '+ Ajouter une charge' }).click(); await p.waitForTimeout(300)
