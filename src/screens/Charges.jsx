@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import Motif from '../components/Motif.jsx'
-import { useStore, chargesDuMois, moisDe, moisAvantCle, moisApresCle, libelleMois, SUGGESTIONS_CHARGES } from '../store.jsx'
+import { useStore, chargesDuMois, moisDe, moisAvantCle, moisApresCle, libelleMois, SUGGESTIONS_CHARGES, SUGGESTIONS_VARIABLES } from '../store.jsx'
 import { Retour, Titre, Bouton, Feuille, Puce, Fleche } from '../components/ui.jsx'
 import { cleTable, fcfa, nombre, heureMaintenant } from '../utils'
 
@@ -26,6 +26,7 @@ function ChargeForm({ charge, existantes, onFermer }) {
   const [nom, setNom] = useState(charge?.nom ?? '')
   const [montant, setMontant] = useState(charge ? String(charge.montant) : '')
   const [jour, setJour] = useState(charge?.jour ? String(charge.jour) : '')
+  const [variable, setVariable] = useState(!!charge?.variable)
   const [erreur, setErreur] = useState('')
   const pris = (n) => existantes.some((c) => c.id !== charge?.id && !c.fin && cleTable(c.nom) === cleTable(n))
   const libres = SUGGESTIONS_CHARGES.filter((s) => !pris(s))
@@ -36,7 +37,7 @@ function ChargeForm({ charge, existantes, onFermer }) {
     if (pris(n)) return setErreur(`« ${n} » existe déjà dans tes charges.`)
     if (!num(montant)) return setErreur('Écris le montant du mois.')
     if (j < 0 || j > 31) return setErreur('Le jour doit être entre 1 et 31, ou laisse vide.')
-    dispatch({ type: 'CHARGE_SAUVER', charge: { id: charge?.id, nom: n, montant: num(montant), jour: j } })
+    dispatch({ type: 'CHARGE_SAUVER', charge: { id: charge?.id, nom: n, montant: num(montant), jour: j, variable } })
     onFermer()
   }
   return (
@@ -46,17 +47,25 @@ function ChargeForm({ charge, existantes, onFermer }) {
           <div className="text-lg font-semibold text-white/75">Choisis, ou écris plus bas</div>
           <div className="mt-2 flex flex-wrap gap-2">
             {libres.map((s) => (
-              <button key={s} type="button" onClick={() => { setNom(s); setErreur('') }} aria-pressed={cleTable(nom) === cleTable(s)} className={`min-h-10 rounded-full border px-3 text-lg font-semibold ${cleTable(nom) === cleTable(s) ? 'border-braise bg-braise/15 text-braise' : 'border-white/10 bg-white/5 text-white/75'}`}>{s}</button>
+              <button key={s} type="button" onClick={() => { setNom(s); setVariable(SUGGESTIONS_VARIABLES.includes(s)); setErreur('') }} aria-pressed={cleTable(nom) === cleTable(s)} className={`min-h-10 rounded-full border px-3 text-lg font-semibold ${cleTable(nom) === cleTable(s) ? 'border-braise bg-braise/15 text-braise' : 'border-white/10 bg-white/5 text-white/75'}`}>{s}</button>
             ))}
           </div>
         </>
       )}
       <label htmlFor="charge-nom" className="mb-1 mt-3 block text-lg font-semibold text-white/75">Nom de la charge</label>
       <input id="charge-nom" value={nom} maxLength={40} onChange={(e) => { setNom(e.target.value); setErreur('') }} placeholder="Ex : Loyer, Gardiennage, Assurance" autoComplete="off" className="h-12 w-full rounded-xl border-2 border-white/15 bg-white/5 px-3 text-xl font-bold text-white placeholder:text-white/30" />
-      <div className="mt-3"><ChampMontant id="charge-montant" label="Montant habituel, par mois" valeur={montant} set={(v) => { setMontant(v); setErreur('') }} /></div>
+      <div className="mt-3 text-lg font-semibold text-white/75">Le montant est-il le même chaque mois ?</div>
+      <div role="radiogroup" aria-label="Type de charge" className="mt-2 grid grid-cols-2 gap-2">
+        {[[false, 'Fixe', 'Loyer, internet, Canal+'], [true, 'Variable', 'Électricité, eau']].map(([v, titre, ex]) => (
+          <button key={titre} type="button" role="radio" aria-checked={variable === v} onClick={() => setVariable(v)} className={`min-h-14 rounded-xl border-2 px-3 py-2 text-left active:scale-95 ${variable === v ? 'border-braise bg-braise/15 text-white' : 'border-white/15 bg-white/5 text-white/70'}`}>
+            <span className="block text-lg font-bold">{titre}</span><span className="block text-base text-white/55">{ex}</span>
+          </button>
+        ))}
+      </div>
+      <div className="mt-3"><ChampMontant id="charge-montant" label={variable ? 'Montant estimé (tu mets la vraie facture en la payant)' : 'Montant, chaque mois'} valeur={montant} set={(v) => { setMontant(v); setErreur('') }} /></div>
       <label htmlFor="charge-jour" className="mb-1 mt-3 block text-lg font-semibold text-white/75">Jour du mois où il faut payer (facultatif)</label>
       <input id="charge-jour" inputMode="numeric" value={jour} maxLength={2} onChange={(e) => { setJour(e.target.value.replace(/\D/g, '')); setErreur('') }} placeholder="Ex : 5" autoComplete="off" className="h-12 w-full rounded-xl border-2 border-white/15 bg-white/5 px-3 text-xl font-bold text-white placeholder:text-white/30" />
-      <p className="mt-1 text-base text-white/55">Avec un jour, l’accueil te prévient 3 jours avant. L’électricité ou l’eau change chaque mois : tu corriges le montant quand tu paies.</p>
+      <p className="mt-1 text-base text-white/55">Avec un jour, l’accueil te prévient 3 jours avant.{variable ? ' Tant que la facture n’est pas saisie, BarPoint compte le montant du mois dernier.' : ' Une charge fixe se marque payée d’un seul geste.'}</p>
       {erreur && <p role="alert" className="mt-2 text-lg font-semibold text-[#ff7b7b]">{erreur}</p>}
       <Bouton brille className="mt-4" onClick={enregistrer}>{charge ? 'Enregistrer' : 'Ajouter cette charge'}</Bouton>
       <Bouton variante="fantome" className="mt-2" onClick={onFermer}>Annuler</Bouton>
@@ -101,8 +110,9 @@ function Detail({ ligne, mois, existantes, onFermer }) {
   return (
     <Feuille titre={charge.nom} onFermer={onFermer}>
       <p className="text-lg text-white/70">{cap(libelleMois(mois))}{paiement ? ` · payé le ${jourCourt(paiement.le)}` : ligne.echeance ? ` · à payer avant le ${ligne.echeance.getDate()}` : ''}</p>
-      <div className="mt-3"><ChampMontant id="charge-paye" label={paiement ? 'Montant payé' : 'Montant payé ce mois-ci'} valeur={montant} set={setMontant} /></div>
-      {!paiement && charge.montant !== valeur && valeur > 0 && <p className="mt-1 text-base text-white/55">Le montant habituel est {fcfa(charge.montant)}.</p>}
+      <div className="mt-3"><ChampMontant id="charge-paye" label={paiement ? 'Montant payé' : ligne.variable ? 'Montant de la facture' : 'Montant payé ce mois-ci'} valeur={montant} set={setMontant} /></div>
+      {!paiement && ligne.variable && <p className="mt-1 text-base text-white/55">{ligne.estime ? `Estimation d’après le dernier paiement : ${fcfa(ligne.prevu)}.` : `Montant noté : ${fcfa(charge.montant)}.`} Écris la vraie facture.</p>}
+      {!paiement && !ligne.variable && charge.montant !== valeur && valeur > 0 && <p className="mt-1 text-base text-white/55">Le montant habituel est {fcfa(charge.montant)}.</p>}
       <Bouton brille className="mt-4" onClick={payer} disabled={paiement && valeur === paiement.montant} style={paiement && valeur === paiement.montant ? { opacity: 0.45 } : undefined}>{paiement ? 'Corriger le montant' : 'Marquer comme payé'}</Bouton>
       {paiement && <Bouton variante="alerte" className="mt-2" onClick={() => setVue('annuler')}>Annuler ce paiement</Bouton>}
       <div className="mt-4 grid grid-cols-2 gap-2">
@@ -115,7 +125,7 @@ function Detail({ ligne, mois, existantes, onFermer }) {
 }
 
 export default function Charges({ allerA }) {
-  const { etat } = useStore()
+  const { etat, dispatch } = useStore()
   const courant = moisDe(Date.now())
   const [mois, setMois] = useState(courant)
   const [feuille, setFeuille] = useState(null) // 'ajouter' | { ligne }
@@ -128,6 +138,8 @@ export default function Charges({ allerA }) {
     if (l.echeance && l.echeance.getTime() < auj) return <Puce ton="alerte">En retard</Puce>
     return <Puce ton="braise">À payer</Puce>
   }
+  // une charge FIXE pas encore payée se marque payée d'un seul geste (montant connu) ; une charge variable demande la facture
+  const rapide = (l) => !l.paye && !l.variable && mois <= courant
   const ligneOuverte = feuille && feuille !== 'ajouter' ? d.lignes.find((l) => l.charge.id === feuille.id) : null
 
   return (
@@ -146,6 +158,7 @@ export default function Charges({ allerA }) {
           <div className="text-base font-semibold uppercase tracking-[0.16em] text-white/60">{tout ? 'Tout est payé' : 'Reste à payer'}</div>
           <div className={`chiffres my-1 text-[34px] font-bold leading-none ${tout ? 'text-argent' : 'text-braise'}`}>{fcfa(d.reste)}</div>
           <div className="text-lg text-white/70">Payé : <b className="chiffres text-white/90">{fcfa(d.paye)}</b> sur <b className="chiffres text-white/90">{fcfa(d.total)}</b></div>
+          {d.lignes.some((l) => l.estime) && <div className="mt-1 text-base text-white/55">Les montants avec ≈ sont des estimations (le mois dernier) : écris la vraie facture en la payant.</div>}
         </div>
       )}
 
@@ -157,16 +170,19 @@ export default function Charges({ allerA }) {
       ) : (
         <ul className="cascade mt-3 flex flex-col gap-2">
           {d.lignes.map((l) => (
-            <li key={l.charge.id}>
-              <button onClick={() => setFeuille({ id: l.charge.id })} className="carte cliquable group flex w-full items-center gap-3 !p-3 text-left" aria-label={`${l.charge.nom}, ${fcfa(l.montant)}, ${l.paye ? 'payé' : 'à payer'}`}>
+            <li key={l.charge.id} className="carte cliquable group flex items-center gap-2 !p-3">
+              <button onClick={() => setFeuille({ id: l.charge.id })} className="flex min-w-0 flex-1 items-center gap-3 text-left" aria-label={`${l.charge.nom}, ${fcfa(l.montant)}, ${l.paye ? 'payé' : 'à payer'}`}>
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-xl font-bold">{l.charge.nom}</div>
-                  <div className="chiffres text-2xl font-bold text-white/90">{fcfa(l.montant)}</div>
-                  <div className="text-base text-white/55">{l.paye ? `Payé le ${jourCourt(l.paiement.le)}` : l.echeance ? `À payer avant le ${l.echeance.getDate()}` : 'Pas de jour fixé'}</div>
+                  <div className="chiffres text-2xl font-bold text-white/90">{l.estime ? '≈ ' : ''}{fcfa(l.montant)}</div>
+                  <div className="text-base text-white/55">{l.paye ? `Payé le ${jourCourt(l.paiement.le)}` : `${l.echeance ? `À payer avant le ${l.echeance.getDate()}` : 'Pas de jour fixé'}${l.variable ? ' · facture variable' : ''}`}</div>
                 </div>
-                {statut(l)}
-                <Fleche />
+                {!(rapide(l) && mois === courant && !(l.echeance && l.echeance.getTime() < auj)) && statut(l)}
+                {!(rapide(l)) && <Fleche />}
               </button>
+              {rapide(l) && (
+                <button onClick={() => dispatch({ type: 'CHARGE_PAYER', chargeId: l.charge.id, mois, montant: l.montant, heure: heureMaintenant() })} aria-label={`Marquer ${l.charge.nom} comme payé`} className="btn-argent min-h-11 shrink-0 rounded-2xl px-3 text-lg font-bold active:scale-95">✓ Payé</button>
+              )}
             </li>
           ))}
         </ul>

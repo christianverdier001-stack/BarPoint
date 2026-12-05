@@ -27,13 +27,18 @@ const nbDe = (t, re) => { const m = t.replace(/\s/g, '').match(re); return m ? N
     T(`${nom} : la démo montre Loyer, Électricité, Eau, Internet`, (await Promise.all(['Loyer', 'Électricité', 'Eau', 'Internet'].map(async (n) => (await ligne(n).count()) === 1))).every(Boolean))
     T(`${nom} : le loyer est payé, internet à payer`, /Loyer.*, payé$/.test(await ligne('Loyer').getAttribute('aria-label')) && /Internet.*à payer$/.test(await ligne('Internet').getAttribute('aria-label')))
     const r0 = await reste()
-    T(`${nom} : « Reste à payer » = électricité + eau + internet (78 000)`, r0 === 78000, String(r0))
+    T(`${nom} : « Reste à payer » = électricité (estimée d'après le mois dernier, 47 500) + eau + internet = 80 500`, r0 === 80500, String(r0))
+    T(`${nom} : l'électricité (variable) montre « ≈ » et n'a pas de bouton « Payé » rapide`, /≈/.test(await ligne('Électricité').innerText()) && (await p.getByRole('button', { name: 'Marquer Électricité comme payé' }).count()) === 0 && /facture variable/.test(await ligne('Électricité').innerText()))
+    T(`${nom} : internet (fixe) a un bouton « ✓ Payé » en un geste`, (await p.getByRole('button', { name: 'Marquer Internet comme payé' }).count()) === 1)
 
-    // ---- payer ----
-    await ligne('Internet').click(); await p.waitForTimeout(300)
-    T(`${nom} : la fenêtre propose le montant habituel (25 000)`, nbDe(await p.locator('#charge-paye').inputValue(), /(\d+)/) === 25000)
-    await p.getByRole('button', { name: 'Marquer comme payé' }).click(); await p.waitForTimeout(400)
-    T(`${nom} : Internet est payé, le reste baisse de 25 000`, /Internet.*, payé$/.test(await ligne('Internet').getAttribute('aria-label')) && (await reste()) === r0 - 25000, String(await reste()))
+    // ---- payer : une charge fixe d'un seul geste ----
+    await p.getByRole('button', { name: 'Marquer Internet comme payé' }).click(); await p.waitForTimeout(400)
+    T(`${nom} : un seul geste : Internet est payé 25 000, le reste baisse d'autant`, /Internet.*, payé$/.test(await ligne('Internet').getAttribute('aria-label')) && (await reste()) === r0 - 25000 && (await p.getByRole('button', { name: 'Marquer Internet comme payé' }).count()) === 0, String(await reste()))
+    // ---- le variable demande la facture : la fenêtre propose l'estimation ----
+    await ligne('Eau').click(); await p.waitForTimeout(300)
+    T(`${nom} : pour l'eau (variable), la fenêtre demande la facture et rappelle l'estimation`, /Montant de la facture/.test(await corps()) && /Estimation d.après le dernier paiement/.test(await corps()))
+    await p.locator('#charge-paye').fill('9 400'); await p.getByRole('button', { name: 'Marquer comme payé' }).click(); await p.waitForTimeout(400)
+    T(`${nom} : l'eau est payée avec la vraie facture (9 400), plus d'estimation`, /9\s?400/.test(await ligne('Eau').innerText()) && !/≈/.test(await ligne('Eau').innerText()))
 
     // ---- corriger le montant (l'électricité change chaque mois) ----
     await ligne('Électricité').click(); await p.waitForTimeout(300)
@@ -53,13 +58,15 @@ const nbDe = (t, re) => { const m = t.replace(/\s/g, '').match(re); return m ? N
 
     // ---- ajouter une charge écrite à la main, et refuser un doublon ----
     await p.getByRole('button', { name: '+ Ajouter une charge' }).click(); await p.waitForTimeout(300)
+    T(`${nom} : fixe / variable : « Fixe » choisi d'office ; Canal+ est proposé`, (await p.getByRole('radio', { name: /^Fixe/ }).getAttribute('aria-checked')) === 'true' && (await p.getByRole('button', { name: 'Canal+', exact: true }).count()) === 1)
     T(`${nom} : un cadre de texte libre est toujours là, et les noms déjà pris ne sont pas proposés`, (await p.locator('#charge-nom').count()) === 1 && (await p.getByRole('button', { name: 'Loyer', exact: true }).count()) === 0)
     await p.locator('#charge-nom').fill('loyer'); await p.locator('#charge-montant').fill('5000')
     await p.getByRole('button', { name: 'Ajouter cette charge' }).click(); await p.waitForTimeout(250)
     T(`${nom} : un nom déjà pris (« loyer ») est refusé avec un message`, /existe déjà/.test(await corps()))
     await p.locator('#charge-nom').fill('Gardiennage'); await p.locator('#charge-montant').fill('12 000'); await p.locator('#charge-jour').fill('28')
+    await p.getByRole('radio', { name: /^Variable/ }).click()
     await p.getByRole('button', { name: 'Ajouter cette charge' }).click(); await p.waitForTimeout(400)
-    T(`${nom} : « Gardiennage » est ajoutée, à payer avant le 28`, /Gardiennage.*à payer$/.test(await ligne('Gardiennage').getAttribute('aria-label')) && /avant le 28/.test(await ligne('Gardiennage').innerText()))
+    T(`${nom} : « Gardiennage » est ajoutée (variable), à payer avant le 28, sans bouton rapide`, /Gardiennage.*à payer$/.test(await ligne('Gardiennage').getAttribute('aria-label')) && /avant le 28/.test(await ligne('Gardiennage').innerText()) && /facture variable/.test(await ligne('Gardiennage').innerText()) && (await p.getByRole('button', { name: 'Marquer Gardiennage comme payé' }).count()) === 0)
 
     // ---- les mois : le dernier est entièrement payé, le suivant n'existe pas ----
     T(`${nom} : « mois suivant » est bloqué sur le mois en cours`, await p.getByRole('button', { name: 'Mois suivant' }).isDisabled())

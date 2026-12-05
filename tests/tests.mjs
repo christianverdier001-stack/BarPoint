@@ -488,6 +488,23 @@ const payer = (e, who, lignes, pay = 'especes', extra = {}) => { e = prise(e, wh
   const ancien = JSON.parse(exporterSauvegarde(etatVide('Ancien'))); delete ancien.etat.charges; delete ancien.etat.paiementsCharges
   const lu = diagnostiquerSauvegarde(JSON.stringify(ancien))
   T('C16', 'Une copie faite avant les charges se charge : 0 charge', 'chargée, 0 charge', `${!!lu.etat} / ${lu.etat?.charges?.length}`, !!lu.etat && lu.etat.charges.length === 0 && lu.etat.paiementsCharges.length === 0)
+  // charges fixes et variables : une charge variable non payée compte le dernier montant payé (estimation) ; une charge fixe, son montant
+  {
+    const MOIS_PREC = M.moisAvantCle(MOIS)
+    let v = run(etatVide('Bar V'), { type: 'CHARGE_SAUVER', charge: { nom: 'Loyer', montant: 150000, jour: 5 } }, { type: 'CHARGE_SAUVER', charge: { nom: 'Électricité', montant: 45000, jour: 15, variable: true } })
+    const elec = v.charges.find((c) => c.nom === 'Électricité'), loy = v.charges.find((c) => c.nom === 'Loyer')
+    T('C18', 'Une charge se crée « fixe » (par défaut) ou « variable »', 'Loyer fixe, Électricité variable', `${!!loy.variable} / ${!!elec.variable}`, loy.variable === false && elec.variable === true)
+    const ligne = (e, mois, nom) => M.chargesDuMois(e, mois).lignes.find((l) => l.charge.nom === nom)
+    T('C19', 'Sans paiement passé, une charge variable compte le montant noté (pas une estimation)', '45000, pas estimé', `${ligne(v, MOIS, 'Électricité').montant} ${ligne(v, MOIS, 'Électricité').estime}`, ligne(v, MOIS, 'Électricité').montant === 45000 && ligne(v, MOIS, 'Électricité').estime === false)
+    // un paiement le mois dernier (la fiche existe « depuis toujours » pour ce test)
+    v = { ...v, charges: v.charges.map((c) => ({ ...c, depuis: undefined })), paiementsCharges: [{ id: 'x1', chargeId: elec.id, mois: MOIS_PREC, montant: 52300, le: LE0, heure: '10:00' }, { id: 'x2', chargeId: loy.id, mois: MOIS_PREC, montant: 140000, le: LE0, heure: '10:00' }] }
+    const e1 = ligne(v, MOIS, 'Électricité'), l1 = ligne(v, MOIS, 'Loyer')
+    T('C20', 'Charge variable non payée : estimation = dernier montant payé ; charge fixe : son montant noté', 'Électricité ≈ 52300 (estimée), Loyer 150000', `${e1.montant} ${e1.estime} / ${l1.montant} ${l1.estime}`, e1.montant === 52300 && e1.estime === true && l1.montant === 150000 && l1.estime === false)
+    const vp = run(v, { type: 'CHARGE_PAYER', chargeId: elec.id, mois: MOIS, montant: 61000 })
+    T('C21', 'Une fois la vraie facture saisie, elle remplace l’estimation', '61000, plus estimée', `${ligne(vp, MOIS, 'Électricité').montant} ${ligne(vp, MOIS, 'Électricité').estime}`, ligne(vp, MOIS, 'Électricité').montant === 61000 && ligne(vp, MOIS, 'Électricité').estime === false)
+    const mod = run(v, { type: 'CHARGE_SAUVER', charge: { id: elec.id, nom: 'Électricité', montant: 45000, jour: 15, variable: false } })
+    T('C22', 'On peut passer une charge de variable à fixe', 'fixe, 45000', `${mod.charges.find((c) => c.id === elec.id).variable} ${ligne(mod, MOIS, 'Électricité').montant}`, mod.charges.find((c) => c.id === elec.id).variable === false && ligne(mod, MOIS, 'Électricité').montant === 45000)
+  }
   // la démo montre des exemples : mois dernier payé, ce mois le loyer, une alerte à venir
   const demo = etatDepart(), auj = new Date()
   const dm = M.chargesDuMois(demo, M.moisDe(auj)), dp = M.chargesDuMois(demo, M.moisAvantCle(M.moisDe(auj)))

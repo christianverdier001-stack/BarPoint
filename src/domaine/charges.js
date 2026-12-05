@@ -1,6 +1,8 @@
 // Les charges du mois (loyer, électricité, eau, internet...) : des dépenses qui reviennent chaque MOIS, à part des dépenses du soir.
 // Pur : aucune dépendance. Un mois s'écrit « 2026-12 ». Les dates sont celles de l'appareil.
-export const SUGGESTIONS_CHARGES = ['Loyer', 'Électricité', 'Eau', 'Internet']
+export const SUGGESTIONS_CHARGES = ['Loyer', 'Électricité', 'Eau', 'Internet', 'Canal+']
+// Celles dont la facture change chaque mois : proposées en « variable » d'office (les autres sont « fixes »)
+export const SUGGESTIONS_VARIABLES = ['Électricité', 'Eau']
 
 const deux = (n) => String(n).padStart(2, '0')
 export const moisDe = (t) => { const d = new Date(t); return `${d.getFullYear()}-${deux(d.getMonth() + 1)}` }
@@ -19,9 +21,17 @@ export function echeance(cle, jour) {
 }
 const debutDuJour = (t) => { const d = new Date(t); return new Date(d.getFullYear(), d.getMonth(), d.getDate()) }
 
+// Le dernier montant réellement payé pour une charge, avant ce mois (null si jamais payée)
+function dernierPaye(etat, chargeId, mois) {
+  const avant = (etat.paiementsCharges || []).filter((p) => p.chargeId === chargeId && !p.annulee && p.mois < mois)
+  return avant.length ? avant.reduce((a, b) => (b.mois > a.mois ? b : a)).montant : null
+}
+
 // Ce que le bar doit (ou a payé) pour un mois : une ligne par charge qui s'applique à ce mois.
 // Une charge s'applique du mois où elle a été créée (`depuis`) jusqu'au mois avant son retrait (`fin`). Sans `depuis` : depuis toujours.
 // Un paiement déjà fait compte toujours, même si la charge a été retirée depuis.
+// Une charge FIXE (loyer, internet, Canal+) compte son montant habituel, payée ou non. Une charge VARIABLE (eau, électricité) non payée
+// compte une ESTIMATION : le dernier montant payé (sinon le montant noté à la création), jusqu'à ce que la vraie facture soit saisie.
 export function chargesDuMois(etat, mois) {
   const paiements = (etat.paiementsCharges || []).filter((p) => p.mois === mois && !p.annulee)
   const lignes = []
@@ -29,7 +39,9 @@ export function chargesDuMois(etat, mois) {
     const paiement = paiements.find((p) => p.chargeId === c.id) || null
     const applique = (!c.depuis || c.depuis <= mois) && (!c.fin || c.fin >= mois)
     if (!applique && !paiement) continue
-    lignes.push({ charge: c, paiement, paye: !!paiement, prevu: c.montant, montant: paiement ? paiement.montant : c.montant, echeance: echeance(mois, c.jour) })
+    const dernier = !paiement && c.variable ? dernierPaye(etat, c.id, mois) : null
+    const prevu = dernier != null ? dernier : c.montant
+    lignes.push({ charge: c, paiement, paye: !!paiement, variable: !!c.variable, estime: dernier != null, prevu, montant: paiement ? paiement.montant : prevu, echeance: echeance(mois, c.jour) })
   }
   const somme = (l) => l.reduce((s, x) => s + x.montant, 0)
   const payees = lignes.filter((l) => l.paye), restantes = lignes.filter((l) => !l.paye)

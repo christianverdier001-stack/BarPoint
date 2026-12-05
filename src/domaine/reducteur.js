@@ -785,8 +785,8 @@ export function reducteurMetier(etat, a) {
       const existe = f.id && charges.find((c) => c.id === f.id)
       if (charges.some((c) => c.id !== f.id && !c.fin && cleTable(c.nom) === cleTable(nom))) return avecToast(etat, `« ${nom} » existe déjà dans tes charges.`, 'erreur')
       const fiche = existe
-        ? { ...existe, nom, montant, jour: jourBrut }
-        : { id: sid(a, 'c'), nom, montant, jour: jourBrut, depuis: moisDe(a.le) }
+        ? { ...existe, nom, montant, jour: jourBrut, variable: !!f.variable }
+        : { id: sid(a, 'c'), nom, montant, jour: jourBrut, variable: !!f.variable, depuis: moisDe(a.le) }
       return avecToast({ ...etat, charges: existe ? charges.map((c) => (c.id === fiche.id ? fiche : c)) : [...charges, fiche] }, existe ? `${nom} mis à jour.` : `${nom} ajoutée aux charges du mois.`, 'ok')
     }
     // On retire une charge à partir de ce mois : les mois passés et les paiements déjà notés restent dans les rapports

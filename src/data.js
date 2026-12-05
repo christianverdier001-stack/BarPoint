@@ -96,8 +96,8 @@ const maintenantDemo = new Date()
 const moisPrecedentDemo = moisCle(new Date(maintenantDemo.getFullYear(), maintenantDemo.getMonth() - 1, 1))
 export const CHARGES_DEPART = [
   { id: 'ch1', nom: 'Loyer', montant: 150000, jour: 5 },
-  { id: 'ch2', nom: 'Électricité', montant: 45000, jour: 15 },
-  { id: 'ch3', nom: 'Eau', montant: 8000, jour: 20 },
+  { id: 'ch2', nom: 'Électricité', montant: 45000, jour: 15, variable: true },
+  { id: 'ch3', nom: 'Eau', montant: 8000, jour: 20, variable: true },
   { id: 'ch4', nom: 'Internet', montant: 25000, jour: Math.min(28, maintenantDemo.getDate() + 2) },
 ]
 export const PAIEMENTS_CHARGES_DEPART = [

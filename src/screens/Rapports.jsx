@@ -215,7 +215,7 @@ export default function Rapports({ allerA, retour }) {
             <>
               <div className="flex items-baseline justify-between gap-2 py-1 text-lg"><span className="text-white/70">Bénéfice des soirées</span><span className="chiffres font-bold">{fcfa(benefice)}</span></div>
               <div className="flex items-baseline justify-between gap-2 py-1 text-lg"><span className="text-white/70">Charges du mois</span><span className="chiffres font-bold text-[#ff7b7b]">− {fcfa(avecCharges.total)}</span></div>
-              {avecCharges.reste > 0 && <div className="text-base text-white/55">dont {fcfa(avecCharges.reste)} pas encore payés (montant habituel)</div>}
+              {avecCharges.reste > 0 && <div className="text-base text-white/55">dont {fcfa(avecCharges.reste)} pas encore payés (montant habituel ou estimé)</div>}
               <div className="mt-2 flex items-baseline justify-between gap-2 border-t border-white/15 pt-2">
                 <span className="text-lg font-semibold">Résultat</span>
                 <span className={`chiffres text-2xl font-bold ${benefice - avecCharges.total >= 0 ? 'text-argent' : 'text-[#ff7b7b]'}`} data-testid="resultat-chiffre">{fcfa(benefice - avecCharges.total)}</span>
