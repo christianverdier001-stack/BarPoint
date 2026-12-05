@@ -1,5 +1,6 @@
 // Le format de sauvegarde : écrire, relire, vérifier champ par champ. Aucun accès au téléphone ici (voir donnees/).
 import { etatVide } from './etat.js'
+import { logoValide } from './logo.js'
 
 export const VERSION = 2 // 2 : identifiants uniques, soirées gardées en détail, traces. Les copies de version 1 sont acceptées et remises à niveau.
 export const instantane = (etat) => JSON.stringify({ v: VERSION, enregistre: Date.now(), etat: { ...etat, toast: null, succes: null, offre: false, attention: 0 } })
@@ -72,6 +73,7 @@ export function diagnostiquerSauvegarde(texte) {
   if (!tab(o.etat.charges)) e.charges = []
   if (!tab(o.etat.paiementsCharges)) e.paiementsCharges = []
   if (!tab(o.etat.imprevus)) e.imprevus = []
+  if (!logoValide(o.etat.logoBar ?? '')) e.logoBar = ''
   // une copie de la version 1 : ses lignes d'archive n'ont pas de détail derrière elles
   if (o.v === 1) e.archive = (o.etat.archive || []).map((x) => ({ ...x, ancienne: true }))
   return { enregistre: o.enregistre || null, etat: { ...e, toast: null, succes: null, offre: false, attention: 0, intro: false, reel: true, correction: null } }

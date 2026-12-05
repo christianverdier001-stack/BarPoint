@@ -35,6 +35,7 @@ export function etatDepart() {
     reel: false, // false = démo (rien n'est gardé), true = vrai bar (tout est gardé sur le téléphone)
     nomBar: BAR.nom,
     typeBar: BAR.type, // petite ligne sous le nom (démo)
+    logoBar: '', // le logo du bar (image réduite, texte « data: »), vide = pas de logo
     archive: [], // une ligne par jour, calculée à partir des soirées gardées (c'est ce que lisent les Rapports)
     soirees: [], // le détail complet de chaque soirée clôturée (tickets, dépenses, MoMo, caisse...)
     traces: [], // journal permanent : annulations, corrections, décisions. Jamais effacé.
@@ -85,6 +86,7 @@ export function etatVide(nomBar) {
     reel: true,
     nomBar: (nomBar || '').trim() || 'Mon bar',
     typeBar: '',
+    logoBar: '',
     archive: [],
   }
 }

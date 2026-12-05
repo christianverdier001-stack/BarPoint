@@ -10,6 +10,7 @@ const LOTS = [
   { fichier: '20261203000100_droits.sql', gestes: null },
   { fichier: '20261205000000_droits_charges.sql', gestes: ['CHARGE_ANNULER_PAIEMENT', 'CHARGE_PAYER', 'CHARGE_SAUVER', 'CHARGE_SUPPRIMER'] },
   { fichier: '20261206000000_droits_imprevus.sql', gestes: ['IMPREVU_AJOUTER', 'IMPREVU_ANNULER'] },
+  { fichier: '20261207000000_droits_logo.sql', gestes: ['LOGO_BAR'] },
 ]
 const lit = (v) => (v === null ? 'null' : `'${String(v).replace(/'/g, "''")}'`)
 const reclames = new Set(LOTS.flatMap((l) => l.gestes || []))

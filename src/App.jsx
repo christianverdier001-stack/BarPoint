@@ -64,6 +64,19 @@ function ItemNav({ id, nom, Icone, actif, calc, allerA, lateral = false }) {
   )
 }
 
+// En haut : le nom du bar quand c'est un vrai bar (inscrit), le logo BarPoint pour la démo
+function MarqueBar({ etat, allerA, hauteur }) {
+  if (!etat.reel) {
+    return <button onClick={() => allerA('accueil')} className="flex items-center rounded-lg" aria-label="BarPoint, accueil"><LogoHorizontal hauteur={hauteur} /></button>
+  }
+  return (
+    <button onClick={() => allerA('accueil')} className="flex min-w-0 items-center gap-2.5 rounded-lg text-left" aria-label={`${etat.nomBar}, accueil`} data-testid="nom-du-bar">
+      {etat.logoBar && <img src={etat.logoBar} alt="" data-testid="logo-du-bar" style={{ height: hauteur, width: hauteur }} className="shrink-0 rounded-xl bg-white/5 object-contain" />}
+      <span className={`block min-w-0 truncate font-bold leading-tight tracking-tight text-white ${hauteur > 36 ? 'text-[26px]' : 'text-[24px]'}`}>{etat.nomBar}</span>
+    </button>
+  )
+}
+
 export default function App() {
   const { etat, calc, dispatch, nuage } = useStore()
   const large = useEcranPC()
@@ -79,20 +92,21 @@ export default function App() {
       <div className="fond-app relative flex h-full w-full max-w-md flex-col overflow-hidden tablette:max-h-[900px] tablette:rounded-[44px] tablette:border tablette:border-white/10 tablette:shadow-[0_40px_120px_-20px_rgba(0,0,0,0.9)] pc:max-h-none pc:max-w-none pc:flex-row pc:rounded-none pc:border-0 pc:shadow-none">
         {/* Ordinateur (écran large) : un menu à gauche à la place de la barre du bas et de l'en-tête */}
         {large && <aside className="flex w-48 shrink-0 lg:w-60 flex-col overflow-y-auto border-r border-white/10 bg-black/25 p-4" aria-label="Navigation principale">
-          <button onClick={() => allerA('accueil')} className="flex items-center rounded-lg" aria-label="BarPoint, accueil">
-            <LogoHorizontal hauteur={40} />
-          </button>
-          <div className="mt-3 flex flex-wrap items-center gap-2 text-base text-white/55">
-            {!etat.reel && <span className="shrink-0 rounded-md border border-white/20 px-1.5 text-sm font-bold tracking-wider text-white/60">DÉMO</span>}
-            <span className="min-w-0 truncate font-semibold text-white/80">{etat.nomBar}</span>
-          </div>
+          <MarqueBar etat={etat} allerA={allerA} hauteur={40} />
+          {!etat.reel && (
+            <div className="mt-3 flex flex-wrap items-center gap-2 text-base text-white/55">
+              <span className="shrink-0 rounded-md border border-white/20 px-1.5 text-sm font-bold tracking-wider text-white/60">DÉMO</span>
+              <span className="min-w-0 truncate font-semibold text-white/80">{etat.nomBar}</span>
+            </div>
+          )}
           {etat.typeBar && <div className="text-sm text-white/45">{etat.typeBar}</div>}
           <div className="mt-2"><Pastille nuage={nuage} onClick={() => allerA('compte')} /></div>
           <nav className="mt-5 flex flex-col gap-1" aria-label="Menu latéral">
             {ONGLETS.map(({ id, nom, Icone }) => <ItemNav key={id} id={id} nom={nom} Icone={Icone} actif={onglet === id} calc={calc} allerA={allerA} lateral />)}
             <div className="my-2 border-t border-white/10" />
             <button onClick={() => allerA('rapports')} aria-current={ecran === 'rapports' ? 'page' : undefined} className={`flex min-h-11 items-center gap-3 rounded-xl px-3 text-left text-lg font-semibold transition ${ecran === 'rapports' ? 'bg-braise/15 text-braise' : 'text-white/60 hover:bg-white/5'}`}><span className="w-6 text-center text-xl">📊</span> Rapports</button>
-            <button onClick={() => allerA('menu')} aria-current={ecran === 'menu' ? 'page' : undefined} className={`flex min-h-11 items-center gap-3 rounded-xl px-3 text-left text-lg font-semibold transition ${SOUS_MENU.includes(ecran) && ecran !== 'rapports' || ecran === 'menu' ? 'bg-braise/15 text-braise' : 'text-white/60 hover:bg-white/5'}`}><span className="w-6 text-center text-xl"><IconeMenu /></span> Menu</button>
+            <button onClick={() => allerA('menu')} aria-current={ecran === 'menu' ? 'page' : undefined} className={`flex min-h-11 items-center gap-3 rounded-xl px-3 text-left text-lg font-semibold transition ${SOUS_MENU.includes(ecran) && ecran !== 'rapports' && ecran !== 'reglages' || ecran === 'menu' ? 'bg-braise/15 text-braise' : 'text-white/60 hover:bg-white/5'}`}><span className="w-6 text-center text-xl"><IconeMenu /></span> Menu</button>
+            <button onClick={() => allerA('reglages')} aria-current={ecran === 'reglages' ? 'page' : undefined} className={`flex min-h-11 items-center gap-3 rounded-xl px-3 text-left text-lg font-semibold transition ${ecran === 'reglages' ? 'bg-braise/15 text-braise' : 'text-white/60 hover:bg-white/5'}`}><span className="w-6 text-center text-xl" aria-hidden="true">⚙️</span> Paramètres</button>
           </nav>
           {!etat.reel ? <button onClick={() => dispatch({ type: 'OUVRIR_OFFRE' })} className="btn-braise brille mt-auto min-h-11 rounded-full px-4 text-lg font-bold active:scale-95">Je veux ça</button> : <div className="mt-auto" />}
         </aside>}
@@ -100,10 +114,8 @@ export default function App() {
         <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
         {!large && <header className="shrink-0 px-4 pb-2 pt-3">
           <div className="flex items-center justify-between gap-2">
-            <button onClick={() => allerA('accueil')} className="flex items-center rounded-lg" aria-label="BarPoint, accueil">
-              <LogoHorizontal hauteur={32} />
-            </button>
-            <div className="flex items-center gap-2">
+            <MarqueBar etat={etat} allerA={allerA} hauteur={32} />
+            <div className="flex shrink-0 items-center gap-2">
               {!etat.reel && (
                 <button onClick={() => dispatch({ type: 'OUVRIR_OFFRE' })} className="btn-braise brille min-h-10 shrink-0 rounded-full px-4 text-lg font-bold active:scale-95">
                   Je veux ça
@@ -116,7 +128,7 @@ export default function App() {
           </div>
           <div className="mt-0.5 flex items-center gap-2 text-base text-white/55">
             {!etat.reel && <span className="shrink-0 rounded-md border border-white/20 px-1.5 text-sm font-bold tracking-wider text-white/60">DÉMO</span>}
-            <span className="truncate font-semibold text-white/75">{etat.nomBar}</span>
+            {!etat.reel && <span className="truncate font-semibold text-white/75">{etat.nomBar}</span>}
             <Pastille nuage={nuage} onClick={() => allerA('compte')} />
           </div>
           {etat.typeBar && <div className="text-sm text-white/45">{etat.typeBar}</div>}

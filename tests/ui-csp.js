@@ -24,7 +24,7 @@ const T = (nom, ok, info = '') => { res.push({ nom, ok }); console.log(`${ok ? '
   const ecrans = ['Équipe', 'Stock', 'Point du Soir', 'Caisse', 'Accueil']
   for (const e of ecrans) { await page.getByRole('navigation', { name: 'Menu principal' }).getByRole('button', { name: e }).click(); await page.waitForTimeout(250) }
   await page.getByRole('button', { name: 'Menu', exact: true }).click(); await page.waitForTimeout(250)
-  for (const e of ['Ardoise', 'Personnel', 'Fournisseurs', 'Mobile Money', 'Dépenses du jour', 'Charges du mois', 'Promotions', 'Rapports', 'Réglages', 'Sauvegarde']) {
+  for (const e of ['Ardoise', 'Personnel', 'Fournisseurs', 'Mobile Money', 'Dépenses du jour', 'Charges du mois', 'Promotions', 'Rapports', 'Paramètres', 'Sauvegarde']) {
     const l = page.getByText(e, { exact: false }).first(); if (await l.count()) { await l.click().catch(() => {}); await page.waitForTimeout(250); await page.getByRole('button', { name: /Menu|Retour/ }).first().click().catch(() => {}); await page.waitForTimeout(150) }
   }
   await page.getByRole('button', { name: 'Menu', exact: true }).click().catch(() => {})

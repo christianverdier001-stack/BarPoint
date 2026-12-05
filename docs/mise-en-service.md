@@ -41,6 +41,8 @@ Menu, **Charges du mois**. Le gérant y met ses charges fixes (nom, montant habi
 
 **Imprévus du mois** (une dépense d'un seul mois : panne, réparation, amende) : même principe, avec la migration `20261206000000_droits_imprevus.sql` (2 gestes : `IMPREVU_AJOUTER`, `IMPREVU_ANNULER`). Vérification : Database, Migrations doit lister `20261206000000`. Les imprévus se saisissent dans Menu, Charges du mois, rubrique « Imprévus du mois », et sont retirés du bénéfice du mois dans Rapports.
 
+**Logo du bar** (Paramètres, « Logo du bar ») : migration `20261207000000_droits_logo.sql` (1 geste : `LOGO_BAR`). Vérification : Database, Migrations doit lister `20261207000000`. Tant qu'elle n'est pas jouée, un bar en ligne voit son logo refusé par la base ; le logo reste alors seulement sur ce téléphone. L'image est réduite sur le téléphone (320 pixels au plus, moins de 120 000 caractères) avant d'être gardée.
+
 ## 3. Données de test
 
 Les tests créent de vrais comptes (`test-barpoint-…@gmail.com`) et de vrais bars. Pour tout nettoyer, dans **SQL Editor** de Supabase :

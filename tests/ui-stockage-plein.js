@@ -10,6 +10,6 @@ await page.getByRole('navigation',{name:'Menu principal'}).getByRole('button',{n
 await page.getByText('Mariam').first().click(); await page.waitForTimeout(200)
 await page.locator('li',{hasText:'Table 4'}).first().getByRole('button',{name:'Annuler la commande'}).click(); await page.waitForTimeout(300)
 await page.getByRole('button',{name:'Erreur de saisie'}).click().catch(()=>{}); await page.getByRole('button',{name:/Oui, annuler/}).first().click().catch(()=>{}); await page.waitForTimeout(400)
-await page.getByRole('button',{name:'BarPoint'}).click(); await page.waitForTimeout(400)
+await page.getByTestId('nom-du-bar').click(); await page.waitForTimeout(400)
 t=await page.locator('body').innerText(); console.log('après écriture refusée :', /ne garde plus/.test(t)?'OK alerte affichée':'ECHEC pas d’alerte')
 await b.close()})()

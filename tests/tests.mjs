@@ -575,6 +575,26 @@ const payer = (e, who, lignes, pay = 'especes', extra = {}) => { e = prise(e, wh
   const mm = (x) => JSON.stringify(calculer(x).caisse ?? null)
   T('I12', 'Un imprévu ne bouge pas le tiroir', 'caisse identique avec et sans imprévu', String(mm(e) === mm(base)), mm(e) === mm(base))
 }
+// ---- Logo du bar ----
+{
+  const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='
+  let e = etatVide('Bar L')
+  T('L1', 'Un vrai bar démarre sans logo ; la démo aussi', 'vide', `"${e.logoBar}" / "${etatDepart().logoBar}"`, e.logoBar === '' && etatDepart().logoBar === '')
+  e = run(e, { type: 'LOGO_BAR', logo: PNG })
+  T('L2', 'Un logo (petite image) s’enregistre', 'logo gardé', String(e.logoBar === PNG), e.logoBar === PNG)
+  const refus = [run(e, { type: 'LOGO_BAR', logo: 'http://exemple.com/x.png' }), run(e, { type: 'LOGO_BAR', logo: 'data:text/html;base64,PHNjcmlwdD4=' }), run(e, { type: 'LOGO_BAR', logo: 'data:image/svg+xml;base64,PHN2Zz4=' }), run(e, { type: 'LOGO_BAR', logo: 'data:image/png;base64,' + 'A'.repeat(130000) }), run(e, { type: 'LOGO_BAR', logo: 12 })]
+  T('L3', 'Refusés : une adresse web, du HTML, du SVG (peut contenir du code), une image trop lourde, un nombre', '5 refus, logo inchangé', refus.map((x) => x.logoBar === PNG && x.toast?.ton === 'erreur').join(','), refus.every((x) => x.logoBar === PNG && x.toast?.ton === 'erreur'))
+  const sans = run(e, { type: 'LOGO_BAR', logo: '' })
+  T('L4', 'Retirer le logo : vide', 'vide', `"${sans.logoBar}"`, sans.logoBar === '')
+  const relu = lireSauvegarde(exporterSauvegarde(e))
+  T('L5', 'Une sauvegarde garde le logo', 'logo gardé', String(relu?.etat?.logoBar === PNG), relu?.etat?.logoBar === PNG)
+  const vieux = JSON.parse(exporterSauvegarde(e)); delete vieux.etat.logoBar
+  const rv = lireSauvegarde(JSON.stringify(vieux))
+  T('L6', 'Une ancienne sauvegarde, sans logo, se relit sans logo', 'vide', `"${rv?.etat?.logoBar}"`, rv?.etat?.logoBar === '')
+  const piege = JSON.parse(exporterSauvegarde(e)); piege.etat.logoBar = 'javascript:alert(1)'
+  const rp = lireSauvegarde(JSON.stringify(piege))
+  T('L7', 'Une sauvegarde piégée (logo qui n’est pas une image) est relue sans logo', 'vide', `"${rp?.etat?.logoBar}"`, rp?.etat?.logoBar === '')
+}
 // ---- Copie automatique : fréquences et échéances ----
 {
   const h = (j, hh = 10) => new Date(2026, 5, j, hh, 0, 0).getTime()

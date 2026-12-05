@@ -5,6 +5,7 @@ import { PLAFOND, estFeminin, posteValide, ajouterTraces, annulerCaisseLiee, app
 import { calculer } from './calcul.js'
 import { GELEES, toucheLeTiroir } from './droits.js'
 import { cleTable, fcfa, isoJour, libelleJour } from '../utils'
+import { logoValide } from './logo.js'
 import { ligneCharge, libelleMois, moisAvantCle, moisDe, moisValide } from './charges.js'
 import { OUVRENT_SOIREE, jourActivite } from './coupure.js'
 import { COURBE_DEPART, DEPART, PAIEMENTS } from '../data'
@@ -990,6 +991,12 @@ export function reducteurMetier(etat, a) {
     case 'NOM_BAR': {
       const nom = (a.nom || '').trim()
       return nom ? avecToast({ ...etat, nomBar: nom.slice(0, 40) }, 'Nom enregistré.', 'ok') : etat
+    }
+    // Le logo du bar : une petite image (déjà réduite par l'écran). Vide = on retire le logo.
+    case 'LOGO_BAR': {
+      const logo = a.logo == null ? '' : a.logo
+      if (!logoValide(logo)) return avecToast(etat, 'Cette image ne peut pas servir de logo (trop lourde ou pas une image).', 'erreur')
+      return avecToast({ ...etat, logoBar: logo }, logo ? 'Logo enregistré.' : 'Logo retiré.', 'ok')
     }
     case 'COPIE_FAITE':
       return { ...etat, derniereCopie: a.le }

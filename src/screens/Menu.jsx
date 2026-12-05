@@ -24,7 +24,7 @@ export default function Menu({ allerA }) {
     ['Rapports', 'Plusieurs jours, pour le comptable', () => allerA('rapports'), '📊'],
     ...(etat.reel ? [['Soirées passées', etat.soirees.length ? `${etat.soirees.length} gardée${etat.soirees.length > 1 ? 's' : ''} en détail · ${etat.traces.length} trace${etat.traces.length > 1 ? 's' : ''}` : 'Le détail de chaque soirée et les corrections', () => allerA('historique'), '🗂️']] : []),
     ...(!dejaInstallee() && modeInstallation() ? [['Installer l’application', 'Une icône sur ton écran, même sans réseau', reproposer, '📲']] : []),
-    ['Réglages', "Alertes, moyens de paiement", () => allerA('reglages'), '⚙️'],
+    ['Paramètres', 'Mon bar, compte, alertes, paiements', () => allerA('reglages'), '⚙️'],
     etat.reel
       ? ['Une question ? Écrire sur WhatsApp', 'Une réponse directement, sur WhatsApp', () => window.open(lienQuestion(etat.nomBar), '_blank', 'noopener'), '💬']
       : ['Je veux BarPoint dans mon bar', 'Être rappelé sur WhatsApp', () => dispatch({ type: 'OUVRIR_OFFRE' }), '🍺'],
