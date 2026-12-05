@@ -23,10 +23,38 @@ export function echeance(cle, jour) {
 }
 const debutDuJour = (t) => { const d = new Date(t); return new Date(d.getFullYear(), d.getMonth(), d.getDate()) }
 
-// Le dernier montant réellement payé pour une charge, avant ce mois (null si jamais payée)
+const somme = (l, k) => l.reduce((t, x) => t + x[k], 0)
+
+// Ce qui a été payé pour une charge, un mois (plusieurs paiements possibles : le propriétaire peut payer une partie, puis le reste),
+// et ce qui est dû : le montant noté sur le dernier paiement (« du »), sinon, pour un ancien paiement sans « du », ce qui a été payé
+// (il comptait comme payé en entier), sinon le montant prévu.
+function bilan(paiements, prevu) {
+  const actifs = [...paiements].sort((x, y) => x.le - y.le)
+  const payeSomme = somme(actifs, 'montant')
+  const avecDu = actifs.filter((p) => p.du > 0)
+  const du = avecDu.length ? avecDu[avecDu.length - 1].du : actifs.length ? payeSomme : prevu
+  return { actifs, payeSomme, du, duConnu: avecDu.length > 0 || actifs.length > 0 }
+}
+
+// Le dernier montant réellement dû et payé pour une charge, avant ce mois (null si jamais payée)
 function dernierPaye(etat, chargeId, mois) {
   const avant = (etat.paiementsCharges || []).filter((p) => p.chargeId === chargeId && !p.annulee && p.mois < mois)
-  return avant.length ? avant.reduce((a, b) => (b.mois > a.mois ? b : a)).montant : null
+  if (!avant.length) return null
+  const dernierMois = avant.reduce((a, b) => (b.mois > a.mois ? b : a)).mois
+  const b = bilan(avant.filter((p) => p.mois === dernierMois), 0)
+  return Math.max(b.du, b.payeSomme)
+}
+
+// Une ligne : une charge pour un mois. Cherchée aussi par le geste CHARGE_PAYER (pour savoir ce qu'il reste à payer).
+export function ligneCharge(etat, c, mois) {
+  const paiements = (etat.paiementsCharges || []).filter((p) => p.mois === mois && p.chargeId === c.id && !p.annulee)
+  const dernier = !paiements.length && c.variable ? dernierPaye(etat, c.id, mois) : null
+  const prevu = dernier != null ? dernier : c.montant
+  const b = bilan(paiements, prevu)
+  const montant = Math.max(b.du, b.payeSomme) // ce que la charge coûte ce mois-ci
+  const reste = Math.max(0, b.du - b.payeSomme)
+  const paye = paiements.length > 0 && reste === 0
+  return { charge: c, paiements: b.actifs, paiement: b.actifs[b.actifs.length - 1] || null, paye, partiel: paiements.length > 0 && !paye, variable: !!c.variable, estime: dernier != null, prevu, du: b.du, dejaPaye: b.payeSomme, reste, montant, echeance: echeance(mois, c.jour) }
 }
 
 // Ce que le bar doit (ou a payé) pour un mois : une ligne par charge qui s'applique à ce mois.
@@ -34,24 +62,20 @@ function dernierPaye(etat, chargeId, mois) {
 // Un paiement déjà fait compte toujours, même si la charge a été retirée depuis.
 // Une charge FIXE (loyer, internet, Canal+) compte son montant habituel, payée ou non. Une charge VARIABLE (eau, électricité) non payée
 // compte une ESTIMATION : le dernier montant payé (sinon le montant noté à la création), jusqu'à ce que la vraie facture soit saisie.
+// Payée en plusieurs fois : « payé » = la somme des paiements, « reste » = ce qu'il manque encore.
 export function chargesDuMois(etat, mois) {
-  const paiements = (etat.paiementsCharges || []).filter((p) => p.mois === mois && !p.annulee)
   const lignes = []
   for (const c of etat.charges || []) {
-    const paiement = paiements.find((p) => p.chargeId === c.id) || null
+    const l = ligneCharge(etat, c, mois)
     const applique = (!c.depuis || c.depuis <= mois) && (!c.fin || c.fin >= mois)
-    if (!applique && !paiement) continue
-    const dernier = !paiement && c.variable ? dernierPaye(etat, c.id, mois) : null
-    const prevu = dernier != null ? dernier : c.montant
-    lignes.push({ charge: c, paiement, paye: !!paiement, variable: !!c.variable, estime: dernier != null, prevu, montant: paiement ? paiement.montant : prevu, echeance: echeance(mois, c.jour) })
+    if (!applique && !l.paiement) continue
+    lignes.push(l)
   }
   const imprevus = (etat.imprevus || []).filter((i) => i.mois === mois && !i.annulee).sort((x, y) => y.le - x.le)
   const totalImprevus = imprevus.reduce((t, i) => t + i.montant, 0)
-  const somme = (l) => l.reduce((s, x) => s + x.montant, 0)
-  const payees = lignes.filter((l) => l.paye), restantes = lignes.filter((l) => !l.paye)
-  const total = somme(lignes)
+  const total = somme(lignes, 'montant')
   // total = les charges seules ; tout = charges + imprévus (ce qu'on retire du bénéfice du mois)
-  return { mois, lignes, total, paye: somme(payees), reste: somme(restantes), nbAPayer: restantes.length, imprevus, totalImprevus, tout: total + totalImprevus }
+  return { mois, lignes, total, paye: somme(lignes, 'dejaPaye'), reste: somme(lignes, 'reste'), nbAPayer: lignes.filter((l) => !l.paye).length, imprevus, totalImprevus, tout: total + totalImprevus }
 }
 
 // Les charges de CE mois à ne pas oublier : pas encore payées, et l'échéance est dans `avance` jours ou déjà passée.

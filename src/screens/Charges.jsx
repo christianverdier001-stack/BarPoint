@@ -72,18 +72,25 @@ function ChargeForm({ charge, existantes, onFermer }) {
   )
 }
 
-// ---- Une charge, pour un mois : marquer payée, corriger, annuler, modifier, retirer ----
+// ---- Une charge, pour un mois : payer (tout ou une partie), retirer un paiement, modifier, retirer la charge ----
 function Detail({ ligne, mois, existantes, onFermer }) {
   const { dispatch } = useStore()
-  const { charge, paiement } = ligne
-  const [montant, setMontant] = useState(String(paiement ? paiement.montant : charge.montant))
+  const { charge, paiements } = ligne
+  const [facture, setFacture] = useState(String(ligne.du)) // variable : la vraie facture du mois
+  const [montant, setMontant] = useState(String(ligne.reste))
+  const [touche, setTouche] = useState(false) // le montant « je paie maintenant » est suivi tant qu'on n'y touche pas
   const [vue, setVue] = useState('payer') // payer | modifier | retirer
+  const du = ligne.variable ? num(facture) : ligne.du
+  const resteApres = Math.max(0, du - ligne.dejaPaye)
   const valeur = num(montant)
+  const changerFacture = (v) => { setFacture(v); if (!touche) setMontant(String(Math.max(0, num(v) - ligne.dejaPaye))) }
   const payer = () => {
-    if (!valeur) return dispatch({ type: 'TOAST', texte: 'Écris le montant payé.', ton: 'erreur' })
-    dispatch({ type: 'CHARGE_PAYER', chargeId: charge.id, mois, montant: valeur, heure: heureMaintenant() })
+    if (ligne.variable && !num(facture)) return dispatch({ type: 'TOAST', texte: 'Écris le montant de la facture.', ton: 'erreur' })
+    if (!valeur) return dispatch({ type: 'TOAST', texte: 'Écris le montant que tu paies maintenant.', ton: 'erreur' })
+    dispatch({ type: 'CHARGE_PAYER', chargeId: charge.id, mois, montant: valeur, ...(ligne.variable ? { du: num(facture) } : {}), heure: heureMaintenant() })
     onFermer()
   }
+  const retirerPaiement = (p) => { dispatch({ type: 'CHARGE_ANNULER_PAIEMENT', id: p.id, motif: 'Paiement retiré (erreur ou pas encore payé)', heure: heureMaintenant() }); onFermer() }
   if (vue === 'modifier') return <ChargeForm charge={charge} existantes={existantes} onFermer={onFermer} />
   if (vue === 'retirer') {
     return (
@@ -94,15 +101,42 @@ function Detail({ ligne, mois, existantes, onFermer }) {
       </Feuille>
     )
   }
+  const etat = ligne.paye ? 'payé en entier' : ligne.partiel ? `payé ${fcfa(ligne.dejaPaye)} sur ${fcfa(ligne.du)}, il reste ${fcfa(ligne.reste)}` : ligne.echeance ? `à payer avant le ${ligne.echeance.getDate()}` : 'à payer'
   return (
     <Feuille titre={charge.nom} onFermer={onFermer}>
-      <p className="text-lg text-white/70">{cap(libelleMois(mois))}{paiement ? ` · payé le ${jourCourt(paiement.le)}` : ligne.echeance ? ` · à payer avant le ${ligne.echeance.getDate()}` : ''}</p>
-      <div className="mt-3"><ChampMontant id="charge-paye" label={paiement ? 'Montant payé' : ligne.variable ? 'Montant de la facture' : 'Montant payé ce mois-ci'} valeur={montant} set={setMontant} /></div>
-      {!paiement && ligne.variable && <p className="mt-1 text-base text-white/55">{ligne.estime ? `Estimation d’après le dernier paiement : ${fcfa(ligne.prevu)}.` : `Montant noté : ${fcfa(charge.montant)}.`} Écris la vraie facture.</p>}
-      {!paiement && !ligne.variable && charge.montant !== valeur && valeur > 0 && <p className="mt-1 text-base text-white/55">Le montant habituel est {fcfa(charge.montant)}.</p>}
-      <Bouton brille className="mt-4" onClick={payer} disabled={paiement && valeur === paiement.montant} style={paiement && valeur === paiement.montant ? { opacity: 0.45 } : undefined}>{paiement ? 'Corriger le montant' : 'Marquer comme payé'}</Bouton>
-      {paiement && <Bouton variante="neutre" className="mt-2" onClick={() => { dispatch({ type: 'CHARGE_ANNULER_PAIEMENT', id: paiement.id, motif: 'Marqué non payé (erreur ou pas encore payé)', heure: heureMaintenant() }); onFermer() }}>Marquer comme non payé</Bouton>}
-      {paiement && <p className="mt-1 text-base text-white/55">Pour corriger une erreur. L’ancien paiement reste écrit dans l’historique.</p>}
+      <p className="text-lg text-white/70">{cap(libelleMois(mois))} · {etat}</p>
+
+      {paiements.length > 0 && (
+        <div className="mt-3" data-testid="paiements-charge">
+          <div className="text-lg font-semibold text-white/75">{paiements.length > 1 || !ligne.paye ? 'Déjà payé' : 'Payé'}</div>
+          {paiements.length === 1 && ligne.paye ? (
+            <p className="mt-1 text-lg text-white/85"><b className="chiffres">{fcfa(paiements[0].montant)}</b> le {jourCourt(paiements[0].le)}</p>
+          ) : (
+            <ul className="mt-1 flex flex-col gap-1">
+              {paiements.map((p) => (
+                <li key={p.id} className="flex items-center justify-between gap-2 text-lg text-white/85">
+                  <span><b className="chiffres">{fcfa(p.montant)}</b> le {jourCourt(p.le)}</span>
+                  <button onClick={() => retirerPaiement(p)} aria-label={`Retirer le paiement de ${fcfa(p.montant)}`} className="min-h-10 rounded-xl px-3 text-base font-semibold text-white/60 underline">Retirer</button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+
+      {!ligne.paye ? (
+        <>
+          {ligne.variable && <div className="mt-3"><ChampMontant id="charge-facture" label="Montant de la facture" valeur={facture} set={changerFacture} /></div>}
+          {ligne.variable && !paiements.length && <p className="mt-1 text-base text-white/55">{ligne.estime ? `Estimation d’après le dernier paiement : ${fcfa(ligne.prevu)}.` : `Montant noté : ${fcfa(charge.montant)}.`} Écris la vraie facture.</p>}
+          {!ligne.variable && <p className="mt-3 text-lg text-white/70">À payer ce mois-ci : <b className="chiffres text-white/90">{fcfa(ligne.du)}</b></p>}
+          <div className="mt-3"><ChampMontant id="charge-paye" label="Je paie maintenant" valeur={montant} set={(v) => { setTouche(true); setMontant(v) }} /></div>
+          {valeur > 0 && valeur < resteApres && <p className="mt-1 text-base text-white/55">Paiement d’une partie : il restera <b className="chiffres text-white/80">{fcfa(resteApres - valeur)}</b> à payer.</p>}
+          <Bouton brille className="mt-4" onClick={payer}>{valeur > 0 && valeur < resteApres ? 'Enregistrer ce paiement' : 'Marquer comme payé'}</Bouton>
+        </>
+      ) : (
+        paiements.length === 1 && <Bouton variante="neutre" className="mt-4" onClick={() => retirerPaiement(paiements[0])}>Marquer comme non payé</Bouton>
+      )}
+      {paiements.length > 0 && <p className="mt-1 text-base text-white/55">Pour corriger une erreur. Le paiement retiré reste écrit dans l’historique.</p>}
       <div className="mt-4 grid grid-cols-2 gap-2">
         <Bouton variante="neutre" onClick={() => setVue('modifier')}>Modifier la charge</Bouton>
         <Bouton variante="fantome" onClick={() => setVue('retirer')}>Retirer</Bouton>
@@ -167,12 +201,11 @@ export default function Charges({ allerA }) {
   const tout = d.lignes.length > 0 && d.nbAPayer === 0
   const statut = (l) => {
     if (l.paye) return <Puce ton="argent">Payé</Puce>
+    if (l.partiel) return <Puce ton="braise">Partiel</Puce>
     if (mois < courant) return <Puce ton="alerte">Pas noté payé</Puce>
     if (l.echeance && l.echeance.getTime() < auj) return <Puce ton="alerte">En retard</Puce>
     return <Puce ton="braise">À payer</Puce>
   }
-  // une charge FIXE pas encore payée se marque payée d'un seul geste (montant connu) ; une charge variable demande la facture
-  const rapide = (l) => !l.paye && !l.variable && mois <= courant
   const imprevuOuvert = feuille && feuille.imprevu ? d.imprevus.find((i) => i.id === feuille.imprevu) : null
   const ligneOuverte = feuille && feuille.id ? d.lignes.find((l) => l.charge.id === feuille.id) : null
 
@@ -205,19 +238,22 @@ export default function Charges({ allerA }) {
       ) : (
         <ul className="cascade mt-3 flex flex-col gap-2">
           {d.lignes.map((l) => (
-            <li key={l.charge.id} className="carte cliquable group !p-3">
-              <button onClick={() => setFeuille({ id: l.charge.id })} className="flex w-full min-w-0 items-center gap-3 text-left" aria-label={`${l.charge.nom}, ${fcfa(l.montant)}, ${l.paye ? 'payé' : 'à payer'}`}>
-                <div className="min-w-0 flex-1">
-                  <div className="truncate text-xl font-bold">{l.charge.nom}</div>
-                  <div className="chiffres text-2xl font-bold text-white/90">{l.estime ? '≈ ' : ''}{fcfa(l.montant)}</div>
-                  <div className="text-base text-white/55">{l.paye ? `Payé le ${jourCourt(l.paiement.le)}` : `${l.echeance ? `À payer avant le ${l.echeance.getDate()}` : 'Pas de jour fixé'}${l.variable ? ' · facture variable' : ''}`}</div>
-                </div>
-                {statut(l)}
-                <Fleche />
+            <li key={l.charge.id} className="carte cliquable group flex items-center gap-2 !p-3">
+              <button onClick={() => setFeuille({ id: l.charge.id })} className="min-w-0 flex-1 text-left" aria-label={`${l.charge.nom}, ${fcfa(l.montant)}, ${l.paye ? 'payé' : l.partiel ? 'partiellement payé' : 'à payer'}`}>
+                <div className="truncate text-xl font-bold">{l.charge.nom}</div>
+                <div className="chiffres text-2xl font-bold text-white/90">{l.estime ? '≈ ' : ''}{fcfa(l.montant)}</div>
+                <div className="text-base text-white/55">{l.paye ? `Payé le ${jourCourt(l.paiement.le)}` : l.partiel ? `Payé ${fcfa(l.dejaPaye)} · reste ${fcfa(l.reste)}` : `${l.echeance ? `À payer avant le ${l.echeance.getDate()}` : 'Pas de jour fixé'}${l.variable ? ' · facture variable' : ''}`}</div>
               </button>
-              {rapide(l) && (
-                <button onClick={() => dispatch({ type: 'CHARGE_PAYER', chargeId: l.charge.id, mois, montant: l.montant, heure: heureMaintenant() })} aria-label={`Marquer ${l.charge.nom} comme payé`} className="btn-verre mt-2 min-h-11 w-full rounded-2xl px-3 text-lg font-bold active:scale-95">J’ai payé {fcfa(l.montant)}</button>
-              )}
+              <div className="flex shrink-0 flex-col items-end gap-1.5">
+                <button onClick={() => setFeuille({ id: l.charge.id })} tabIndex={-1} aria-hidden="true" className="flex items-center gap-1">{statut(l)}{l.paye && <Fleche />}</button>
+                {!l.paye && (
+                  <button
+                    onClick={() => (l.variable || l.partiel ? setFeuille({ id: l.charge.id }) : dispatch({ type: 'CHARGE_PAYER', chargeId: l.charge.id, mois, montant: l.reste, heure: heureMaintenant() }))}
+                    aria-label={`Payer ${l.charge.nom}`}
+                    className="btn-argent min-h-10 rounded-xl px-4 text-lg font-bold active:scale-95"
+                  >Payer</button>
+                )}
+              </div>
             </li>
           ))}
         </ul>

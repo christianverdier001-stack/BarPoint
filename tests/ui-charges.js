@@ -28,25 +28,31 @@ const nbDe = (t, re) => { const m = t.replace(/\s/g, '').match(re); return m ? N
     T(`${nom} : le loyer est payé, internet à payer`, /Loyer.*, payé$/.test(await ligne('Loyer').getAttribute('aria-label')) && /Internet.*à payer$/.test(await ligne('Internet').getAttribute('aria-label')))
     const r0 = await reste()
     T(`${nom} : « Reste à payer » = électricité (estimée d'après le mois dernier, 47 500) + eau + internet = 80 500`, r0 === 80500, String(r0))
-    T(`${nom} : l'électricité (variable) montre « ≈ » et n'a pas de bouton « Payé » rapide`, /≈/.test(await ligne('Électricité').innerText()) && (await p.getByRole('button', { name: 'Marquer Électricité comme payé' }).count()) === 0 && /facture variable/.test(await ligne('Électricité').innerText()))
-    T(`${nom} : internet (fixe) a un bouton « ✓ Payé » en un geste`, (await p.getByRole('button', { name: 'Marquer Internet comme payé' }).count()) === 1)
+    T(`${nom} : l'électricité (variable) montre « ≈ » et « facture variable »`, /≈/.test(await ligne('Électricité').innerText()) && /facture variable/.test(await ligne('Électricité').innerText()))
+    T(`${nom} : chaque ligne à payer a un bouton « Payer » sous son statut « À payer » (Internet, Électricité, Eau), pas le loyer payé`, (await Promise.all(['Internet', 'Électricité', 'Eau'].map((n) => p.getByRole('button', { name: `Payer ${n}`, exact: true }).count()))).every((c) => c === 1) && (await p.getByRole('button', { name: 'Payer Loyer', exact: true }).count()) === 0)
 
     // ---- payer : une charge fixe d'un seul geste ----
-    await p.getByRole('button', { name: 'Marquer Internet comme payé' }).click(); await p.waitForTimeout(400)
-    T(`${nom} : un seul geste : Internet est payé 25 000, le reste baisse d'autant`, /Internet.*, payé$/.test(await ligne('Internet').getAttribute('aria-label')) && (await reste()) === r0 - 25000 && (await p.getByRole('button', { name: 'Marquer Internet comme payé' }).count()) === 0, String(await reste()))
+    await p.getByRole('button', { name: 'Payer Internet' }).click(); await p.waitForTimeout(400)
+    T(`${nom} : un seul geste : Internet est payé 25 000, le reste baisse d'autant`, /Internet.*, payé$/.test(await ligne('Internet').getAttribute('aria-label')) && (await reste()) === r0 - 25000 && (await p.getByRole('button', { name: 'Payer Internet' }).count()) === 0, String(await reste()))
     // ---- le variable demande la facture : la fenêtre propose l'estimation ----
     await ligne('Eau').click(); await p.waitForTimeout(300)
     T(`${nom} : pour l'eau (variable), la fenêtre demande la facture et rappelle l'estimation`, /Montant de la facture/.test(await corps()) && /Estimation d.après le dernier paiement/.test(await corps()))
-    await p.locator('#charge-paye').fill('9 400'); await p.getByRole('button', { name: 'Marquer comme payé' }).click(); await p.waitForTimeout(400)
+    await p.locator('#charge-facture').fill('9 400')
+    T(`${nom} : le montant « Je paie maintenant » suit la facture (9 400)`, (await p.locator('#charge-paye').inputValue()).replace(/\D/g, '') === '9400')
+    await p.getByRole('button', { name: 'Marquer comme payé' }).click(); await p.waitForTimeout(400)
     T(`${nom} : l'eau est payée avec la vraie facture (9 400), plus d'estimation`, /9\s?400/.test(await ligne('Eau').innerText()) && !/≈/.test(await ligne('Eau').innerText()))
 
     // ---- corriger le montant (l'électricité change chaque mois) ----
-    await ligne('Électricité').click(); await p.waitForTimeout(300)
-    await p.locator('#charge-paye').fill('52 300'); await p.getByRole('button', { name: 'Marquer comme payé' }).click(); await p.waitForTimeout(400)
+    await p.getByRole('button', { name: 'Payer Électricité', exact: true }).click(); await p.waitForTimeout(300)
+    T(`${nom} : « Payer » sur l'électricité ouvre la fenêtre de la facture`, (await p.locator('#charge-facture').count()) === 1)
+    await p.locator('#charge-facture').fill('52 300'); await p.getByRole('button', { name: 'Marquer comme payé' }).click(); await p.waitForTimeout(400)
     T(`${nom} : l'électricité payée 52 300 (autre que l'habituel)`, /52\s?300/.test(await ligne('Électricité').innerText()) && /payé$/.test(await ligne('Électricité').getAttribute('aria-label')))
+    // erreur de facture : on retire le paiement, puis on le note de nouveau avec le bon montant
     await ligne('Électricité').click(); await p.waitForTimeout(300)
-    await p.locator('#charge-paye').fill('54 000'); await p.getByRole('button', { name: 'Corriger le montant' }).click(); await p.waitForTimeout(400)
-    T(`${nom} : corriger le montant payé (54 000)`, /54\s?000/.test(await ligne('Électricité').innerText()))
+    await p.getByRole('button', { name: 'Marquer comme non payé' }).click(); await p.waitForTimeout(400)
+    await p.getByRole('button', { name: 'Payer Électricité', exact: true }).click(); await p.waitForTimeout(300)
+    await p.locator('#charge-facture').fill('54 000'); await p.getByRole('button', { name: 'Marquer comme payé' }).click(); await p.waitForTimeout(400)
+    T(`${nom} : corriger la facture (retirer puis re-noter : 54 000)`, /54\s?000/.test(await ligne('Électricité').innerText()) && /payé$/.test(await ligne('Électricité').getAttribute('aria-label')))
 
     // ---- une erreur : « Marquer comme non payé », en un geste ----
     await ligne('Internet').click(); await p.waitForTimeout(300)
@@ -54,7 +60,28 @@ const nbDe = (t, re) => { const m = t.replace(/\s/g, '').match(re); return m ? N
     const r1 = await reste()
     await p.getByRole('button', { name: 'Marquer comme non payé' }).click(); await p.waitForTimeout(400)
     T(`${nom} : un seul geste : Internet redevient « à payer », le reste remonte de 25 000`, /Internet.*à payer$/.test(await ligne('Internet').getAttribute('aria-label')) && (await reste()) === r1 + 25000, String(await reste()))
-    T(`${nom} : et le bouton « ✓ Payé » rapide est de retour`, (await p.getByRole('button', { name: 'Marquer Internet comme payé' }).count()) === 1)
+    T(`${nom} : et le bouton « Payer » est de retour`, (await p.getByRole('button', { name: 'Payer Internet', exact: true }).count()) === 1)
+
+    // ---- payer en plusieurs fois : le propriétaire paie une partie, puis le reste ----
+    const r2 = await reste()
+    await ligne('Internet').click(); await p.waitForTimeout(300)
+    T(`${nom} : la fenêtre propose « Je paie maintenant » avec tout le montant (25 000)`, (await p.locator('#charge-paye').inputValue()).replace(/\D/g, '') === '25000')
+    await p.locator('#charge-paye').fill('10 000'); await p.waitForTimeout(150)
+    T(`${nom} : en écrivant moins, la fenêtre annonce ce qui restera (15 000)`, /il restera.*15\s?000/i.test(await corps()) && (await p.getByRole('button', { name: 'Enregistrer ce paiement' }).count()) === 1)
+    await p.getByRole('button', { name: 'Enregistrer ce paiement' }).click(); await p.waitForTimeout(400)
+    const ti = await ligne('Internet').innerText()
+    T(`${nom} : Internet est « Partiel » : payé 10 000, reste 15 000, et le « Reste à payer » baisse de 10 000`, /Payé\s*10\s?000.*reste\s*15\s?000/i.test(ti.replace(/\n/g, ' ')) && /partiellement payé$/.test(await ligne('Internet').getAttribute('aria-label')) && (await reste()) === r2 - 10000 && (await p.getByText('Partiel', { exact: true }).count()) >= 1, `${await reste()} ${ti.replace(/\s+/g, ' ')}`)
+    await p.getByRole('button', { name: 'Payer Internet', exact: true }).click(); await p.waitForTimeout(300)
+    T(`${nom} : « Payer » sur une charge partielle propose le reste (15 000)`, (await p.locator('#charge-paye').inputValue()).replace(/\D/g, '') === '15000')
+    await p.getByRole('button', { name: 'Marquer comme payé' }).click(); await p.waitForTimeout(400)
+    T(`${nom} : le reste payé, Internet est payé en entier (25 000)`, /Internet.*, payé$/.test(await ligne('Internet').getAttribute('aria-label')) && ((await reste()) === r2 - 25000 || (r2 === 25000 && /Tout est payé/i.test(await p.getByTestId('resume-charges').innerText()))), `${await ligne('Internet').getAttribute('aria-label')} ${await reste()} ${r2}`)
+    await ligne('Internet').click(); await p.waitForTimeout(300)
+    T(`${nom} : l'historique montre les 2 paiements, chacun avec « Retirer »`, (await p.getByRole('button', { name: /^Retirer le paiement de/ }).count()) === 2)
+    await p.getByRole('button', { name: /^Retirer le paiement de 15/ }).click(); await p.waitForTimeout(400)
+    T(`${nom} : retirer le 2e paiement : Internet redevient partiel (reste 15 000)`, /partiellement payé$/.test(await ligne('Internet').getAttribute('aria-label')) && (await reste()) === r2 - 10000)
+    await ligne('Internet').click(); await p.waitForTimeout(300)
+    await p.getByRole('button', { name: /^Retirer le paiement de 10/ }).click(); await p.waitForTimeout(400)
+    T(`${nom} : tout retiré : Internet est de nouveau « à payer »`, /Internet.*à payer$/.test(await ligne('Internet').getAttribute('aria-label')) && (await reste()) === r2)
 
     // ---- ajouter une charge écrite à la main, et refuser un doublon ----
     await p.getByRole('button', { name: '+ Ajouter une charge' }).click(); await p.waitForTimeout(300)

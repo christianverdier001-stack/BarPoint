@@ -453,13 +453,12 @@ const payer = (e, who, lignes, pay = 'especes', extra = {}) => { e = prise(e, wh
   let d = M.chargesDuMois(p, MOIS)
   T('C4', 'Payer le loyer : payé 160 000, reste 45 000', 'payé 160000 reste 45000 total 205000', `${d.paye} ${d.reste} ${d.total}`, d.paye === 160000 && d.reste === 45000 && d.total === 205000 && d.nbAPayer === 1)
   T('C5', 'Un mois qui n’est pas encore arrivé est refusé', 'aucun paiement', String(run(e, { type: 'CHARGE_PAYER', chargeId: loyer.id, mois: M.moisApresCle(MOIS), montant: 1000 }).paiementsCharges.length), run(e, { type: 'CHARGE_PAYER', chargeId: loyer.id, mois: M.moisApresCle(MOIS), montant: 1000 }).paiementsCharges.length === 0)
-  const nTraces = p.traces.length
-  let p2 = run(p, { type: 'CHARGE_PAYER', chargeId: loyer.id, mois: MOIS, montant: 150000 })
-  T('C6', 'Repayer avec un autre montant le corrige (un seul paiement) et laisse une trace', '1 paiement à 150000, +1 trace', `${p2.paiementsCharges.length} / ${M.chargesDuMois(p2, MOIS).paye} / +${p2.traces.length - nTraces}`, p2.paiementsCharges.length === 1 && M.chargesDuMois(p2, MOIS).paye === 150000 && p2.traces.length === nTraces + 1)
+  let p2 = run(p, { type: 'CHARGE_PAYER', chargeId: loyer.id, mois: MOIS, montant: 160000 })
+  T('C6', 'Payer une charge déjà payée en entier est refusé (double tap) : un seul paiement', '1 paiement, payé 160000, message', `${p2.paiementsCharges.length} / ${M.chargesDuMois(p2, MOIS).paye} / ${p2.toast?.texte}`, p2.paiementsCharges.length === 1 && M.chargesDuMois(p2, MOIS).paye === 160000 && !!p2.toast)
   const sansMotif = run(p2, { type: 'CHARGE_ANNULER_PAIEMENT', id: p2.paiementsCharges[0].id, motif: '' })
   const annule = run(p2, { type: 'CHARGE_ANNULER_PAIEMENT', id: p2.paiementsCharges[0].id, motif: 'Cliqué par erreur' })
   d = M.chargesDuMois(annule, MOIS)
-  T('C7', 'Annuler un paiement demande un motif, remet la charge à payer et garde la ligne', 'refus sans motif ; ensuite payé 0, 1 ligne barrée, trace', `${M.chargesDuMois(sansMotif, MOIS).paye} / ${d.paye} / ${annule.paiementsCharges.length} / ${annule.traces[0]?.genre}`, M.chargesDuMois(sansMotif, MOIS).paye === 150000 && d.paye === 0 && d.nbAPayer === 2 && annule.paiementsCharges.length === 1 && annule.paiementsCharges[0].annulee && annule.traces[0].genre === 'annulation')
+  T('C7', 'Annuler un paiement demande un motif, remet la charge à payer et garde la ligne', 'refus sans motif ; ensuite payé 0, 1 ligne barrée, trace', `${M.chargesDuMois(sansMotif, MOIS).paye} / ${d.paye} / ${annule.paiementsCharges.length} / ${annule.traces[0]?.genre}`, M.chargesDuMois(sansMotif, MOIS).paye === 160000 && d.paye === 0 && d.nbAPayer === 2 && annule.paiementsCharges.length === 1 && annule.paiementsCharges[0].annulee && annule.traces[0].genre === 'annulation')
   // une charge créée ce mois ne réclame rien pour les mois d'avant ; un retrait ne touche ni le passé ni ce qui est payé
   T('C8', 'Une charge créée ce mois n’existe pas pour le mois précédent', '0 ligne avant, 2 ce mois', `${M.chargesDuMois(e, AVANT).lignes.length} / ${M.chargesDuMois(e, MOIS).lignes.length}`, M.chargesDuMois(e, AVANT).lignes.length === 0 && M.chargesDuMois(e, MOIS).lignes.length === 2)
   const retire = run(p, { type: 'CHARGE_SUPPRIMER', id: loyer.id })
@@ -504,6 +503,37 @@ const payer = (e, who, lignes, pay = 'especes', extra = {}) => { e = prise(e, wh
     T('C21', 'Une fois la vraie facture saisie, elle remplace l’estimation', '61000, plus estimée', `${ligne(vp, MOIS, 'Électricité').montant} ${ligne(vp, MOIS, 'Électricité').estime}`, ligne(vp, MOIS, 'Électricité').montant === 61000 && ligne(vp, MOIS, 'Électricité').estime === false)
     const mod = run(v, { type: 'CHARGE_SAUVER', charge: { id: elec.id, nom: 'Électricité', montant: 45000, jour: 15, variable: false } })
     T('C22', 'On peut passer une charge de variable à fixe', 'fixe, 45000', `${mod.charges.find((c) => c.id === elec.id).variable} ${ligne(mod, MOIS, 'Électricité').montant}`, mod.charges.find((c) => c.id === elec.id).variable === false && ligne(mod, MOIS, 'Électricité').montant === 45000)
+  }
+  // ---- payer en plusieurs fois : le propriétaire paie une partie, puis le reste ----
+  {
+    const lo = fiche(e, 'Loyer')
+    const l0 = (x) => M.chargesDuMois(x, MOIS).lignes.find((l) => l.charge.nom === 'Loyer')
+    let q = run(e, { type: 'CHARGE_PAYER', chargeId: lo.id, mois: MOIS, montant: 100000 })
+    T('C23', 'Payer une partie du loyer (100 000 sur 160 000) : partiel, il reste 60 000, toujours à payer', 'partiel, payé 100000, reste 60000, 1 à payer', `${l0(q).partiel} / ${l0(q).dejaPaye} / ${l0(q).reste} / ${M.chargesDuMois(q, MOIS).nbAPayer}`, l0(q).partiel && !l0(q).paye && l0(q).dejaPaye === 100000 && l0(q).reste === 60000 && M.chargesDuMois(q, MOIS).nbAPayer === 2)
+    const total = M.chargesDuMois(q, MOIS)
+    T('C24', 'Le total du mois reste 205 000 (la charge coûte 160 000) ; payé 100 000 ; reste 105 000', 'total 205000 payé 100000 reste 105000', `${total.total} ${total.paye} ${total.reste}`, total.total === 205000 && total.paye === 100000 && total.reste === 105000)
+    q = run(q, { type: 'CHARGE_PAYER', chargeId: lo.id, mois: MOIS, montant: 60000 })
+    T('C25', 'Payer le reste (60 000) : payé en entier, 2 paiements, plus rien à payer', 'payé, 2 paiements, reste 0', `${l0(q).paye} / ${l0(q).paiements.length} / ${l0(q).reste}`, l0(q).paye && l0(q).paiements.length === 2 && l0(q).reste === 0 && l0(q).montant === 160000)
+    const triple = run(q, { type: 'CHARGE_PAYER', chargeId: lo.id, mois: MOIS, montant: 5000 })
+    T('C26', 'Une fois tout payé, un paiement de plus est refusé', '2 paiements', String(triple.paiementsCharges.length), triple.paiementsCharges.length === 2)
+    const retire = run(q, { type: 'CHARGE_ANNULER_PAIEMENT', id: q.paiementsCharges[1].id, motif: 'Erreur' })
+    T('C27', 'Retirer le 2e paiement : le loyer redevient partiel (100 000 payés)', 'partiel, reste 60000', `${l0(retire).partiel} / ${l0(retire).reste}`, l0(retire).partiel && l0(retire).reste === 60000)
+    const ex = run(e, { type: 'CHARGE_PAYER', chargeId: lo.id, mois: MOIS, montant: 100000 }, { type: 'CHARGE_PAYER', chargeId: lo.id, mois: MOIS, montant: 70000 })
+    T('C28', 'Payer plus que prévu : payé en entier, la charge coûte ce qui a été payé (170 000)', 'payé, montant 170000, reste 0', `${l0(ex).paye} / ${l0(ex).montant} / ${l0(ex).reste}`, l0(ex).paye && l0(ex).montant === 170000 && l0(ex).reste === 0)
+    // variable : la vraie facture est notée avec le premier paiement
+    let v = run(etatVide('Bar V'), { type: 'CHARGE_SAUVER', charge: { nom: 'Électricité', montant: 45000, jour: 15, variable: true } })
+    const el = fiche(v, 'Électricité')
+    const le0 = () => M.chargesDuMois(v, MOIS).lignes[0]
+    v = run(v, { type: 'CHARGE_PAYER', chargeId: el.id, mois: MOIS, montant: 30000, du: 52300 })
+    T('C29', 'Électricité : facture 52 300, 30 000 payés : partiel, il reste 22 300, plus estimée', 'partiel, reste 22300, estime false', `${le0().partiel} / ${le0().reste} / ${le0().estime} / ${le0().montant}`, le0().partiel && le0().reste === 22300 && le0().estime === false && le0().montant === 52300)
+    v = run(v, { type: 'CHARGE_PAYER', chargeId: el.id, mois: MOIS, montant: 22300 })
+    T('C30', 'Le 2e paiement garde la facture notée : payé en entier à 52 300', 'payé, 52300', `${le0().paye} / ${le0().montant}`, le0().paye && le0().montant === 52300)
+    // le mois suivant, l'estimation = la facture complète du mois d'avant (pas le dernier morceau)
+    const suiv = M.moisApresCle(MOIS)
+    const l1 = M.chargesDuMois(v, suiv).lignes[0]
+    T('C31', 'Le mois suivant, l’estimation de l’électricité est la facture complète (52 300), pas le dernier morceau', '52300 estimée', `${l1?.prevu} ${l1?.estime}`, l1?.prevu === 52300 && l1?.estime === true)
+    const rien = run(e, { type: 'CHARGE_PAYER', chargeId: lo.id, mois: MOIS, montant: 5000, du: 0 })
+    T('C32', 'Une facture à 0 est refusée', 'aucun paiement', String(rien.paiementsCharges.length), rien.paiementsCharges.length === 0)
   }
   // la démo montre des exemples : mois dernier payé, ce mois le loyer, une alerte à venir
   const demo = etatDepart(), auj = new Date()

@@ -46,9 +46,9 @@ export default function Accueil({ allerA }) {
   const urgentes = chargesUrgentes(etat, Date.now())
   if (urgentes.length === 1) {
     const u = urgentes[0]
-    alertes.push({ ton: u.enRetard ? 'alerte' : 'braise', titre: `${u.charge.nom} : ${fcfa(u.montant)} ${u.enRetard ? 'en retard' : u.aujourdhui ? 'à payer aujourd’hui' : `à payer avant le ${u.echeance.getDate()}`}`, detail: 'Charge du mois. Touche pour la marquer payée.', vers: ['charges'] })
+    alertes.push({ ton: u.enRetard ? 'alerte' : 'braise', titre: `${u.charge.nom} : ${fcfa(u.reste)} ${u.enRetard ? 'en retard' : u.aujourdhui ? 'à payer aujourd’hui' : `à payer avant le ${u.echeance.getDate()}`}`, detail: 'Charge du mois. Touche pour la marquer payée.', vers: ['charges'] })
   } else if (urgentes.length > 1) {
-    alertes.push({ ton: urgentes.some((u) => u.enRetard) ? 'alerte' : 'braise', titre: `${urgentes.length} charges du mois à payer`, detail: `${urgentes.map((u) => u.charge.nom).join(', ')} : ${fcfa(urgentes.reduce((t, u) => t + u.montant, 0))}.`, vers: ['charges'] })
+    alertes.push({ ton: urgentes.some((u) => u.enRetard) ? 'alerte' : 'braise', titre: `${urgentes.length} charges du mois à payer`, detail: `${urgentes.map((u) => u.charge.nom).join(', ')} : ${fcfa(urgentes.reduce((t, u) => t + u.reste, 0))}.`, vers: ['charges'] })
   }
   if (etat.reel && etat.archive.length > 0 && rappelFichierDu(lireReglage().frequence, etat.derniereCopie, Date.now())) alertes.push({ ton: 'neutre', titre: 'Fais une copie de sauvegarde', detail: etat.derniereCopie ? `Ta dernière copie date de plus ${{ jour: 'd’un jour', semaine: 'd’une semaine', mois: 'd’un mois' }[lireReglage().frequence]}.` : 'Tu n’as pas encore de copie de tes données.', vers: ['sauvegarde'] })
   if (etat.reel && sauvegarde && sauvegarde.ok === false) alertes.unshift({ ton: 'alerte', titre: 'Le téléphone ne garde plus tes données', detail: 'Espace plein ou stockage refusé. Fais une copie de sauvegarde tout de suite.', vers: ['sauvegarde'] })

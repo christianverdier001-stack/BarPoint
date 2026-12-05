@@ -22,7 +22,7 @@ function fabriquerCsv(jours, charges) {
   lignes.push(['TOTAL', somme(jours, 'vendu'), somme(jours, 'vendu') - somme(jours, 'momo'), somme(jours, 'momo'), somme(jours, 'cout'), somme(jours, 'depenses'), somme(jours, 'benefice'), somme(jours, 'manque')])
   if (charges) {
     lignes.push([], ['CHARGES DU MOIS', 'Montant', 'Etat'])
-    for (const l of charges.lignes) lignes.push([l.charge.nom, l.montant, l.paye ? 'paye' : 'a payer'])
+    for (const l of charges.lignes) lignes.push([l.charge.nom, l.montant, l.paye ? 'paye' : l.partiel ? `partiel (reste ${l.reste})` : 'a payer'])
     lignes.push(['TOTAL CHARGES', charges.total])
     if (charges.imprevus.length) {
       lignes.push([], ['IMPREVUS DU MOIS', 'Montant'])
