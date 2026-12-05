@@ -510,6 +510,41 @@ const payer = (e, who, lignes, pay = 'especes', extra = {}) => { e = prise(e, wh
   const dm = M.chargesDuMois(demo, M.moisDe(auj)), dp = M.chargesDuMois(demo, M.moisAvantCle(M.moisDe(auj)))
   T('C17', 'La démo : 4 charges, mois dernier tout payé, ce mois le loyer payé et une charge urgente', '4 / reste 0 / loyer payé / ≥1 urgente', `${dm.lignes.length} / ${dp.reste} / ${dm.lignes.find((l) => l.charge.nom === 'Loyer')?.paye} / ${M.chargesUrgentes(demo, auj.getTime()).length}`, dm.lignes.length === 4 && dp.reste === 0 && dm.lignes.find((l) => l.charge.nom === 'Loyer').paye && M.chargesUrgentes(demo, auj.getTime()).length >= 1)
 }
+// ---- Imprévus du mois : dépenses d'un seul mois, qui ne reviennent pas ----
+{
+  const MOIS = M.moisDe(LE0), AVANT = M.moisAvantCle(MOIS)
+  const imp = (e, label, montant, mois) => run(e, { type: 'IMPREVU_AJOUTER', label, montant, ...(mois ? { mois } : {}) })
+  let e = run(etatVide('Bar I'), { type: 'CHARGE_SAUVER', charge: { nom: 'Loyer', montant: 150000, jour: 5 } })
+  T('I1', 'Un vrai bar démarre sans imprévu', '0', String(etatVide('x').imprevus.length), etatVide('x').imprevus.length === 0)
+  e = imp(e, 'Plombier', 12000)
+  const d = M.chargesDuMois(e, MOIS)
+  T('I2', 'Un imprévu noté tombe dans le mois courant, avec son montant', '1 imprévu 12000, mois courant', `${d.imprevus.length} / ${d.totalImprevus} / ${e.imprevus[0]?.mois === MOIS}`, d.imprevus.length === 1 && d.totalImprevus === 12000 && e.imprevus[0].mois === MOIS)
+  const refus = [imp(e, '  ', 5000), imp(e, 'Frigo', 0), imp(e, 'Frigo', -5), imp(e, 'Frigo', 5000, M.moisApresCle(MOIS)), imp(e, 'Frigo', 5000, 'pas-un-mois')]
+  T('I3', 'Refusés : texte vide, montant 0 ou négatif, mois pas encore arrivé, mois faux', '5 refus, toujours 1 imprévu', refus.map((x) => x.imprevus.length).join(','), refus.every((x) => x.imprevus.length === 1 && x.toast?.ton === 'erreur'))
+  const passe = imp(e, 'Panne de groupe', 40000, AVANT)
+  T('I4', 'Un imprévu du mois dernier va dans le mois dernier, pas dans le mois courant', 'avant 40000, courant 12000', `${M.chargesDuMois(passe, AVANT).totalImprevus} / ${M.chargesDuMois(passe, MOIS).totalImprevus}`, M.chargesDuMois(passe, AVANT).totalImprevus === 40000 && M.chargesDuMois(passe, MOIS).totalImprevus === 12000)
+  const t = M.chargesDuMois(e, MOIS)
+  T('I5', '« tout » = charges + imprévus ; « total » reste les charges seules ; un imprévu ne crée aucune charge ni paiement', 'total 150000, tout 162000, 1 fiche, 0 paiement', `${t.total} / ${t.tout} / ${e.charges.length} / ${e.paiementsCharges.length}`, t.total === 150000 && t.tout === 162000 && e.charges.length === 1 && e.paiementsCharges.length === 0)
+  const sans = run(e, { type: 'IMPREVU_ANNULER', id: e.imprevus[0].id, motif: '' })
+  const annule = run(e, { type: 'IMPREVU_ANNULER', id: e.imprevus[0].id, motif: 'Erreur de saisie' })
+  const ta = M.chargesDuMois(annule, MOIS)
+  T('I6', 'Retirer un imprévu demande un motif, ne le compte plus, mais le garde barré dans l’historique avec une trace', 'refus sans motif ; 0 compté ; 1 gardé ; trace', `${M.chargesDuMois(sans, MOIS).imprevus.length} / ${ta.imprevus.length} / ${annule.imprevus.length} / ${annule.traces.at(-1)?.motif}`, M.chargesDuMois(sans, MOIS).imprevus.length === 1 && ta.imprevus.length === 0 && ta.tout === 150000 && annule.imprevus.length === 1 && !!annule.imprevus[0].annulee && annule.traces.at(-1)?.motif === 'Erreur de saisie')
+  const encore = run(annule, { type: 'IMPREVU_ANNULER', id: e.imprevus[0].id, motif: 'Encore' })
+  T('I7', 'Retirer deux fois ne change rien', 'même état', 'identique=' + (encore === annule), encore === annule)
+  const rejoue = { type: 'IMPREVU_AJOUTER', label: 'Frigo', montant: 9000, opId: 'imp-x', le: LE0 + 5000, heure: '10:00' }
+  const un = R(e, rejoue), deux = R(un, rejoue)
+  T('I8', 'Recevoir deux fois le même geste (réseau) ne compte l’imprévu qu’une fois', '2 imprévus au total', String(deux.imprevus.length), deux.imprevus.length === 2)
+  const relu = lireSauvegarde(exporterSauvegarde(e))
+  T('I9', 'Une sauvegarde garde les imprévus', '1', String(relu?.etat?.imprevus?.length), relu?.etat?.imprevus?.length === 1)
+  const vieux = JSON.parse(exporterSauvegarde(e)); delete vieux.etat.imprevus
+  const rv = lireSauvegarde(JSON.stringify(vieux))
+  T('I10', 'Une ancienne sauvegarde, sans imprévus, se relit avec une liste vide', '0', String(rv?.etat?.imprevus?.length), Array.isArray(rv?.etat?.imprevus) && rv.etat.imprevus.length === 0)
+  const demo = etatDepart(), dm = M.chargesDuMois(demo, M.moisDe(Date.now())), dp = M.chargesDuMois(demo, M.moisAvantCle(M.moisDe(Date.now())))
+  T('I11', 'La démo : un imprévu ce mois-ci (35 000), aucun le mois dernier', '1 / 35000 ; 0', `${dm.imprevus.length} / ${dm.totalImprevus} ; ${dp.imprevus.length}`, dm.imprevus.length === 1 && dm.totalImprevus === 35000 && dp.imprevus.length === 0)
+  const base = run(etatVide('Bar I'), { type: 'CHARGE_SAUVER', charge: { nom: 'Loyer', montant: 150000, jour: 5 } })
+  const mm = (x) => JSON.stringify(calculer(x).caisse ?? null)
+  T('I12', 'Un imprévu ne bouge pas le tiroir', 'caisse identique avec et sans imprévu', String(mm(e) === mm(base)), mm(e) === mm(base))
+}
 // ---- Copie automatique : fréquences et échéances ----
 {
   const h = (j, hh = 10) => new Date(2026, 5, j, hh, 0, 0).getTime()

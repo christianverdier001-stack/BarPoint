@@ -3,6 +3,8 @@
 export const SUGGESTIONS_CHARGES = ['Loyer', 'Électricité', 'Eau', 'Internet', 'Canal+']
 // Celles dont la facture change chaque mois : proposées en « variable » d'office (les autres sont « fixes »)
 export const SUGGESTIONS_VARIABLES = ['Électricité', 'Eau']
+// Les imprévus : des dépenses d'un seul mois, qui ne reviennent pas (une panne, une réparation, une amende...)
+export const SUGGESTIONS_IMPREVUS = ['Réparation', 'Plomberie', 'Amende ou taxe', 'Matériel']
 
 const deux = (n) => String(n).padStart(2, '0')
 export const moisDe = (t) => { const d = new Date(t); return `${d.getFullYear()}-${deux(d.getMonth() + 1)}` }
@@ -43,9 +45,13 @@ export function chargesDuMois(etat, mois) {
     const prevu = dernier != null ? dernier : c.montant
     lignes.push({ charge: c, paiement, paye: !!paiement, variable: !!c.variable, estime: dernier != null, prevu, montant: paiement ? paiement.montant : prevu, echeance: echeance(mois, c.jour) })
   }
+  const imprevus = (etat.imprevus || []).filter((i) => i.mois === mois && !i.annulee).sort((x, y) => y.le - x.le)
+  const totalImprevus = imprevus.reduce((t, i) => t + i.montant, 0)
   const somme = (l) => l.reduce((s, x) => s + x.montant, 0)
   const payees = lignes.filter((l) => l.paye), restantes = lignes.filter((l) => !l.paye)
-  return { mois, lignes, total: somme(lignes), paye: somme(payees), reste: somme(restantes), nbAPayer: restantes.length }
+  const total = somme(lignes)
+  // total = les charges seules ; tout = charges + imprévus (ce qu'on retire du bénéfice du mois)
+  return { mois, lignes, total, paye: somme(payees), reste: somme(restantes), nbAPayer: restantes.length, imprevus, totalImprevus, tout: total + totalImprevus }
 }
 
 // Les charges de CE mois à ne pas oublier : pas encore payées, et l'échéance est dans `avance` jours ou déjà passée.

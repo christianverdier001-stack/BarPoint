@@ -68,17 +68,45 @@ const nbDe = (t, re) => { const m = t.replace(/\s/g, '').match(re); return m ? N
     await p.getByRole('button', { name: 'Ajouter cette charge' }).click(); await p.waitForTimeout(400)
     T(`${nom} : « Gardiennage » est ajoutée (variable), à payer avant le 28, sans bouton rapide`, /Gardiennage.*à payer$/.test(await ligne('Gardiennage').getAttribute('aria-label')) && /avant le 28/.test(await ligne('Gardiennage').innerText()) && /facture variable/.test(await ligne('Gardiennage').innerText()) && (await p.getByRole('button', { name: 'Marquer Gardiennage comme payé' }).count()) === 0)
 
+    // ---- imprévus : une dépense d'un seul mois, qui ne revient pas ----
+    T(`${nom} : la démo montre « Imprévus du mois » avec « Réparation du frigo » 35 000`, /Imprévus du mois/.test(await corps()) && (await p.getByRole('button', { name: /^Imprévu : Réparation du frigo, 35/ }).count()) === 1 && nbDe(await p.getByTestId('total-imprevus').innerText(), /(\d+)FCFA/) === 35000)
+    const resteAvantImprevu = await reste()
+    await p.getByRole('button', { name: '+ Ajouter un imprévu' }).click(); await p.waitForTimeout(300)
+    T(`${nom} : la fenêtre propose des choix et un cadre de texte libre`, (await p.locator('#imprevu-label').count()) === 1 && (await p.getByRole('button', { name: 'Plomberie', exact: true }).count()) === 1)
+    await p.getByRole('button', { name: 'Ajouter cet imprévu' }).click(); await p.waitForTimeout(250)
+    T(`${nom} : sans texte, un message explique ce qui manque`, /Écris ce qui s’est passé/.test(await corps()))
+    await p.getByRole('button', { name: 'Plomberie', exact: true }).click()
+    await p.getByRole('button', { name: 'Ajouter cet imprévu' }).click(); await p.waitForTimeout(250)
+    T(`${nom} : sans montant, un message explique ce qui manque`, /Écris le montant payé/.test(await corps()))
+    await p.locator('#imprevu-label').fill('Plombier, fuite sous l’évier'); await p.locator('#imprevu-montant').fill('12 500')
+    await p.getByRole('button', { name: 'Ajouter cet imprévu' }).click(); await p.waitForTimeout(400)
+    T(`${nom} : l'imprévu est ajouté et le total passe à 47 500`, (await p.getByRole('button', { name: /^Imprévu : Plombier/ }).count()) === 1 && nbDe(await p.getByTestId('total-imprevus').innerText(), /(\d+)FCFA/) === 47500)
+    T(`${nom} : l'imprévu ne change pas « Reste à payer » des charges`, (await reste()) === resteAvantImprevu)
+    await p.getByRole('button', { name: /^Imprévu : Plombier/ }).click(); await p.waitForTimeout(300)
+    await p.getByRole('button', { name: 'Retirer cet imprévu' }).click(); await p.waitForTimeout(400)
+    T(`${nom} : « Retirer cet imprévu » d'un seul geste : il disparaît, le total revient à 35 000`, (await p.getByRole('button', { name: /^Imprévu : Plombier/ }).count()) === 0 && nbDe(await p.getByTestId('total-imprevus').innerText(), /(\d+)FCFA/) === 35000)
+
     // ---- les mois : le dernier est entièrement payé, le suivant n'existe pas ----
     T(`${nom} : « mois suivant » est bloqué sur le mois en cours`, await p.getByRole('button', { name: 'Mois suivant' }).isDisabled())
     await p.getByRole('button', { name: 'Mois précédent' }).click(); await p.waitForTimeout(300)
     T(`${nom} : le mois dernier (${MOIS(moisAvant)}) : tout est payé, Gardiennage n'y est pas`, new RegExp(MOIS(moisAvant), 'i').test(await corps()) && /Tout est payé/i.test(await p.getByTestId('resume-charges').innerText()) && (await ligne('Gardiennage').count()) === 0)
+
+    T(`${nom} : le mois dernier n'a aucun imprévu`, /Aucun imprévu ce mois-là/.test(await corps()))
+    await p.getByRole('button', { name: '+ Ajouter un imprévu' }).click(); await p.waitForTimeout(300)
+    await p.locator('#imprevu-label').fill('Panne de groupe'); await p.locator('#imprevu-montant').fill('40 000')
+    await p.getByRole('button', { name: 'Ajouter cet imprévu' }).click(); await p.waitForTimeout(400)
+    T(`${nom} : un imprévu ajouté sur le mois dernier reste sur le mois dernier`, nbDe(await p.getByTestId('total-imprevus').innerText(), /(\d+)FCFA/) === 40000)
+    await p.getByRole('button', { name: 'Mois suivant' }).click(); await p.waitForTimeout(300)
+    T(`${nom} : et n'apparaît pas ce mois-ci (35 000)`, nbDe(await p.getByTestId('total-imprevus').innerText(), /(\d+)FCFA/) === 35000)
+    await p.getByRole('button', { name: 'Mois précédent' }).click(); await p.waitForTimeout(300)
 
     // ---- Rapports : le résultat du mois après charges ----
     await versMenu(); await p.getByText('Rapports', { exact: true }).first().click(); await p.waitForTimeout(500)
     await p.getByRole('tab', { name: new RegExp(`^${MOIS(moisAvant)}`, 'i') }).click(); await p.waitForTimeout(400)
     const carte = p.getByTestId('resultat-mois')
     const tc = await carte.innerText()
-    T(`${nom} : Rapports du mois dernier : bénéfice, charges 230 500 et résultat`, /Bénéfice des soirées/.test(tc) && nbDe(tc, /Chargesdumois−(\d+)FCFA/i) === 230500 && (await p.getByTestId('resultat-chiffre').count()) === 1, tc.replace(/\s+/g, ' ').slice(0, 140))
+    T(`${nom} : Rapports du mois dernier : bénéfice, charges 230 500, imprévus 40 000 et résultat`, /Bénéfice des soirées/.test(tc) && nbDe(tc, /Chargesdumois−(\d+)FCFA/i) === 230500 && nbDe(tc, /Imprévusdumois−(\d+)FCFA/i) === 40000 && (await p.getByTestId('resultat-chiffre').count()) === 1, tc.replace(/\s+/g, ' ').slice(0, 140))
+    { const flat = tc.replace(/\s/g, ''); const be = nbDe(tc, /Bénéficedessoirées(\d+)FCFA/i), re = nbDe(flat, /Résultat(-?\d+)FCFA/i); T(`${nom} : résultat = bénéfice − charges − imprévus`, be != null && re === be - 230500 - 40000, `${be} ${re}`) }
     await ctx.close()
     T(`${nom} : aucune erreur JavaScript (démo)`, erreurs.length === 0, erreurs.join('|'))
   }
@@ -104,9 +132,16 @@ const nbDe = (t, re) => { const m = t.replace(/\s/g, '').match(re); return m ? N
     const pas2 = p.getByRole('button', { name: 'Passer' }).first(); if (await pas2.count()) { await pas2.click(); await p.waitForTimeout(300) }
     await versMenu(); await p.getByText('Charges du mois', { exact: true }).first().click(); await p.waitForTimeout(400)
     T('Vrai bar : le loyer ajouté (chip + montant + jour) est gardé après rechargement', (await p.getByRole('button', { name: /^Loyer,/ }).count()) === 1 && /150\s?000/.test(await p.getByRole('button', { name: /^Loyer,/ }).innerText()))
+    await p.getByRole('button', { name: '+ Ajouter un imprévu' }).click(); await p.waitForTimeout(300)
+    await p.locator('#imprevu-label').fill('Frigo en panne'); await p.locator('#imprevu-montant').fill('20000')
+    await p.getByRole('button', { name: 'Ajouter cet imprévu' }).click(); await p.waitForTimeout(500)
+    await p.reload({ waitUntil: 'networkidle' }); await p.waitForTimeout(700)
+    const pas3 = p.getByRole('button', { name: 'Passer' }).first(); if (await pas3.count()) { await pas3.click(); await p.waitForTimeout(300) }
+    await versMenu(); await p.getByText('Charges du mois', { exact: true }).first().click(); await p.waitForTimeout(400)
+    T('Vrai bar : l\'imprévu (20 000) est gardé après rechargement', (await p.getByRole('button', { name: /^Imprévu : Frigo en panne/ }).count()) === 1)
     await versMenu(); await p.getByText('Rapports', { exact: true }).first().click(); await p.waitForTimeout(500)
     await p.getByRole('tab', { name: new RegExp(`^${MOIS(auj)}`, 'i') }).click().catch(() => {}); await p.waitForTimeout(300)
-    T('Vrai bar : Rapports du mois en cours montre les charges (150 000) et note que le mois n\'est pas fini', /Charges du mois/.test(await p.locator('body').innerText()) && /150\s?000/.test(await p.getByTestId('resultat-mois').innerText()) && /pas fini/.test(await p.getByTestId('resultat-mois').innerText()))
+    T('Vrai bar : Rapports du mois en cours montre les charges (150 000) et note que le mois n\'est pas fini', /Charges du mois/.test(await p.locator('body').innerText()) && /150\s?000/.test(await p.getByTestId('resultat-mois').innerText()) && /Imprévus du mois/.test(await p.getByTestId('resultat-mois').innerText()) && /pas fini/.test(await p.getByTestId('resultat-mois').innerText()))
     T('Vrai bar : aucune erreur JavaScript', erreurs.length === 0, erreurs.join('|'))
     await ctx.close()
   }

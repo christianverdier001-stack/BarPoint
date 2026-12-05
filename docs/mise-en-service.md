@@ -39,6 +39,8 @@ Menu, **Charges du mois**. Le gérant y met ses charges fixes (nom, montant habi
 
 **Pour un bar en ligne, la base doit connaître les 4 nouveaux gestes** : la migration `20261205000000_droits_charges.sql` est jouée par l'intégration GitHub de Supabase quand `main` reçoit le changement. Vérification : Supabase, **Database, Migrations** doit lister `20261205000000`. Tant qu'elle n'est pas jouée, un bar en ligne voit ses ajouts de charges refusés (message « la base a refusé une action ») ; un bar sur un seul téléphone n'est pas concerné.
 
+**Imprévus du mois** (une dépense d'un seul mois : panne, réparation, amende) : même principe, avec la migration `20261206000000_droits_imprevus.sql` (2 gestes : `IMPREVU_AJOUTER`, `IMPREVU_ANNULER`). Vérification : Database, Migrations doit lister `20261206000000`. Les imprévus se saisissent dans Menu, Charges du mois, rubrique « Imprévus du mois », et sont retirés du bénéfice du mois dans Rapports.
+
 ## 3. Données de test
 
 Les tests créent de vrais comptes (`test-barpoint-…@gmail.com`) et de vrais bars. Pour tout nettoyer, dans **SQL Editor** de Supabase :

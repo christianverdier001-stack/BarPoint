@@ -822,6 +822,26 @@ export function reducteurMetier(etat, a) {
       return avecToast(ajouterTraces(apres, a, { genre: 'annulation', objet: 'charge', label: `${c?.nom || 'Charge'}, ${libelleMois(p.mois)} : ${fcfa(p.montant)}`, montant: p.montant, motif, ref: p.id, avant: { montant: p.montant } }), 'Marqué non payé : la charge est de nouveau à payer.', 'info')
     }
 
+    // ---------- Imprévus du mois : une dépense d'un seul mois (panne, réparation, amende...), qui ne revient pas ----------
+    case 'IMPREVU_AJOUTER': {
+      const label = String(a.label || '').trim().slice(0, 60)
+      const montant = montantOk(a.montant)
+      const mois = a.mois == null ? moisDe(a.le) : a.mois
+      if (!label) return avecToast(etat, 'Écris ce qui s’est passé (réparation, panne...).', 'erreur')
+      if (!montant) return avecToast(etat, 'Écris le montant (un nombre plus grand que zéro).', 'erreur')
+      if (!moisValide(mois) || mois > moisDe(a.le)) return avecToast(etat, 'On ne peut pas noter un imprévu d’un mois qui n’est pas encore arrivé.', 'erreur')
+      return avecToast({ ...etat, imprevus: [...(etat.imprevus || []), { id: sid(a, 'i'), label, montant, mois, le: a.le, heure: a.heure }] }, `Imprévu noté : ${label}, ${fcfa(montant)}.`, 'ok')
+    }
+    // Un imprévu retiré reste dans l'historique (barré, avec la raison), il ne compte plus dans le mois
+    case 'IMPREVU_ANNULER': {
+      const i = (etat.imprevus || []).find((x) => x.id === a.id)
+      if (!i || i.annulee) return etat
+      const motif = motifOk(a.motif)
+      if (!motif) return avecToast(etat, 'Dis pourquoi tu retires cet imprévu.', 'erreur')
+      const apres = { ...etat, imprevus: etat.imprevus.map((x) => (x.id === i.id ? { ...x, annulee: marque(a, motif) } : x)) }
+      return avecToast(ajouterTraces(apres, a, { genre: 'annulation', objet: 'imprévu', label: `${i.label}, ${libelleMois(i.mois)} : ${fcfa(i.montant)}`, montant: i.montant, motif, ref: i.id, avant: { montant: i.montant } }), 'Imprévu retiré du mois.', 'info')
+    }
+
     // ---------- Promotions ----------
     case 'PROMO_SAUVER': {
       const f = a.promo

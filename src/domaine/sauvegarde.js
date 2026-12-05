@@ -22,7 +22,7 @@ export function verifierEtat(e) {
     if (!obj(e[k])) dit(`« ${k} » est absent ou abîmé.`)
   }
   if (p.length) return p
-  for (const k of ['archive', 'soirees', 'traces', 'opsFaites', 'charges', 'paiementsCharges']) if (e[k] !== undefined && !tab(e[k])) dit(`« ${k} » est abîmé.`)
+  for (const k of ['archive', 'soirees', 'traces', 'opsFaites', 'charges', 'paiementsCharges', 'imprevus']) if (e[k] !== undefined && !tab(e[k])) dit(`« ${k} » est abîmé.`)
   if (!nb(e.caisse.fond) || !tab(e.caisse.mouvements)) dit('La caisse du gérant est abîmée.')
   const ids = new Set()
   for (const s of e.serveurs) {
@@ -71,6 +71,7 @@ export function diagnostiquerSauvegarde(texte) {
   // une copie d'avant les charges du mois : on part de zéro charge
   if (!tab(o.etat.charges)) e.charges = []
   if (!tab(o.etat.paiementsCharges)) e.paiementsCharges = []
+  if (!tab(o.etat.imprevus)) e.imprevus = []
   // une copie de la version 1 : ses lignes d'archive n'ont pas de détail derrière elles
   if (o.v === 1) e.archive = (o.etat.archive || []).map((x) => ({ ...x, ancienne: true }))
   return { enregistre: o.enregistre || null, etat: { ...e, toast: null, succes: null, offre: false, attention: 0, intro: false, reel: true, correction: null } }

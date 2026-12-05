@@ -23,7 +23,13 @@ function fabriquerCsv(jours, charges) {
   if (charges) {
     lignes.push([], ['CHARGES DU MOIS', 'Montant', 'Etat'])
     for (const l of charges.lignes) lignes.push([l.charge.nom, l.montant, l.paye ? 'paye' : 'a payer'])
-    lignes.push(['TOTAL CHARGES', charges.total], ['RESULTAT APRES CHARGES', somme(jours, 'benefice') - charges.total])
+    lignes.push(['TOTAL CHARGES', charges.total])
+    if (charges.imprevus.length) {
+      lignes.push([], ['IMPREVUS DU MOIS', 'Montant'])
+      for (const i of charges.imprevus) lignes.push([i.label, i.montant])
+      lignes.push(['TOTAL IMPREVUS', charges.totalImprevus])
+    }
+    lignes.push(['RESULTAT APRES CHARGES', somme(jours, 'benefice') - charges.tout])
   }
   return '﻿' + lignes.map((l) => l.join(';')).join('\r\n')
 }
@@ -39,7 +45,7 @@ function Exporter({ jours, nom, charges, onFermer }) {
     `Dépenses : ${fcfa(total('depenses'))}`,
     `Bénéfice : ${fcfa(total('benefice'))}`,
     `Manques d'argent : ${fcfa(total('manque'))}`,
-    ...(charges ? [`Charges du mois : ${fcfa(charges.total)}${charges.reste > 0 ? ` (dont ${fcfa(charges.reste)} pas encore payés)` : ''}`, `Résultat après charges : ${fcfa(total('benefice') - charges.total)}`] : []),
+    ...(charges ? [`Charges du mois : ${fcfa(charges.total)}${charges.reste > 0 ? ` (dont ${fcfa(charges.reste)} pas encore payés)` : ''}`, ...(charges.totalImprevus > 0 ? [`Imprévus du mois : ${fcfa(charges.totalImprevus)}`] : []), `Résultat après charges : ${fcfa(total('benefice') - charges.tout)}`] : []),
   ].join('\n')
 
   const telecharger = async () => {
@@ -120,7 +126,7 @@ export default function Rapports({ allerA, retour }) {
   const marge = ventes > 0 ? Math.round((benefice / ventes) * 100) : 0
   // le résultat d'un MOIS : les soirées moins les charges du mois (loyer, électricité...). Pas pour 7 ou 30 jours.
   const chargesMois = cleMois ? chargesDuMois(etat, cleMois) : null
-  const avecCharges = chargesMois && chargesMois.lignes.length > 0 ? chargesMois : null
+  const avecCharges = chargesMois && (chargesMois.lignes.length > 0 || chargesMois.imprevus.length > 0) ? chargesMois : null
 
   // graphique : une barre par soirée jusqu'à 8 soirées, sinon une barre par semaine
   const donnees = useMemo(() => {
@@ -214,18 +220,19 @@ export default function Rapports({ allerA, retour }) {
           {avecCharges ? (
             <>
               <div className="flex items-baseline justify-between gap-2 py-1 text-lg"><span className="text-white/70">Bénéfice des soirées</span><span className="chiffres font-bold">{fcfa(benefice)}</span></div>
-              <div className="flex items-baseline justify-between gap-2 py-1 text-lg"><span className="text-white/70">Charges du mois</span><span className="chiffres font-bold text-[#ff7b7b]">− {fcfa(avecCharges.total)}</span></div>
+              {avecCharges.lignes.length > 0 && <div className="flex items-baseline justify-between gap-2 py-1 text-lg"><span className="text-white/70">Charges du mois</span><span className="chiffres font-bold text-[#ff7b7b]">− {fcfa(avecCharges.total)}</span></div>}
               {avecCharges.reste > 0 && <div className="text-base text-white/55">dont {fcfa(avecCharges.reste)} pas encore payés (montant habituel ou estimé)</div>}
+              {avecCharges.totalImprevus > 0 && <div className="flex items-baseline justify-between gap-2 py-1 text-lg"><span className="text-white/70">Imprévus du mois</span><span className="chiffres font-bold text-[#ff7b7b]">− {fcfa(avecCharges.totalImprevus)}</span></div>}
               <div className="mt-2 flex items-baseline justify-between gap-2 border-t border-white/15 pt-2">
                 <span className="text-lg font-semibold">Résultat</span>
-                <span className={`chiffres text-2xl font-bold ${benefice - avecCharges.total >= 0 ? 'text-argent' : 'text-[#ff7b7b]'}`} data-testid="resultat-chiffre">{fcfa(benefice - avecCharges.total)}</span>
+                <span className={`chiffres text-2xl font-bold ${benefice - avecCharges.tout >= 0 ? 'text-argent' : 'text-[#ff7b7b]'}`} data-testid="resultat-chiffre">{fcfa(benefice - avecCharges.tout)}</span>
               </div>
               {cleMois === moisDe(Date.now()) && <div className="mt-1 text-base text-white/55">Le mois n'est pas fini : le résultat bouge encore.</div>}
-              <button onClick={() => allerA('charges')} className="mt-2 text-lg font-semibold text-braise">Voir les charges du mois ›</button>
+              <button onClick={() => allerA('charges')} className="mt-2 text-lg font-semibold text-braise">Voir les charges et imprévus ›</button>
             </>
           ) : (
             <>
-              <p className="text-lg text-white/70">Ajoute ton loyer, l'électricité, l'eau, internet : tu verras ici ce qu'il te reste vraiment à la fin du mois.</p>
+              <p className="text-lg text-white/70">Ajoute ton loyer, l'électricité, l'eau, internet et tes imprévus : tu verras ici ce qu'il te reste vraiment à la fin du mois.</p>
               <button onClick={() => allerA('charges')} className="mt-2 text-lg font-semibold text-braise">Ajouter mes charges ›</button>
             </>
           )}

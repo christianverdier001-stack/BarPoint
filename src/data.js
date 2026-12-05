@@ -104,6 +104,10 @@ export const PAIEMENTS_CHARGES_DEPART = [
   ...CHARGES_DEPART.map((c, i) => ({ id: `pc-${c.id}-prec`, chargeId: c.id, mois: moisPrecedentDemo, montant: c.id === 'ch2' ? 47500 : c.montant, le: new Date(maintenantDemo.getFullYear(), maintenantDemo.getMonth() - 1, Math.min(c.jour, 28), 10).getTime(), heure: '10:00' })),
   { id: 'pc-ch1-cours', chargeId: 'ch1', mois: moisCle(maintenantDemo), montant: 150000, le: Date.now() - 86400000, heure: '10:00' },
 ]
+// Un imprévu d'exemple ce mois-ci (frigo en panne) : la démo montre les deux rubriques.
+export const IMPREVUS_DEPART = [
+  { id: 'im1', label: 'Réparation du frigo', montant: 35000, mois: moisCle(maintenantDemo), le: Date.now() - 86400000, heure: '16:00' },
+]
 // Ce que le bar doit aux fournisseurs. Une dette de la veille pour la démo (fausse donnée).
 export const FACTURES_DEPART = [
   { id: 'F1', fournisseurId: 'f1', montant: 18000, heure: 'Hier', motif: 'Livraison', paiements: [] },

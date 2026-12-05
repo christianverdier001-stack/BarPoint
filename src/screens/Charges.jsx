@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useStore, chargesDuMois, moisDe, moisAvantCle, moisApresCle, libelleMois, SUGGESTIONS_CHARGES, SUGGESTIONS_VARIABLES } from '../store.jsx'
+import { useStore, chargesDuMois, moisDe, moisAvantCle, moisApresCle, libelleMois, SUGGESTIONS_CHARGES, SUGGESTIONS_VARIABLES, SUGGESTIONS_IMPREVUS } from '../store.jsx'
 import { Retour, Titre, Bouton, Feuille, Puce, Fleche } from '../components/ui.jsx'
 import { cleTable, fcfa, nombre, heureMaintenant } from '../utils'
 
@@ -112,6 +112,51 @@ function Detail({ ligne, mois, existantes, onFermer }) {
   )
 }
 
+// ---- Ajouter un imprévu : une dépense d'un seul mois, qui ne revient pas (panne, réparation, amende...) ----
+function ImprevuForm({ mois, onFermer }) {
+  const { dispatch } = useStore()
+  const [label, setLabel] = useState('')
+  const [montant, setMontant] = useState('')
+  const [erreur, setErreur] = useState('')
+  const enregistrer = () => {
+    if (!label.trim()) return setErreur('Écris ce qui s’est passé (réparation, panne...).')
+    if (!num(montant)) return setErreur('Écris le montant payé.')
+    dispatch({ type: 'IMPREVU_AJOUTER', label: label.trim(), montant: num(montant), mois, heure: heureMaintenant() })
+    onFermer()
+  }
+  return (
+    <Feuille titre={`Imprévu de ${libelleMois(mois)}`} onFermer={onFermer}>
+      <div className="text-lg font-semibold text-white/75">Choisis, ou écris plus bas</div>
+      <div className="mt-2 flex flex-wrap gap-2">
+        {SUGGESTIONS_IMPREVUS.map((s) => (
+          <button key={s} type="button" onClick={() => { setLabel(s); setErreur('') }} aria-pressed={cleTable(label) === cleTable(s)} className={`min-h-10 rounded-full border px-3 text-lg font-semibold ${cleTable(label) === cleTable(s) ? 'border-braise bg-braise/15 text-braise' : 'border-white/10 bg-white/5 text-white/75'}`}>{s}</button>
+        ))}
+      </div>
+      <label htmlFor="imprevu-label" className="mb-1 mt-3 block text-lg font-semibold text-white/75">Ce qui s’est passé</label>
+      <input id="imprevu-label" value={label} maxLength={60} onChange={(e) => { setLabel(e.target.value); setErreur('') }} placeholder="Ex : Frigo en panne, plombier" autoComplete="off" className="h-12 w-full rounded-xl border-2 border-white/15 bg-white/5 px-3 text-xl font-bold text-white placeholder:text-white/30" />
+      <div className="mt-3"><ChampMontant id="imprevu-montant" label="Montant payé" valeur={montant} set={(v) => { setMontant(v); setErreur('') }} /></div>
+      <p className="mt-1 text-base text-white/55">Cette dépense compte une seule fois, dans le résultat de {libelleMois(mois)}. Elle ne revient pas le mois suivant.</p>
+      {erreur && <p role="alert" className="mt-2 text-lg font-semibold text-[#ff7b7b]">{erreur}</p>}
+      <Bouton brille className="mt-4" onClick={enregistrer}>Ajouter cet imprévu</Bouton>
+      <Bouton variante="fantome" className="mt-2" onClick={onFermer}>Annuler</Bouton>
+    </Feuille>
+  )
+}
+
+// ---- Un imprévu : le retirer d'un seul geste (erreur de saisie) ----
+function ImprevuDetail({ imprevu, onFermer }) {
+  const { dispatch } = useStore()
+  return (
+    <Feuille titre={imprevu.label} onFermer={onFermer}>
+      <p className="text-lg text-white/70">{cap(libelleMois(imprevu.mois))} · noté le {jourCourt(imprevu.le)}</p>
+      <div className="chiffres my-2 text-[30px] font-bold text-braise">{fcfa(imprevu.montant)}</div>
+      <Bouton variante="neutre" className="mt-2" onClick={() => { dispatch({ type: 'IMPREVU_ANNULER', id: imprevu.id, motif: 'Imprévu retiré (erreur de saisie ou finalement pas payé)', heure: heureMaintenant() }); onFermer() }}>Retirer cet imprévu</Bouton>
+      <p className="mt-1 text-base text-white/55">Pour corriger une erreur. Il reste écrit dans l’historique.</p>
+      <Bouton variante="fantome" className="mt-2" onClick={onFermer}>Fermer</Bouton>
+    </Feuille>
+  )
+}
+
 export default function Charges({ allerA }) {
   const { etat, dispatch } = useStore()
   const courant = moisDe(Date.now())
@@ -128,12 +173,13 @@ export default function Charges({ allerA }) {
   }
   // une charge FIXE pas encore payée se marque payée d'un seul geste (montant connu) ; une charge variable demande la facture
   const rapide = (l) => !l.paye && !l.variable && mois <= courant
-  const ligneOuverte = feuille && feuille !== 'ajouter' ? d.lignes.find((l) => l.charge.id === feuille.id) : null
+  const imprevuOuvert = feuille && feuille.imprevu ? d.imprevus.find((i) => i.id === feuille.imprevu) : null
+  const ligneOuverte = feuille && feuille.id ? d.lignes.find((l) => l.charge.id === feuille.id) : null
 
   return (
     <div className="flex-1 overflow-y-auto px-4 pb-6 pt-1 sans-barre col-etroite">
       <Retour onClick={() => allerA('menu')} label="Menu" />
-      <Titre eyebrow="Chaque mois" sous="Loyer, électricité, eau, internet : à part des dépenses du soir.">Charges du mois</Titre>
+      <Titre eyebrow="Chaque mois" sous="Loyer, électricité, eau, internet, et les imprévus : à part des dépenses du soir.">Charges du mois</Titre>
 
       <div className="mb-3 flex items-center justify-between gap-2">
         <button aria-label="Mois précédent" onClick={() => setMois(moisAvantCle(mois))} className="btn-verre flex h-11 w-11 items-center justify-center rounded-full text-2xl font-bold active:scale-90">‹</button>
@@ -146,6 +192,7 @@ export default function Charges({ allerA }) {
           <div className="text-base font-semibold uppercase tracking-[0.16em] text-white/60">{tout ? 'Tout est payé' : 'Reste à payer'}</div>
           <div className={`chiffres my-1 text-[34px] font-bold leading-none ${tout ? 'text-argent' : 'text-braise'}`}>{fcfa(d.reste)}</div>
           <div className="text-lg text-white/70">Payé : <b className="chiffres text-white/90">{fcfa(d.paye)}</b> sur <b className="chiffres text-white/90">{fcfa(d.total)}</b></div>
+          {d.totalImprevus > 0 && <div className="mt-1 text-lg text-white/70">+ Imprévus : <b className="chiffres text-white/90">{fcfa(d.totalImprevus)}</b></div>}
           {d.lignes.some((l) => l.estime) && <div className="mt-1 text-base text-white/55">Les montants avec ≈ sont des estimations (le mois dernier) : écris la vraie facture en la payant.</div>}
         </div>
       )}
@@ -178,10 +225,39 @@ export default function Charges({ allerA }) {
 
       <Bouton brille className="mt-4" onClick={() => setFeuille('ajouter')}>+ Ajouter une charge</Bouton>
 
+      <section className="mt-7" aria-label="Imprévus du mois">
+        <div className="flex items-baseline justify-between gap-2">
+          <h2 className="text-2xl font-bold">Imprévus du mois</h2>
+          {d.totalImprevus > 0 && <span className="chiffres text-xl font-bold text-braise" data-testid="total-imprevus">{fcfa(d.totalImprevus)}</span>}
+        </div>
+        <p className="mt-1 text-lg text-white/65">Une panne, une réparation, une amende : une dépense qui ne revient pas chaque mois.</p>
+        {d.imprevus.length === 0 ? (
+          <div className="carte mt-3 p-4 text-lg text-white/70">{mois === courant ? 'Aucun imprévu ce mois-ci.' : 'Aucun imprévu ce mois-là.'}</div>
+        ) : (
+          <ul className="mt-3 flex flex-col gap-2">
+            {d.imprevus.map((i) => (
+              <li key={i.id}>
+                <button onClick={() => setFeuille({ imprevu: i.id })} aria-label={`Imprévu : ${i.label}, ${fcfa(i.montant)}`} className="carte cliquable flex w-full items-center gap-3 !p-3 text-left">
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-xl font-bold">{i.label}</div>
+                    <div className="text-base text-white/55">Noté le {jourCourt(i.le)}</div>
+                  </div>
+                  <div className="chiffres text-2xl font-bold text-white/90">{fcfa(i.montant)}</div>
+                  <Fleche />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <Bouton variante="neutre" className="mt-3" onClick={() => setFeuille('imprevu')}>+ Ajouter un imprévu</Bouton>
+      </section>
+
       <div className="mt-5 rounded-2xl border border-white/10 bg-white/[0.03] p-3 text-lg text-white/65">
-        <b className="text-white/85">Bon à savoir :</b> ces charges ne sont retirées ni du bénéfice du soir, ni du tiroir. Elles sont retirées du bénéfice total des soirées du mois, dans Rapports (page du mois), pour te donner ton vrai résultat. Si tu paies avec l’argent du tiroir, ajoute aussi une sortie dans Caisse du gérant.
+        <b className="text-white/85">Bon à savoir :</b> les charges et les imprévus ne sont retirés ni du bénéfice du soir, ni du tiroir. Ils sont retirés du bénéfice total des soirées du mois, dans Rapports (page du mois), pour te donner ton vrai résultat. Si tu paies avec l’argent du tiroir, ajoute aussi une sortie dans Caisse du gérant.
       </div>
 
+      {feuille === 'imprevu' && <ImprevuForm mois={mois} onFermer={() => setFeuille(null)} />}
+      {imprevuOuvert && <ImprevuDetail key={imprevuOuvert.id} imprevu={imprevuOuvert} onFermer={() => setFeuille(null)} />}
       {feuille === 'ajouter' && <ChargeForm existantes={etat.charges || []} onFermer={() => setFeuille(null)} />}
       {ligneOuverte && <Detail key={ligneOuverte.charge.id + (ligneOuverte.paiement?.id || '')} ligne={ligneOuverte} mois={mois} existantes={etat.charges || []} onFermer={() => setFeuille(null)} />}
     </div>
