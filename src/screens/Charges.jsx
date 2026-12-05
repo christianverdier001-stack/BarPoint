@@ -205,18 +205,18 @@ export default function Charges({ allerA }) {
       ) : (
         <ul className="cascade mt-3 flex flex-col gap-2">
           {d.lignes.map((l) => (
-            <li key={l.charge.id} className="carte cliquable group flex items-center gap-2 !p-3">
-              <button onClick={() => setFeuille({ id: l.charge.id })} className="flex min-w-0 flex-1 items-center gap-3 text-left" aria-label={`${l.charge.nom}, ${fcfa(l.montant)}, ${l.paye ? 'payé' : 'à payer'}`}>
+            <li key={l.charge.id} className="carte cliquable group !p-3">
+              <button onClick={() => setFeuille({ id: l.charge.id })} className="flex w-full min-w-0 items-center gap-3 text-left" aria-label={`${l.charge.nom}, ${fcfa(l.montant)}, ${l.paye ? 'payé' : 'à payer'}`}>
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-xl font-bold">{l.charge.nom}</div>
                   <div className="chiffres text-2xl font-bold text-white/90">{l.estime ? '≈ ' : ''}{fcfa(l.montant)}</div>
                   <div className="text-base text-white/55">{l.paye ? `Payé le ${jourCourt(l.paiement.le)}` : `${l.echeance ? `À payer avant le ${l.echeance.getDate()}` : 'Pas de jour fixé'}${l.variable ? ' · facture variable' : ''}`}</div>
                 </div>
-                {!(rapide(l) && mois === courant && !(l.echeance && l.echeance.getTime() < auj)) && statut(l)}
-                {!(rapide(l)) && <Fleche />}
+                {statut(l)}
+                <Fleche />
               </button>
               {rapide(l) && (
-                <button onClick={() => dispatch({ type: 'CHARGE_PAYER', chargeId: l.charge.id, mois, montant: l.montant, heure: heureMaintenant() })} aria-label={`Marquer ${l.charge.nom} comme payé`} className="btn-argent min-h-11 shrink-0 rounded-2xl px-3 text-lg font-bold active:scale-95">✓ Payé</button>
+                <button onClick={() => dispatch({ type: 'CHARGE_PAYER', chargeId: l.charge.id, mois, montant: l.montant, heure: heureMaintenant() })} aria-label={`Marquer ${l.charge.nom} comme payé`} className="btn-verre mt-2 min-h-11 w-full rounded-2xl px-3 text-lg font-bold active:scale-95">J’ai payé {fcfa(l.montant)}</button>
               )}
             </li>
           ))}
