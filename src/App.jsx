@@ -88,9 +88,11 @@ export default function App() {
   // bar du nuage choisi mais ni compte connecté ni copie sur ce téléphone : on ne peut qu'ouvrir la session
   // déconnexion voulue (clic sur « Me déconnecter ») : la page d'accueil revient, puis l'écran Compte tant qu'on n'est pas reconnecté
   const [sortiVu, setSortiVu] = useState(false)
-  const sorti = nuage.actif && nuage.session === null && estSorti()
+  const sorti = nuage.disponible && nuage.session === null && estSorti()
   useEffect(() => { if (nuage.session) { if (estSorti()) allerA('accueil'); effacerSortie(); setSortiVu(false) } }, [nuage.session])
   const accueil = etat.intro || (sorti && !sortiVu)
+  // « Ouvrir mon bar sans me connecter » : le bar du téléphone reste utilisable, comme avant la déconnexion
+  const sansCompte = etat.reel || nuage.aCopie ? () => { effacerSortie(); setSortiVu(true); allerA('accueil') } : null
   const portail = nuage.actif && nuage.session === null && (!nuage.aCopie || sorti)
   const ecran = portail ? 'compte' : nav.ecran
   const onglet = PARENT[ecran] || ecran
@@ -176,7 +178,7 @@ export default function App() {
           {ecran === 'promotions' && <Promotions key={nav.id || 'liste'} allerA={allerA} initial={nav.id} />}
           {ecran === 'reglages' && <Reglages allerA={allerA} />}
           {ecran === 'historique' && <Historique allerA={allerA} />}
-          {ecran === 'compte' && <Compte key={nav.id || 'compte'} allerA={allerA} portail={portail} mode={nav.id} />}
+          {ecran === 'compte' && <Compte key={nav.id || 'compte'} allerA={allerA} portail={portail || sorti} mode={nav.id} onSansCompte={sorti ? sansCompte : null} />}
         </main>
 
         {!large && !sorti && <nav className="verre mx-3 mb-3 mt-1 grid shrink-0 grid-cols-5 gap-0.5 rounded-[22px] p-1.5 shadow-[0_10px_40px_-8px_rgba(0,0,0,0.9)]" aria-label="Menu principal">
@@ -231,7 +233,7 @@ export default function App() {
         )}
 
         {etat.offre && <Offre />}
-        {accueil && <Landing allerA={allerA} sortie={!etat.intro && sorti} onQuitter={() => setSortiVu(true)} />}
+        {accueil && <Landing allerA={allerA} sortie={!etat.intro && sorti && (etat.reel || nuage.actif)} onQuitter={() => setSortiVu(true)} onSansCompte={sansCompte} />}
         <InstallerApp />
         <MiseAJour masque={accueil} />
       </div>

@@ -45,7 +45,7 @@ const Champ = ({ id, label, ...p }) => (
   </>
 )
 
-export default function Compte({ allerA, portail = false, mode = null }) {
+export default function Compte({ allerA, portail = false, mode = null, onSansCompte = null }) {
   const { etat, nuage } = useStore()
   const { disponible, actif, bar, session, lecture, sync } = nuage
   const [email, setEmail] = useState('')
@@ -163,6 +163,7 @@ export default function Compte({ allerA, portail = false, mode = null }) {
             <Champ id="compte-mdp" label="Mot de passe" type="password" autoComplete="current-password" required minLength={6} value={mdp} onChange={(e) => setMdp(e.target.value)} />
             <Bouton type="submit" disabled={occupe || !email || mdp.length < 6}>Me connecter</Bouton>
             <Bouton type="button" variante="fantome" className="mt-2" disabled={occupe || !email || mdp.length < 6} onClick={() => entrer(true)}>Créer mon compte</Bouton>
+            {onSansCompte && <Bouton type="button" variante="neutre" className="mt-2" onClick={onSansCompte}>Ouvrir mon bar sans me connecter</Bouton>}
           </form>
         )}
         {erreur && <p role="alert" className="mt-3 text-lg font-semibold text-[#ff7b7b]">{erreur}</p>}

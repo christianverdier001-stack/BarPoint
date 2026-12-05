@@ -145,9 +145,9 @@ const AUSSI = [
 const MOTS = ['Prises des serveurs', 'MTN MoMo', 'Moov Money', 'Celtiis Cash', 'Casiers et vides', 'Point du soir', 'Ardoise', 'Charges du mois', 'Vrai bénéfice', 'Sans internet']
 
 // sortie = la personne vient de se déconnecter : même page, mais sans la démo (son bar est resté sur le téléphone)
-export default function Landing({ allerA, sortie = false, onQuitter = () => {} }) {
+export default function Landing({ allerA, sortie = false, onQuitter = () => {}, onSansCompte = null }) {
   const { etat, dispatch, nuage } = useStore()
-  const entrer = (vers, mode) => { if (sortie) onQuitter(); else dispatch({ type: 'FIN_INTRO' }); if (vers) allerA(vers, mode) }
+  const entrer = (vers, mode) => { onQuitter(); if (etat.intro) dispatch({ type: 'FIN_INTRO' }); if (vers) allerA(vers, mode) }
   const demo = () => entrer(null)
   const seConnecter = () => entrer('compte', 'connexion')
   const creer = () => entrer(nuage.disponible ? 'compte' : 'sauvegarde', nuage.disponible ? 'creer' : null)
@@ -186,6 +186,7 @@ export default function Landing({ allerA, sortie = false, onQuitter = () => {} }
           {sortie && (
             <div className="entre mb-5 rounded-2xl border border-white/15 bg-white/5 p-3 text-left text-lg text-white/80" data-testid="mot-deconnecte">
               <b>Tu es déconnecté.</b> Ton bar{nuage.bar?.nom || etat.nomBar ? ` « ${nuage.bar?.nom || etat.nomBar} »` : ''} reste sur ce téléphone. Connecte-toi pour le retrouver.
+              {onSansCompte && <button onClick={onSansCompte} className="mt-2 block min-h-11 font-bold text-braise underline underline-offset-4">Ouvrir mon bar sans me connecter</button>}
             </div>
           )}
           <div className="entre"><Badge>Pour les bars du Bénin</Badge></div>

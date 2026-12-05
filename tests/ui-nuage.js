@@ -155,6 +155,29 @@ const attendre = async (f, ms = 20000, pas = 250) => { const t0 = Date.now(); fo
   T('C10b Le compte et le bar sont créés d\'un coup : le nom du bar est en haut', await attendre(async () => (await c.getByTestId('nom-du-bar').innerText().catch(() => '')).includes(nomBar2), 30000), (await txt(c)).slice(0, 120).replace(/\n/g, ' '))
   T('C10c Aucune erreur JavaScript pendant la création', C.page.erreurs.length === 0, C.page.erreurs.join('|'))
 
+  // ---------- C11 : bar gardé sur le téléphone + compte connecté (sans bar en ligne choisi) : « Me déconnecter » ramène aussi à la page d'accueil ----------
+  const D = await nouveau(); const d = D.page
+  await d.goto(URL_APP); await d.waitForTimeout(800); await passer(d)
+  await d.getByRole('button', { name: 'Menu', exact: true }).click(); await d.waitForTimeout(300)
+  await d.getByText('Paramètres', { exact: true }).first().click(); await d.waitForTimeout(300)
+  await d.getByText('Sauvegarde et copies', { exact: true }).first().click(); await d.waitForTimeout(300)
+  await d.getByRole('button', { name: 'Créer mon bar sans compte' }).click(); await d.waitForTimeout(300)
+  await d.locator('#nom-bar').fill('MonBar'); await d.getByRole('button', { name: "C'est parti" }).click(); await d.waitForTimeout(800)
+  await d.getByRole('button', { name: 'Menu', exact: true }).click(); await d.waitForTimeout(300)
+  await d.getByText('Paramètres', { exact: true }).first().click(); await d.waitForTimeout(300)
+  await d.getByText('Compte et synchronisation').first().click(); await d.waitForTimeout(300)
+  await d.locator('#compte-email').fill(email); await d.locator('#compte-mdp').fill(mdp); await clic(d, 'Me connecter')
+  T('C11a Compte connecté, bar du téléphone gardé (sans bar en ligne)', await attendre(async () => (await d.getByTestId('email-connecte').count()) === 1, 20000))
+  await clic(d, 'Me déconnecter')
+  T('C11b « Me déconnecter » : la page d\'accueil s\'affiche aussi dans ce cas', await attendre(async () => (await d.getByTestId('landing').count()) === 1, 10000))
+  T('C11c … avec « Ouvrir mon bar sans me connecter », sans la démo', (await d.getByTestId('landing').getByRole('button', { name: 'Ouvrir mon bar sans me connecter' }).count()) === 1 && (await d.getByRole('button', { name: /^Essayer la démo$/ }).count()) === 0, `sans=${await d.getByTestId('landing').getByRole('button', { name: 'Ouvrir mon bar sans me connecter' }).count()} demo=${await d.getByRole('button', { name: /^Essayer la démo$/ }).count()}`)
+  await d.getByRole('button', { name: 'Se connecter' }).first().click(); await d.waitForTimeout(500)
+  T('C11d « Se connecter » : écran nu, ni nom du bar ni menus, mais la porte « sans me connecter » reste', (await d.getByTestId('nom-du-bar').count()) === 0 && (await d.getByRole('navigation', { name: 'Menu principal' }).count()) === 0 && (await d.getByRole('button', { name: 'Ouvrir mon bar sans me connecter' }).count()) === 1)
+  await clic(d, 'Ouvrir mon bar sans me connecter')
+  T('C11e Le bar du téléphone s\'ouvre (MonBar), menus revenus', (await d.getByTestId('nom-du-bar').innerText().catch(() => '')).trim() === 'MonBar' && (await d.getByRole('navigation', { name: 'Menu principal' }).count()) === 1)
+  await d.reload(); await d.waitForTimeout(1500)
+  T('C11f Après rechargement : le bar, pas de page d\'accueil', (await d.getByTestId('landing').count()) === 0 && (await d.getByTestId('nom-du-bar').count()) === 1)
+
   // ---------- C8 : les règles durcies de la base, sur le vrai projet ----------
   const court = await verif.rpc('creer_etablissement', { p_nom: 'A', p_type: '' })
   T('C8a Le vrai projet refuse un nom de bar d’une lettre', /nom_invalide/.test(court.error?.message || ''), court.error?.message)
