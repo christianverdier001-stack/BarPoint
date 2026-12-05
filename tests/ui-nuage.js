@@ -50,7 +50,9 @@ const attendre = async (f, ms = 20000, pas = 250) => { const t0 = Date.now(); fo
   const A = await nouveau(); const p = A.page
   await p.goto(URL_APP); await p.waitForTimeout(500); await passer(p)
   await p.getByRole('button', { name: 'Menu', exact: true }).click(); await p.waitForTimeout(300)
-  T('C1a Le menu propose « Compte et synchronisation »', /Compte et synchronisation/.test(await txt(p)))
+  T('C1a Le menu ne répète pas « Compte et synchronisation » ; Paramètres le propose', !/Compte et synchronisation/.test(await txt(p)))
+  await p.getByText('Paramètres', { exact: true }).first().click(); await p.waitForTimeout(300)
+  T('C1a2 Paramètres propose « Compte et synchronisation »', /Compte et synchronisation/.test(await txt(p)))
   await p.getByText('Compte et synchronisation').first().click(); await p.waitForTimeout(300)
   await p.locator('#compte-email').fill(email); await p.locator('#compte-mdp').fill(mdp)
   await clic(p, 'Créer mon compte')
@@ -107,6 +109,7 @@ const attendre = async (f, ms = 20000, pas = 250) => { const t0 = Date.now(); fo
   const B = await nouveau(); const q = B.page
   await q.goto(URL_APP); await q.waitForTimeout(500); await passer(q)
   await q.getByRole('button', { name: 'Menu', exact: true }).click(); await q.waitForTimeout(300)
+  await q.getByText('Paramètres', { exact: true }).first().click(); await q.waitForTimeout(300)
   await q.getByText('Compte et synchronisation').first().click(); await q.waitForTimeout(300)
   await q.locator('#compte-email').fill(email); await q.locator('#compte-mdp').fill(mdp)
   await clic(q, 'Me connecter')

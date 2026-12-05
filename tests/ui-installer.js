@@ -33,8 +33,9 @@ const faux = `window.__prompts = 0; setTimeout(() => { const e = new Event('befo
   // le Menu permet de la rouvrir
   const passer = p.getByRole('button', { name: 'Passer' }).first(); if (await passer.count()) { await passer.click(); await p.waitForTimeout(300) }
   await p.getByRole('button', { name: 'Menu', exact: true }).click(); await p.waitForTimeout(300)
+  await p.getByText('Paramètres', { exact: true }).first().click(); await p.waitForTimeout(300)
   await p.getByText('Installer l’application', { exact: true }).first().click(); await p.waitForTimeout(400)
-  T('iPhone : « Installer l’application » dans le Menu la rouvre', (await fenetre(p).count()) === 1)
+  T('iPhone : « Installer l’application » dans Paramètres la rouvre', (await fenetre(p).count()) === 1)
   T('iPhone : aucune erreur JavaScript', erreurs.length === 0, erreurs.join('|'))
   await ctx.close()
 

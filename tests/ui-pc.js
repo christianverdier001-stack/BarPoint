@@ -4,7 +4,7 @@ const URL_APP = process.env.URL_APP || 'http://localhost:8765/index.html'
 const res = []
 const T = (nom, ok, info = '') => { res.push(ok); console.log(`${ok ? 'OK   ' : 'ECHEC'} ${nom}${info ? ' : ' + info : ''}`) }
 const ONG = ['Accueil', 'Caisse', 'Équipe', 'Stock', 'Point du Soir']
-const MENU = ['Sauvegarde', 'Ardoise', 'Personnel', 'Fournisseurs', 'Mobile Money', 'Caisse du gérant', 'Dépenses du jour', 'Carte, prix et stocks', 'Promotions', 'Rapports', 'Paramètres']
+const MENU = ['Ardoise', 'Personnel', 'Fournisseurs', 'Mobile Money', 'Caisse du gérant', 'Dépenses du jour', 'Carte, prix et stocks', 'Promotions']
 ;(async () => {
   const b = await chromium.launch({ ignoreDefaultArgs: ['--hide-scrollbars'], proxy: process.env.HTTPS_PROXY ? { server: process.env.HTTPS_PROXY, bypass: 'localhost,127.0.0.1' } : undefined })
   const ouvrir = async (w, h, tel = false) => {
@@ -29,7 +29,15 @@ const MENU = ['Sauvegarde', 'Ardoise', 'Personnel', 'Fournisseurs', 'Mobile Mone
       await p.getByText(x, { exact: true }).first().click(); await p.waitForTimeout(250)
       if (await debord(p) > 0) trop.push(x)
     }
-    T(`${w}×${h} : ${ONG.length + MENU.length} écrans sans défilement horizontal`, trop.length === 0, trop.join(', '))
+    // sur ordinateur, Rapports et Paramètres ont leur bouton à gauche : ils ne sont pas répétés dans la page Menu
+    await lat.getByRole('button', { name: 'Menu' }).click(); await p.waitForTimeout(200)
+    const corpsMenu = p.locator('main')
+    T(`${w}×${h} : la page Menu ne répète pas Rapports ni Paramètres (déjà à gauche), ni Sauvegarde ni Compte (dans Paramètres)`, (await corpsMenu.getByText('Rapports', { exact: true }).count()) === 0 && (await corpsMenu.getByText('Paramètres', { exact: true }).count()) === 0 && (await corpsMenu.getByText('Sauvegarde', { exact: true }).count()) === 0 && (await corpsMenu.getByText('Compte et synchronisation').count()) === 0)
+    for (const x of ['Rapports', 'Paramètres']) { await lat.getByRole('button', { name: new RegExp(x) }).click(); await p.waitForTimeout(250); if (await debord(p) > 0) trop.push(x) }
+    await lat.getByRole('button', { name: /Paramètres/ }).click(); await p.waitForTimeout(200)
+    await p.getByText('Sauvegarde et copies', { exact: true }).first().click(); await p.waitForTimeout(250); if (await debord(p) > 0) trop.push('Sauvegarde')
+    T(`${w}×${h} : Sauvegarde ouverte depuis Paramètres : Paramètres reste allumé à gauche`, (await lat.getByRole('button', { name: /Paramètres/ }).getAttribute('aria-current')) === 'page' && (await lat.getByRole('button', { name: 'Menu' }).getAttribute('aria-current')) !== 'page')
+    T(`${w}×${h} : ${ONG.length + MENU.length + 3} écrans sans défilement horizontal`, trop.length === 0, trop.join(', '))
     const larg = await p.evaluate(() => { const c = document.querySelector('main > div'); const cs = getComputedStyle(c); return c.getBoundingClientRect().width - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) })
     T(`${w}×${h} : le contenu ne dépasse pas 72 rem (1152 px)`, larg <= 1152.5, `${Math.round(larg)} px`)
     const coque = await p.evaluate(() => { const f = document.querySelector('.fond-app'); return { l: Math.round(f.getBoundingClientRect().width), r: getComputedStyle(f).borderRadius } })

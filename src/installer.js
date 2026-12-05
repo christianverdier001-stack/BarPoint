@@ -46,7 +46,7 @@ export const peutProposer = () => {
   return true
 }
 
-// Depuis le Menu : la personne veut réinstaller / revoir les explications
+// Depuis Paramètres : la personne veut réinstaller / revoir les explications
 let demande = 0
 export const derniereDemande = () => demande
 export const reproposer = () => { ecrire({ plusTard: 0, installe: false }); demande++; prevenir() }

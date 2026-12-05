@@ -11,7 +11,8 @@ const T = (nom, ok, info = '') => { res.push(ok); console.log(`${ok ? 'OK   ' : 
     await p.goto(URL_APP, { waitUntil: 'networkidle' })
     const pas = p.getByRole('button', { name: 'Passer' }).first(); if (await pas.count()) { await pas.click(); await p.waitForTimeout(300) }
     const versMenu = async () => { if (w >= 1024) await p.getByRole('navigation', { name: 'Menu latéral' }).getByRole('button', { name: 'Menu' }).click(); else await p.getByLabel('Menu', { exact: true }).first().click(); await p.waitForTimeout(300) }
-    const versSauvegarde = async () => { await versMenu(); await p.getByText('Sauvegarde', { exact: true }).first().click(); await p.waitForTimeout(400) }
+    const versParametres = async () => { if (w >= 1024) await p.getByRole('navigation', { name: 'Menu latéral' }).getByRole('button', { name: /Paramètres/ }).click(); else { await versMenu(); await p.getByText('Paramètres', { exact: true }).first().click() } await p.waitForTimeout(300) }
+    const versSauvegarde = async () => { await versParametres(); await p.getByText('Sauvegarde et copies', { exact: true }).first().click(); await p.waitForTimeout(400) }
     const nomGarde = () => p.evaluate(() => JSON.parse(localStorage.getItem('barpoint-sauvegarde')).etat.nomBar)
     const nbCopies = () => p.locator('[data-testid="copies-auto"] li').count()
     const choisir = async (n) => { await p.getByRole('radio', { name: n }).click(); await p.waitForTimeout(600) }
@@ -31,8 +32,9 @@ const T = (nom, ok, info = '') => { res.push(ok); console.log(`${ok ? 'OK   ' : 
     T(`${nom} : changer de choix ne fait pas de copie en trop le même jour`, (await nbCopies()) === 1, `copies=${await nbCopies()}`)
 
     // fausse manœuvre puis retour en arrière avec la copie automatique
-    await p.locator('#nom-bar').fill('Nom changé par erreur'); await p.getByRole('button', { name: 'Enregistrer' }).click(); await p.waitForTimeout(700)
+    await versParametres(); await p.locator('#param-nom-bar').fill('Nom changé par erreur'); await p.getByRole('button', { name: 'Enregistrer' }).click(); await p.waitForTimeout(700)
     T(`${nom} : le nom a bien changé`, (await nomGarde()) === 'Nom changé par erreur')
+    await versSauvegarde()
     await p.getByRole('button', { name: /Restaurer la copie du/ }).click(); await p.waitForTimeout(300)
     T(`${nom} : la fenêtre montre la copie « Chez Test »`, /Chez Test/.test(await p.locator('body').innerText()))
     await p.getByRole('button', { name: 'Oui, restaurer' }).click(); await p.waitForTimeout(900)

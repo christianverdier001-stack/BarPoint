@@ -24,8 +24,14 @@ const T = (nom, ok, info = '') => { res.push({ nom, ok }); console.log(`${ok ? '
   const ecrans = ['Équipe', 'Stock', 'Point du Soir', 'Caisse', 'Accueil']
   for (const e of ecrans) { await page.getByRole('navigation', { name: 'Menu principal' }).getByRole('button', { name: e }).click(); await page.waitForTimeout(250) }
   await page.getByRole('button', { name: 'Menu', exact: true }).click(); await page.waitForTimeout(250)
-  for (const e of ['Ardoise', 'Personnel', 'Fournisseurs', 'Mobile Money', 'Dépenses du jour', 'Charges du mois', 'Promotions', 'Rapports', 'Paramètres', 'Sauvegarde']) {
+  for (const e of ['Ardoise', 'Personnel', 'Fournisseurs', 'Mobile Money', 'Dépenses du jour', 'Charges du mois', 'Promotions', 'Rapports', 'Paramètres']) {
     const l = page.getByText(e, { exact: false }).first(); if (await l.count()) { await l.click().catch(() => {}); await page.waitForTimeout(250); await page.getByRole('button', { name: /Menu|Retour/ }).first().click().catch(() => {}); await page.waitForTimeout(150) }
+  }
+  // les pages de configuration se trouvent dans Paramètres
+  for (const e of ['Sauvegarde et copies', 'Compte et synchronisation']) {
+    await page.getByRole('button', { name: 'Menu', exact: true }).click().catch(() => {}); await page.waitForTimeout(200)
+    const par = page.getByText('Paramètres', { exact: true }).first(); if (await par.count()) { await par.click().catch(() => {}); await page.waitForTimeout(250) }
+    const l = page.getByText(e, { exact: true }).first(); if (await l.count()) { await l.click().catch(() => {}); await page.waitForTimeout(250) }
   }
   await page.getByRole('button', { name: 'Menu', exact: true }).click().catch(() => {})
   const viol = await page.evaluate(() => window.__csp)

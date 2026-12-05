@@ -1,0 +1,31 @@
+# Où se trouve chaque chose (règle : une seule porte d'entrée par fonction)
+
+Un bouton de menu = un écran, et un écran n'a qu'un seul bouton de menu. Les raccourcis qui mènent à un écran depuis un autre écran
+(une alerte de l'accueil, un lien « Voir les charges ») ne sont pas des entrées de menu : ils restent.
+
+## Les 5 onglets (barre du bas sur téléphone, menu de gauche sur ordinateur)
+Accueil, Caisse, Équipe, Stock, Point du Soir.
+
+## Menu : gérer le bar au quotidien
+Ardoise, Personnel, Fournisseurs, Mobile Money, Caisse du gérant, Dépenses du jour, Charges du mois (avec les imprévus),
+Carte, prix et stocks, Promotions, Rapports, Soirées passées (vrai bar seulement), Paramètres.
+
+Sur ordinateur, **Rapports** et **Paramètres** ont leur bouton dans le menu de gauche : la page Menu ne les répète pas.
+
+## Paramètres : configurer le bar
+- Mon bar : nom (modifiable), logo (vrai bar), monnaie
+- Compte et synchronisation
+- Sauvegarde et copies (en démo : pour commencer un vrai bar)
+- Alerte stock bas par défaut
+- Moyens de paiement
+- Aide : écrire sur WhatsApp (vrai bar), installer l'application
+- Démo seulement : simuler une équipe, recommencer la démo
+
+## En haut de l'écran
+Le nom du bar (et son logo) pour un vrai bar ; le logo BarPoint pour la démo.
+Démo : « Je veux ça » (aussi en bas du menu de gauche sur ordinateur). Vrai bar : la pastille de synchronisation.
+
+## Pour ajouter un nouvel écran
+1. Dire dans quelle liste il va (Menu ou Paramètres), et vérifier qu'il n'est pas déjà dans l'autre.
+2. Le bouton « Retour » de l'écran mène à sa liste (Menu ou Paramètres).
+3. Ajouter l'écran au parcours de `tests/ui-csp.js`, et à `tests/ui-pc.js` s'il est dans le Menu.

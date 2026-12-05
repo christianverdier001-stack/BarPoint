@@ -23,7 +23,7 @@ export default function InstallerApp() {
   const pc = useEcranPC()
   const vue = useRef(derniereDemande())
   useEffect(() => ecouter(() => {
-    if (derniereDemande() !== vue.current) { vue.current = derniereDemande(); setFerme(false) } // demandé depuis le Menu
+    if (derniereDemande() !== vue.current) { vue.current = derniereDemande(); setFerme(false) } // demandé depuis Paramètres
     maj((n) => n + 1)
   }), [])
   // Android sans bouton natif (le navigateur n'a pas encore proposé) : au bout de quelques secondes, on explique le menu

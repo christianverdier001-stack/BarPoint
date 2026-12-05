@@ -128,7 +128,7 @@ const nbDe = (t, re) => { const m = t.replace(/\s/g, '').match(re); return m ? N
     await p.getByRole('button', { name: 'Mois précédent' }).click(); await p.waitForTimeout(300)
 
     // ---- Rapports : le résultat du mois après charges ----
-    await versMenu(); await p.getByText('Rapports', { exact: true }).first().click(); await p.waitForTimeout(500)
+    if (w >= 1024) await p.getByRole('navigation', { name: 'Menu latéral' }).getByRole('button', { name: /Rapports/ }).click(); else { await versMenu(); await p.getByText('Rapports', { exact: true }).first().click() } await p.waitForTimeout(500)
     await p.getByRole('tab', { name: new RegExp(`^${MOIS(moisAvant)}`, 'i') }).click(); await p.waitForTimeout(400)
     const carte = p.getByTestId('resultat-mois')
     const tc = await carte.innerText()
@@ -145,7 +145,7 @@ const nbDe = (t, re) => { const m = t.replace(/\s/g, '').match(re); return m ? N
     await p.goto(URL_APP, { waitUntil: 'networkidle' })
     const pas = p.getByRole('button', { name: 'Passer' }).first(); if (await pas.count()) { await pas.click(); await p.waitForTimeout(300) }
     const versMenu = async () => { await p.getByLabel('Menu', { exact: true }).first().click(); await p.waitForTimeout(300) }
-    await versMenu(); await p.getByText('Sauvegarde', { exact: true }).first().click(); await p.waitForTimeout(300)
+    await versMenu(); await p.getByText('Paramètres', { exact: true }).first().click(); await p.waitForTimeout(250); await p.getByText('Sauvegarde et copies', { exact: true }).first().click(); await p.waitForTimeout(300)
     await p.getByRole('button', { name: 'Commencer mon vrai bar' }).click(); await p.waitForTimeout(300)
     await p.locator('#nom-bar').fill('Chez Test'); await p.getByRole('button', { name: "C'est parti" }).click(); await p.waitForTimeout(600)
     await versMenu()

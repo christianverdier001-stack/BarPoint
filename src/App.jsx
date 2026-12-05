@@ -39,6 +39,8 @@ const ONGLETS = [
 ]
 // sous-pages : l'onglet qui reste allumé
 const PARENT = { serveur: 'equipe', depenses: 'point' }
+// Paramètres et ses pages : Paramètres reste allumé dans le menu de gauche
+const PARAMETRES = ['reglages', 'sauvegarde', 'compte']
 const SOUS_MENU = ['menu', 'produits', 'promotions', 'rapports', 'reglages', 'caissegerant', 'momo', 'fournisseurs', 'personnel', 'ardoise', 'sauvegarde', 'historique', 'compte', 'charges']
 
 function ItemNav({ id, nom, Icone, actif, calc, allerA, lateral = false }) {
@@ -105,8 +107,8 @@ export default function App() {
             {ONGLETS.map(({ id, nom, Icone }) => <ItemNav key={id} id={id} nom={nom} Icone={Icone} actif={onglet === id} calc={calc} allerA={allerA} lateral />)}
             <div className="my-2 border-t border-white/10" />
             <button onClick={() => allerA('rapports')} aria-current={ecran === 'rapports' ? 'page' : undefined} className={`flex min-h-11 items-center gap-3 rounded-xl px-3 text-left text-lg font-semibold transition ${ecran === 'rapports' ? 'bg-braise/15 text-braise' : 'text-white/60 hover:bg-white/5'}`}><span className="w-6 text-center text-xl">📊</span> Rapports</button>
-            <button onClick={() => allerA('menu')} aria-current={ecran === 'menu' ? 'page' : undefined} className={`flex min-h-11 items-center gap-3 rounded-xl px-3 text-left text-lg font-semibold transition ${SOUS_MENU.includes(ecran) && ecran !== 'rapports' && ecran !== 'reglages' || ecran === 'menu' ? 'bg-braise/15 text-braise' : 'text-white/60 hover:bg-white/5'}`}><span className="w-6 text-center text-xl"><IconeMenu /></span> Menu</button>
-            <button onClick={() => allerA('reglages')} aria-current={ecran === 'reglages' ? 'page' : undefined} className={`flex min-h-11 items-center gap-3 rounded-xl px-3 text-left text-lg font-semibold transition ${ecran === 'reglages' ? 'bg-braise/15 text-braise' : 'text-white/60 hover:bg-white/5'}`}><span className="w-6 text-center text-xl" aria-hidden="true">⚙️</span> Paramètres</button>
+            <button onClick={() => allerA('menu')} aria-current={ecran === 'menu' ? 'page' : undefined} className={`flex min-h-11 items-center gap-3 rounded-xl px-3 text-left text-lg font-semibold transition ${SOUS_MENU.includes(ecran) && ecran !== 'rapports' && !PARAMETRES.includes(ecran) || ecran === 'menu' ? 'bg-braise/15 text-braise' : 'text-white/60 hover:bg-white/5'}`}><span className="w-6 text-center text-xl"><IconeMenu /></span> Menu</button>
+            <button onClick={() => allerA('reglages')} aria-current={PARAMETRES.includes(ecran) ? 'page' : undefined} className={`flex min-h-11 items-center gap-3 rounded-xl px-3 text-left text-lg font-semibold transition ${PARAMETRES.includes(ecran) ? 'bg-braise/15 text-braise' : 'text-white/60 hover:bg-white/5'}`}><span className="w-6 text-center text-xl" aria-hidden="true">⚙️</span> Paramètres</button>
           </nav>
           {!etat.reel ? <button onClick={() => dispatch({ type: 'OUVRIR_OFFRE' })} className="btn-braise brille mt-auto min-h-11 rounded-full px-4 text-lg font-bold active:scale-95">Je veux ça</button> : <div className="mt-auto" />}
         </aside>}

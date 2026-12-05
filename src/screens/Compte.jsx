@@ -67,7 +67,7 @@ export default function Compte({ allerA, portail = false }) {
   if (!disponible) {
     return (
       <div className="flex-1 overflow-y-auto px-4 pb-6 pt-1 sans-barre col-etroite">
-        {!portail && <Retour onClick={() => allerA('menu')} label="Menu" />}
+        {!portail && <Retour onClick={() => allerA('reglages')} label="Paramètres" />}
         <h1 className="mb-3 entre-doux text-[26px] font-bold leading-tight tracking-tight">Compte et synchronisation</h1>
         <p className="text-xl text-white/70">Cette version de BarPoint n’a pas la synchronisation. Ton bar reste sur ce téléphone.</p>
       </div>
@@ -95,7 +95,7 @@ export default function Compte({ allerA, portail = false }) {
 
   return (
     <div className="flex-1 overflow-y-auto px-4 pb-6 pt-1 sans-barre col-etroite">
-      {!portail && <Retour onClick={() => allerA('menu')} label="Menu" />}
+      {!portail && <Retour onClick={() => allerA('reglages')} label="Paramètres" />}
       <h1 className="mb-4 entre-doux text-[26px] font-bold leading-tight tracking-tight">Compte et synchronisation</h1>
 
       {actif && (
@@ -167,7 +167,7 @@ export default function Compte({ allerA, portail = false }) {
           <p>Avec un compte, les ventes, le stock et les chiffres de ton bar sont gardés en ligne, sur des serveurs en Europe, et aussi dans ton téléphone pour travailler sans internet.</p>
           <p>Seul ton compte peut relire les données de ton bar. Les serveurs de ton équipe n’ont pas de compte : ce sont des fiches.</p>
           <p>Ce qui est écrit ne s’efface pas : une erreur se corrige en laissant une trace, pas en effaçant.</p>
-          <p>Fais quand même une copie de temps en temps (Menu, Sauvegarde) et garde-la ailleurs, par exemple sur WhatsApp. Pour effacer ton compte et ton bar, demande-le sur WhatsApp au numéro du formulaire « Je veux BarPoint ».</p>
+          <p>Fais quand même une copie de temps en temps (Paramètres, Sauvegarde et copies) et garde-la ailleurs, par exemple sur WhatsApp. Pour effacer ton compte et ton bar, demande-le sur WhatsApp au numéro du formulaire « Je veux BarPoint ».</p>
         </div>
       </details>
 

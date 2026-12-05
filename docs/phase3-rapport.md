@@ -6,7 +6,7 @@ Date : 4 décembre 2026. État : **fonctionne de bout en bout pour un gérant se
 
 ## Ce qui existe maintenant
 
-- **Écran « Compte et synchronisation »** (Menu) : créer un compte, se connecter, créer un bar en ligne, ouvrir un bar, voir l'état de la synchro, se déconnecter, revenir au bar du téléphone.
+- **Écran « Compte et synchronisation »** (Paramètres) : créer un compte, se connecter, créer un bar en ligne, ouvrir un bar, voir l'état de la synchro, se déconnecter, revenir au bar du téléphone.
 - **Pastille dans l'en-tête** : Synchronisé / N à envoyer / Hors ligne / Reconnecte-toi / Action refusée / Bar inaccessible.
 - **Mode nuage** (`src/store.jsx`, `src/donnees/nuage.js`) : chaque geste est appliqué tout de suite sur le téléphone, gardé dans une file (dans le téléphone), envoyé à la base dans l'ordre. L'état est relu depuis la base à l'ouverture, au retour du réseau, au retour sur l'app, après une connexion et après un refus.
 - **File d'attente** (`src/donnees/synchro.js`) : écrite dans le téléphone avant tout envoi, un envoi à la fois, renvoi sans doublon (même identifiant), délais 2 s, 4 s, 8 s… jusqu'à 60 s.

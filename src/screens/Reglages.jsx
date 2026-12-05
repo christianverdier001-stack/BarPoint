@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useStore } from '../store.jsx'
+import { useEcranPC } from '../ecranLarge.js'
 import { PAIEMENTS } from '../data'
 import { Retour, Bouton, Fleche } from '../components/ui.jsx'
 import { resume } from './Compte.jsx'
@@ -59,6 +60,7 @@ function Stepper({ valeur, moins, plus, formater }) {
 export default function Reglages({ allerA }) {
   const { etat, dispatch, nuage, sauvegarde } = useStore()
   const r = etat.reglages
+  const large = useEcranPC()
   const [nom, setNom] = useState(etat.nomBar)
   const [logoErreur, setLogoErreur] = useState('')
   const choisirLogo = async (e) => {
@@ -69,7 +71,7 @@ export default function Reglages({ allerA }) {
   const nomChange = nom.trim() !== '' && nom.trim() !== etat.nomBar
   return (
     <div className="flex-1 overflow-y-auto px-4 pb-6 pt-1 sans-barre col-etroite">
-      <Retour onClick={() => allerA('menu')} label="Menu" />
+      {large ? <Retour onClick={() => allerA('accueil')} label="Accueil" /> : <Retour onClick={() => allerA('menu')} label="Menu" />}
       <h1 className="mb-3 entre-doux text-[26px] font-bold leading-tight tracking-tight">Paramètres</h1>
 
       <div className="carte mb-3 p-4">
@@ -110,9 +112,7 @@ export default function Reglages({ allerA }) {
 
       <div className="mb-3 flex flex-col gap-2">
         {nuage.disponible && <Lien emoji="☁️" titre="Compte et synchronisation" sous={nuage.actif ? `${resume(nuage)?.texte || ''} · ${nuage.bar.nom}` : nuage.session ? `Connecté : ${nuage.session.user?.email}` : 'Garder ton bar en ligne'} onClick={() => allerA('compte')} />}
-        {etat.reel && <Lien emoji="💾" titre="Sauvegarde et copies" sous={sauvegarde.ok ? 'Gardé sur ce téléphone' : '⚠ Impossible de garder'} onClick={() => allerA('sauvegarde')} />}
-        <Lien emoji="🍺" titre="Carte, prix et stocks" sous={`${etat.produits.length} produits sur la carte`} onClick={() => allerA('produits')} />
-        <Lien emoji="🧾" titre="Charges du mois" sous="Loyer, électricité, eau, internet, imprévus" onClick={() => allerA('charges')} />
+        <Lien emoji="💾" titre="Sauvegarde et copies" sous={etat.reel ? (sauvegarde.ok ? 'Gardé sur ce téléphone' : '⚠ Impossible de garder') : 'Démo : rien n’est gardé'} onClick={() => allerA('sauvegarde')} />
       </div>
 
       <div className="carte mb-3 divide-y divide-white/10 px-4 py-2">
@@ -130,15 +130,17 @@ export default function Reglages({ allerA }) {
         ))}
       </div>
 
-      {etat.reel ? (
+      {(etat.reel || (!dejaInstallee() && modeInstallation())) && (
         <>
           <h2 className="mb-2 mt-5 text-2xl font-bold tracking-tight">Aide</h2>
           <div className="flex flex-col gap-2">
-            <Lien emoji="💬" titre="Une question ? Écrire sur WhatsApp" sous="Une réponse directement, sur WhatsApp" onClick={() => window.open(lienQuestion(etat.nomBar), '_blank', 'noopener')} />
+            {etat.reel && <Lien emoji="💬" titre="Une question ? Écrire sur WhatsApp" sous="Une réponse directement, sur WhatsApp" onClick={() => window.open(lienQuestion(etat.nomBar), '_blank', 'noopener')} />}
             {!dejaInstallee() && modeInstallation() && <Lien emoji="📲" titre="Installer l’application" sous="Une icône sur ton écran, même sans réseau" onClick={reproposer} />}
           </div>
         </>
-      ) : (
+      )}
+
+      {!etat.reel && (
         <>
           <h2 className="mb-2 mt-5 text-2xl font-bold tracking-tight">Démo</h2>
           <Bouton variante="neutre" className="mb-2 text-braise" onClick={() => dispatch({ type: 'SIMULER_EQUIPE' })}>Simuler une équipe de 20 serveurs</Bouton>

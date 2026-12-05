@@ -1,17 +1,16 @@
 import { useStore, chargesDuMois, moisDe } from '../store.jsx'
+import { useEcranPC } from '../ecranLarge.js'
 import { Retour, Fleche } from '../components/ui.jsx'
 import { fcfa } from '../utils'
-import { resume } from './Compte.jsx'
-import { lienQuestion } from './Offre.jsx'
-import { dejaInstallee, modeInstallation, reproposer } from '../installer.js'
 
-
+// Le Menu = gérer le bar au quotidien (argent, équipe, carte, rapports).
+// La configuration (nom, logo, compte, sauvegarde, alertes, paiements, aide) est dans Paramètres, et seulement là.
+// Sur ordinateur, Rapports et Paramètres ont déjà leur bouton dans le menu de gauche : on ne les répète pas ici.
 export default function Menu({ allerA }) {
-  const { etat, calc, dispatch, sauvegarde, nuage } = useStore()
+  const { etat, calc } = useStore()
+  const large = useEcranPC()
   const chm = chargesDuMois(etat, moisDe(Date.now()))
   const lignes = [
-    ['Sauvegarde', etat.reel ? (sauvegarde.ok ? 'Gardé sur ce téléphone' : '⚠ Impossible de garder') : 'Démo : rien n’est gardé', () => allerA('sauvegarde'), '💾'],
-    ...(nuage.disponible ? [['Compte et synchronisation', nuage.actif ? `${resume(nuage)?.texte || ''} · ${nuage.bar.nom}` : nuage.session ? `Connecté : ${nuage.session.user?.email}` : 'Garder ton bar en ligne', () => allerA('compte'), '☁️']] : []),
     ['Ardoise', calc.ardoiseTotal > 0 ? `On te doit ${fcfa(calc.ardoiseTotal)}` : 'Les clients qui paient plus tard', () => allerA('ardoise'), '📒'],
     ['Personnel', calc.personnelAPayer > 0 ? `Tu dois ${fcfa(calc.personnelAPayer)}` : 'Salaires et avances', () => allerA('personnel'), '👥'],
     ['Fournisseurs', calc.dettesFournisseurs > 0 ? `Tu dois ${fcfa(calc.dettesFournisseurs)}` : 'Tout est payé', () => allerA('fournisseurs'), '🚚'],
@@ -21,13 +20,9 @@ export default function Menu({ allerA }) {
     ['Charges du mois', chm.lignes.length === 0 ? 'Loyer, électricité, eau, internet' : chm.nbAPayer > 0 ? `${fcfa(chm.reste)} à payer ce mois` : 'Tout est payé ce mois', () => allerA('charges'), '🧾'],
     ['Carte, prix et stocks', `${calc.produits.length} produits sur la carte`, () => allerA('produits'), '🍺'],
     ['Promotions', calc.promosEnCours.length ? `${calc.promosEnCours.length} en cours : ${calc.promosEnCours.map((p) => p.nom).join(', ')}` : 'Happy hour, prix cassés', () => allerA('promotions'), '🏷️'],
-    ['Rapports', 'Plusieurs jours, pour le comptable', () => allerA('rapports'), '📊'],
+    ...(large ? [] : [['Rapports', 'Plusieurs jours, pour le comptable', () => allerA('rapports'), '📊']]),
     ...(etat.reel ? [['Soirées passées', etat.soirees.length ? `${etat.soirees.length} gardée${etat.soirees.length > 1 ? 's' : ''} en détail · ${etat.traces.length} trace${etat.traces.length > 1 ? 's' : ''}` : 'Le détail de chaque soirée et les corrections', () => allerA('historique'), '🗂️']] : []),
-    ...(!dejaInstallee() && modeInstallation() ? [['Installer l’application', 'Une icône sur ton écran, même sans réseau', reproposer, '📲']] : []),
-    ['Paramètres', 'Mon bar, compte, alertes, paiements', () => allerA('reglages'), '⚙️'],
-    etat.reel
-      ? ['Une question ? Écrire sur WhatsApp', 'Une réponse directement, sur WhatsApp', () => window.open(lienQuestion(etat.nomBar), '_blank', 'noopener'), '💬']
-      : ['Je veux BarPoint dans mon bar', 'Être rappelé sur WhatsApp', () => dispatch({ type: 'OUVRIR_OFFRE' }), '🍺'],
+    ...(large ? [] : [['Paramètres', 'Mon bar, compte, sauvegarde, alertes, paiements', () => allerA('reglages'), '⚙️']]),
   ]
   return (
     <div className="flex-1 overflow-y-auto px-4 pb-6 pt-1 sans-barre">
@@ -48,7 +43,7 @@ export default function Menu({ allerA }) {
           </button>
         ))}
       </div>
-      <p className="mt-6 text-center text-base text-white/40">BarPoint · version démo</p>
+      <p className="mt-6 text-center text-base text-white/40">{etat.reel ? 'BarPoint' : 'BarPoint · version démo'}</p>
     </div>
   )
 }

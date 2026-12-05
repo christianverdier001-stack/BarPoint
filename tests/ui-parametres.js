@@ -24,13 +24,15 @@ const T = (nom, ok, info = '') => { res.push(ok); console.log(`${ok ? 'OK   ' : 
       T(`${nom} : « Paramètres » ouvre la page (Mon bar, Moyens de paiement) et s'allume dans le menu`, /Paramètres/.test(await corps()) && /Moyens de paiement/.test(await corps()) && (await lat.getByRole('button', { name: /Paramètres/ }).getAttribute('aria-current')) === 'page' && (await lat.getByRole('button', { name: 'Menu' }).getAttribute('aria-current')) !== 'page')
     } else {
       await versMenu()
+      T(`${nom} : le Menu ne répète pas la configuration (Sauvegarde, Compte, Installer, WhatsApp)`, (await p.getByText('Sauvegarde', { exact: true }).count()) === 0 && (await p.getByText('Compte et synchronisation').count()) === 0 && (await p.getByText('Installer l’application').count()) === 0 && (await p.getByText('Écrire sur WhatsApp').count()) === 0)
       T(`${nom} : le menu propose « Paramètres » (et plus « Réglages »)`, (await p.getByText('Paramètres', { exact: true }).count()) === 1 && (await p.getByText('Réglages', { exact: true }).count()) === 0)
       await p.getByText('Paramètres', { exact: true }).first().click(); await p.waitForTimeout(300)
     }
     T(`${nom} : en démo, le nom du bar et le logo ne sont pas modifiables`, (await p.locator('#param-nom-bar').count()) === 0 && (await p.getByTestId('carte-logo').count()) === 0)
 
     // ---- un vrai bar : son nom remplace le logo ----
-    await versMenu(); await p.getByText('Sauvegarde', { exact: true }).first().click(); await p.waitForTimeout(300)
+    await p.getByText('Sauvegarde et copies', { exact: true }).first().click(); await p.waitForTimeout(300)
+    T(`${nom} : en démo, Paramètres propose « Sauvegarde et copies » (pour commencer un vrai bar)`, (await p.getByRole('button', { name: 'Commencer mon vrai bar' }).count()) === 1)
     await p.getByRole('button', { name: 'Commencer mon vrai bar' }).click(); await p.waitForTimeout(300)
     await p.locator('#nom-bar').fill('Chez Kokou'); await p.getByRole('button', { name: "C'est parti" }).click(); await p.waitForTimeout(700)
     T(`${nom} : le nom « Chez Kokou » est en haut, à la place du logo BarPoint`, (await p.getByTestId('nom-du-bar').innerText()).trim() === 'Chez Kokou' && (await p.locator('header img[alt="BarPoint"], aside img[alt="BarPoint"]').count()) === 0)
@@ -41,7 +43,13 @@ const T = (nom, ok, info = '') => { res.push(ok); console.log(`${ok ? 'OK   ' : 
     if (pc) await p.getByRole('navigation', { name: 'Menu latéral' }).getByRole('button', { name: /Paramètres/ }).click()
     else { await versMenu(); await p.getByText('Paramètres', { exact: true }).first().click() }
     await p.waitForTimeout(300)
-    T(`${nom} : Paramètres d'un vrai bar : nom modifiable, sauvegarde, carte, charges, aide WhatsApp`, (await p.locator('#param-nom-bar').inputValue()) === 'Chez Kokou' && /Sauvegarde et copies/.test(await corps()) && /Carte, prix et stocks/.test(await corps()) && /Charges du mois/.test(await corps()) && /Écrire sur WhatsApp/.test(await corps()))
+    T(`${nom} : Paramètres d'un vrai bar : nom modifiable, sauvegarde, aide WhatsApp`, (await p.locator('#param-nom-bar').inputValue()) === 'Chez Kokou' && /Sauvegarde et copies/.test(await corps()) && /Écrire sur WhatsApp/.test(await corps()))
+    T(`${nom} : pas de doublon : Paramètres ne répète ni « Carte, prix et stocks » ni « Charges du mois » (déjà dans le Menu)`, !/Carte, prix et stocks/.test(await corps()) && !/Charges du mois/.test(await corps()))
+    await p.getByText('Sauvegarde et copies', { exact: true }).first().click(); await p.waitForTimeout(300)
+    T(`${nom} : la page Sauvegarde ne répète pas le nom du bar (il est dans Paramètres)`, (await p.locator('#nom-bar').count()) === 0 && !/Nom du bar/.test(await corps()))
+    if (pc) await p.getByRole('navigation', { name: 'Menu latéral' }).getByRole('button', { name: /Paramètres/ }).click()
+    else { await versMenu(); await p.getByText('Paramètres', { exact: true }).first().click() }
+    await p.waitForTimeout(300)
     T(`${nom} : « Enregistrer » est grisé tant que le nom n'a pas changé`, await p.getByRole('button', { name: 'Enregistrer' }).isDisabled())
     await p.locator('#param-nom-bar').fill('Maquis de la Corniche du Grand Marché de Cotonou'); await p.getByRole('button', { name: 'Enregistrer' }).click(); await p.waitForTimeout(400)
     const long = (await p.getByTestId('nom-du-bar').innerText()).trim()

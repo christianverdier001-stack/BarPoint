@@ -59,7 +59,7 @@ export default function Sauvegarde({ allerA }) {
   if (!etat.reel) {
     return (
       <div className="flex-1 overflow-y-auto px-4 pb-6 pt-1 sans-barre col-etroite">
-        <Retour onClick={() => allerA('menu')} label="Menu" />
+        <Retour onClick={() => allerA('reglages')} label="Paramètres" />
         <h1 className="entre-doux text-[26px] font-bold leading-tight tracking-tight">Sauvegarde</h1>
         <div className="carte-braise mt-3 p-4">
           <div className="text-xl font-bold">Tu es en démo</div>
@@ -89,7 +89,7 @@ export default function Sauvegarde({ allerA }) {
   const age = etat.derniereCopie ? joursDepuis(etat.derniereCopie) : null
   return (
     <div className="flex-1 overflow-y-auto px-4 pb-6 pt-1 sans-barre col-etroite">
-      <Retour onClick={() => allerA('menu')} label="Menu" />
+      <Retour onClick={() => allerA('reglages')} label="Paramètres" />
       <h1 className="entre-doux text-[26px] font-bold leading-tight tracking-tight">Sauvegarde</h1>
       <p className="mb-3 mt-2 text-lg text-white/65">Tes données de {etat.nomBar}.</p>
 
@@ -145,12 +145,6 @@ export default function Sauvegarde({ allerA }) {
           </ul>
         </div>
       )}
-
-      <h2 className="mb-1 mt-6 text-2xl font-bold tracking-tight">Nom du bar</h2>
-      <div className="flex gap-2">
-        <input id="nom-bar" value={nom} onChange={(e) => setNom(e.target.value)} autoComplete="off" className="h-12 min-w-0 flex-1 rounded-xl border-2 border-white/15 bg-white/5 px-3 text-xl font-bold text-white placeholder:text-white/30" />
-        <button onClick={() => dispatch({ type: 'NOM_BAR', nom })} className="btn-verre min-h-12 shrink-0 rounded-xl px-4 text-lg font-semibold active:scale-95">Enregistrer</button>
-      </div>
 
       <div className="mt-6 rounded-2xl border border-white/10 bg-white/[0.03] p-3 text-lg text-white/65">
         {enLigne ? (

@@ -1,4 +1,4 @@
-// « Je veux ça » est réservé à la démo. Avec un vrai bar, il laisse la place à « Écrire sur WhatsApp » (dans le Menu).
+// « Je veux ça » est réservé à la démo. Avec un vrai bar, il laisse la place à « Écrire sur WhatsApp » (dans Paramètres).
 const { chromium } = require('playwright')
 const URL_APP = process.env.URL_APP || 'http://localhost:8765/index.html'
 const res = []
@@ -16,15 +16,17 @@ const T = (nom, ok, info = '') => { res.push(ok); console.log(`${ok ? 'OK   ' : 
 
     T(`${nom} : en démo, le bouton « Je veux ça » est là`, (await jeVeux()) === 1)
     await versMenu()
-    T(`${nom} : en démo, le Menu propose « Je veux BarPoint dans mon bar »`, (await p.getByText('Je veux BarPoint dans mon bar').count()) === 1 && (await p.getByText('Écrire sur WhatsApp').count()) === 0)
+    T(`${nom} : en démo, le Menu ne répète pas « Je veux ça » (déjà en haut), ni WhatsApp`, (await p.getByText('Je veux BarPoint dans mon bar').count()) === 0 && (await p.getByText('Écrire sur WhatsApp').count()) === 0)
 
-    await p.getByText('Sauvegarde', { exact: true }).first().click(); await p.waitForTimeout(300)
+    const versParam = async () => { if (w >= 1024) await p.getByRole('navigation', { name: 'Menu latéral' }).getByRole('button', { name: /Paramètres/ }).click(); else { await versMenu(); await p.getByText('Paramètres', { exact: true }).first().click() } await p.waitForTimeout(300) }
+    await versParam(); await p.getByText('Sauvegarde et copies', { exact: true }).first().click(); await p.waitForTimeout(300)
     await p.getByRole('button', { name: 'Commencer mon vrai bar' }).click(); await p.waitForTimeout(300)
     await p.locator('#nom-bar').fill('Chez Maman Adèle'); await p.getByRole('button', { name: "C'est parti" }).click(); await p.waitForTimeout(700)
 
     T(`${nom} : avec un vrai bar, « Je veux ça » a disparu`, (await jeVeux()) === 0)
     await versMenu()
-    T(`${nom} : le Menu ne propose plus d'acheter`, (await p.getByText('Je veux BarPoint dans mon bar').count()) === 0)
+    T(`${nom} : le Menu ne propose ni d'acheter ni WhatsApp (c'est dans Paramètres)`, (await p.getByText('Je veux BarPoint dans mon bar').count()) === 0 && (await p.getByText('Une question ? Écrire sur WhatsApp').count()) === 0)
+    await versParam()
     await p.getByText('Une question ? Écrire sur WhatsApp').first().click(); await p.waitForTimeout(300)
     const o = await p.evaluate(() => window.__ouvert)
     const url = o[0]?.[0] || ''
