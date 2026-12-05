@@ -99,7 +99,7 @@ export default function App() {
     <div className="fond-ecran flex h-full w-full items-center justify-center tablette:p-4 pc:p-0">
       <div className="fond-app relative flex h-full w-full max-w-md flex-col overflow-hidden tablette:max-h-[900px] tablette:rounded-[44px] tablette:border tablette:border-white/10 tablette:shadow-[0_40px_120px_-20px_rgba(0,0,0,0.9)] pc:max-h-none pc:max-w-none pc:flex-row pc:rounded-none pc:border-0 pc:shadow-none">
         {/* Ordinateur (écran large) : un menu à gauche à la place de la barre du bas et de l'en-tête */}
-        {large && <aside className="flex w-48 shrink-0 lg:w-60 flex-col overflow-y-auto border-r border-white/10 bg-black/25 p-4" aria-label="Navigation principale">
+        {large && !sorti && <aside className="flex w-48 shrink-0 lg:w-60 flex-col overflow-y-auto border-r border-white/10 bg-black/25 p-4" aria-label="Navigation principale">
           <MarqueBar etat={etat} allerA={allerA} hauteur={40} />
           {!etat.reel && (
             <div className="mt-3 flex flex-wrap items-center gap-2 text-base text-white/55">
@@ -120,7 +120,8 @@ export default function App() {
         </aside>}
 
         <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
-        {!large && <header className="shrink-0 px-4 pb-2 pt-3">
+        {sorti && <header className="shrink-0 px-4 pb-2 pt-3" data-testid="entete-deconnecte"><LogoHorizontal hauteur={32} /></header>}
+        {!large && !sorti && <header className="shrink-0 px-4 pb-2 pt-3">
           <div className="flex items-center justify-between gap-2">
             <MarqueBar etat={etat} allerA={allerA} hauteur={32} />
             <div className="flex shrink-0 items-center gap-2">
@@ -142,13 +143,13 @@ export default function App() {
           {etat.typeBar && <div className="text-sm text-white/45">{etat.typeBar}</div>}
         </header>}
 
-        {etat.correction && ecran !== 'point' && (
+        {!sorti && etat.correction && ecran !== 'point' && (
           <button onClick={() => allerA('point')} className="mx-4 mb-2 flex min-h-10 shrink-0 items-center justify-between gap-2 rounded-xl border border-braise/60 bg-braise/15 px-3 text-left text-base font-semibold text-braise">
             <span className="min-w-0 truncate">Correction de soirée ouverte : {etat.correction.motif}</span>
             <span className="shrink-0">Terminer ›</span>
           </button>
         )}
-        {etat.reel && etat.cloture && !etat.correction && ecran !== 'point' && etat.soirees?.at(-1)?.id === etat.soireeId && etat.soirees.at(-1)?.auto === 'coupure' && (
+        {!sorti && etat.reel && etat.cloture && !etat.correction && ecran !== 'point' && etat.soirees?.at(-1)?.id === etat.soireeId && etat.soirees.at(-1)?.auto === 'coupure' && (
           <button onClick={() => allerA('point')} data-testid="bandeau-coupure" className="mx-4 mb-2 flex min-h-10 shrink-0 items-center justify-between gap-2 rounded-xl border border-braise/60 bg-braise/15 px-3 text-left text-base font-semibold text-braise">
             <span className="min-w-0">La soirée du {etat.soirees.at(-1).date} a été clôturée automatiquement à 6 h. Compte le tiroir, puis lance la nouvelle journée.</span>
             <span className="shrink-0">Voir ›</span>
@@ -178,7 +179,7 @@ export default function App() {
           {ecran === 'compte' && <Compte key={nav.id || 'compte'} allerA={allerA} portail={portail} mode={nav.id} />}
         </main>
 
-        {!large && <nav className="verre mx-3 mb-3 mt-1 grid shrink-0 grid-cols-5 gap-0.5 rounded-[22px] p-1.5 shadow-[0_10px_40px_-8px_rgba(0,0,0,0.9)]" aria-label="Menu principal">
+        {!large && !sorti && <nav className="verre mx-3 mb-3 mt-1 grid shrink-0 grid-cols-5 gap-0.5 rounded-[22px] p-1.5 shadow-[0_10px_40px_-8px_rgba(0,0,0,0.9)]" aria-label="Menu principal">
           {ONGLETS.map(({ id, nom, Icone }) => <ItemNav key={id} id={id} nom={nom} Icone={Icone} actif={onglet === id} calc={calc} allerA={allerA} />)}
         </nav>}
         </div>
