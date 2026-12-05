@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useStore } from '../store.jsx'
 import { client } from '../donnees/clientSupabase.js'
-import { raisonLisible, RAISONS } from '../donnees/depotSupabase.js'
+import { raisonLisible } from '../donnees/depotSupabase.js'
+import { messageAuth } from '../auth.js'
 import { Retour, Bouton } from '../components/ui.jsx'
 import { marquerSortie } from '../deconnexion.js'
 
@@ -27,17 +28,6 @@ export function Pastille({ nuage, onClick }) {
   return <button onClick={onClick} data-testid="pastille-synchro" className={`shrink-0 rounded-full border px-2 text-sm font-bold ${TONS[r.ton]}`}>{r.texte}</button>
 }
 
-const messageAuth = (e) => {
-  const m = String(e?.message || e || '')
-  if (RAISONS[m]) return RAISONS[m]
-  if (/invalid login/i.test(m)) return 'Adresse ou mot de passe incorrect.'
-  if (/already registered|already been registered/i.test(m)) return 'Cette adresse a déjà un compte : connecte-toi.'
-  if (/password/i.test(m) && /(least|short|weak)/i.test(m)) return 'Mot de passe trop court (6 caractères au moins).'
-  if (/rate limit|too many/i.test(m)) return 'Trop d’essais. Attends quelques minutes.'
-  if (/fetch|network|failed/i.test(m)) return 'Pas de connexion à internet.'
-  return m || 'Ça n’a pas marché.'
-}
-
 const Champ = ({ id, label, ...p }) => (
   <>
     <label htmlFor={id} className="mb-1 block text-lg font-bold text-white/70">{label}</label>
@@ -45,18 +35,14 @@ const Champ = ({ id, label, ...p }) => (
   </>
 )
 
-export default function Compte({ allerA, portail = false, mode = null, onSansCompte = null }) {
+export default function Compte({ allerA, onConnexion }) {
   const { etat, nuage } = useStore()
   const { disponible, actif, bar, session, lecture, sync } = nuage
-  const [email, setEmail] = useState('')
-  const [mdp, setMdp] = useState('')
   const [occupe, setOccupe] = useState(false)
   const [erreur, setErreur] = useState(null)
   const [bars, setBars] = useState(null)
   const [nomNouveau, setNomNouveau] = useState('')
   const [confirmer, setConfirmer] = useState(null)
-  // venu de la page d'accueil avec « Créer mon bar » : un seul formulaire (nom du bar, e-mail, mot de passe)
-  const [vue, setVue] = useState(mode === 'creer' ? 'creer' : 'connexion')
 
   const connecte = !!session
   const lireBars = useCallback(async () => {
@@ -70,34 +56,13 @@ export default function Compte({ allerA, portail = false, mode = null, onSansCom
   if (!disponible) {
     return (
       <div className="flex-1 overflow-y-auto px-4 pb-6 pt-1 sans-barre col-etroite">
-        {!portail && <Retour onClick={() => allerA('reglages')} label="Paramètres" />}
+        <Retour onClick={() => allerA('reglages')} label="Paramètres" />
         <h1 className="mb-3 entre-doux text-[26px] font-bold leading-tight tracking-tight">Compte et synchronisation</h1>
         <p className="text-xl text-white/70">Cette version de BarPoint n’a pas la synchronisation. Ton bar reste sur ce téléphone.</p>
       </div>
     )
   }
 
-  const entrer = async (creer) => {
-    setOccupe(true); setErreur(null)
-    try {
-      const r = creer ? await client.auth.signUp({ email: email.trim(), password: mdp }) : await client.auth.signInWithPassword({ email: email.trim(), password: mdp })
-      if (r.error) setErreur(messageAuth(r.error))
-      else if (creer && !r.data.session) setErreur('Compte créé. Ouvre le message reçu par e-mail pour le confirmer, puis connecte-toi.')
-      else setMdp('')
-    } catch (e) { setErreur(messageAuth(e)) } finally { setOccupe(false) }
-  }
-  // Création en une fois : le compte, puis le bar. Si l'e-mail doit être confirmé, le nom du bar reste prêt pour la suite.
-  const creerTout = async () => {
-    setOccupe(true); setErreur(null)
-    try {
-      const r = await client.auth.signUp({ email: email.trim(), password: mdp })
-      if (r.error) { setErreur(messageAuth(r.error)); return }
-      if (!r.data.session) { setVue('connexion'); setErreur('Compte créé. Ouvre le message reçu par e-mail pour le confirmer, puis connecte-toi : ton bar « ' + nomNouveau.trim() + ' » se crée juste après.'); return }
-      const b = await client.rpc('creer_etablissement', { p_nom: nomNouveau.trim(), p_type: '' })
-      if (b.error) { setErreur(messageAuth(b.error)); return }
-      setMdp(''); nuage.choisirBar({ etablissementId: b.data, nom: nomNouveau.trim() })
-    } catch (e) { setErreur(messageAuth(e)) } finally { setOccupe(false) }
-  }
   const sortir = async () => { setOccupe(true); marquerSortie(); try { await client.auth.signOut() } finally { setOccupe(false); setConfirmer(null) } }
   const creerBar = async () => {
     setOccupe(true); setErreur(null)
@@ -110,7 +75,7 @@ export default function Compte({ allerA, portail = false, mode = null, onSansCom
 
   return (
     <div className="flex-1 overflow-y-auto px-4 pb-6 pt-1 sans-barre col-etroite">
-      {!portail && <Retour onClick={() => allerA('reglages')} label="Paramètres" />}
+      <Retour onClick={() => allerA('reglages')} label="Paramètres" />
       <h1 className="mb-4 entre-doux text-[26px] font-bold leading-tight tracking-tight">Compte et synchronisation</h1>
 
       {actif && (
@@ -146,25 +111,11 @@ export default function Compte({ allerA, portail = false, mode = null, onSansCom
             <p className="mb-3 text-lg text-white/75">Connecté : <b data-testid="email-connecte">{session.user?.email}</b></p>
             <Bouton variante="fantome" disabled={occupe} onClick={() => (sync.nbEnAttente ? setConfirmer('sortir') : sortir())}>Me déconnecter</Bouton>
           </>
-        ) : vue === 'creer' ? (
-          <form onSubmit={(e) => { e.preventDefault(); creerTout() }} data-testid="form-creer-bar">
-            <p className="mb-3 text-lg text-white/70">Un compte, un nom de bar, et c'est parti. Ton bar est gardé en ligne et ne se perd pas avec le téléphone.</p>
-            <Champ id="creer-nom-bar" label="Nom du bar" placeholder="Ex : Chez Maman Adèle" autoComplete="off" required value={nomNouveau} onChange={(e) => setNomNouveau(e.target.value)} />
-            <Champ id="compte-email" label="Adresse e-mail" type="email" autoComplete="email" inputMode="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
-            <Champ id="compte-mdp" label="Mot de passe (6 caractères au moins)" type="password" autoComplete="new-password" required minLength={6} value={mdp} onChange={(e) => setMdp(e.target.value)} />
-            <Bouton type="submit" brille disabled={occupe || nomNouveau.trim().length < 2 || !email || mdp.length < 6}>Créer mon bar</Bouton>
-            <Bouton type="button" variante="fantome" className="mt-2" onClick={() => { setErreur(null); setVue('connexion') }}>J'ai déjà un compte</Bouton>
-            {!portail && <Bouton type="button" variante="fantome" className="mt-2" onClick={() => allerA('sauvegarde')}>Plutôt sans compte, sur ce téléphone seulement</Bouton>}
-          </form>
         ) : (
-          <form onSubmit={(e) => { e.preventDefault(); entrer(false) }}>
+          <>
             <p className="mb-3 text-lg text-white/70">Connecte-toi pour que ton bar soit gardé en ligne et ne se perde pas avec le téléphone.</p>
-            <Champ id="compte-email" label="Adresse e-mail" type="email" autoComplete="email" inputMode="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
-            <Champ id="compte-mdp" label="Mot de passe" type="password" autoComplete="current-password" required minLength={6} value={mdp} onChange={(e) => setMdp(e.target.value)} />
-            <Bouton type="submit" disabled={occupe || !email || mdp.length < 6}>Me connecter</Bouton>
-            <Bouton type="button" variante="fantome" className="mt-2" disabled={occupe || !email || mdp.length < 6} onClick={() => entrer(true)}>Créer mon compte</Bouton>
-            {onSansCompte && <Bouton type="button" variante="neutre" className="mt-2" onClick={onSansCompte}>Ouvrir mon bar sans me connecter</Bouton>}
-          </form>
+            <Bouton onClick={() => onConnexion('connexion')}>Se connecter ou créer un compte</Bouton>
+          </>
         )}
         {erreur && <p role="alert" className="mt-3 text-lg font-semibold text-[#ff7b7b]">{erreur}</p>}
       </section>

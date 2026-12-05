@@ -22,6 +22,8 @@ import Charges from './screens/Charges.jsx'
 import Reglages from './screens/Reglages.jsx'
 import Historique from './screens/Historique.jsx'
 import Landing from './screens/Landing.jsx'
+import Connexion from './screens/Connexion.jsx'
+import { client } from './donnees/clientSupabase.js'
 import { effacerSortie, estSorti } from './deconnexion.js'
 import InstallerApp from './components/InstallerApp.jsx'
 import MiseAJour from './components/MiseAJour.jsx'
@@ -86,15 +88,27 @@ export default function App() {
   const [nav, setNav] = useState({ ecran: 'accueil', id: null, retour: null })
   const allerA = (ecran, id = null, retour = null) => setNav({ ecran, id, retour })
   // bar du nuage choisi mais ni compte connecté ni copie sur ce téléphone : on ne peut qu'ouvrir la session
-  // déconnexion voulue (clic sur « Me déconnecter ») : la page d'accueil revient, puis l'écran Compte tant qu'on n'est pas reconnecté
+  // déconnexion voulue (clic sur « Me déconnecter ») : la page d'accueil revient, puis l'écran de connexion tant qu'on n'est pas reconnecté
   const [sortiVu, setSortiVu] = useState(false)
+  // l'écran de connexion : null (fermé) | 'connexion' | 'creer' | 'nouveau-mdp' (après le lien reçu par e-mail)
+  const [connexion, setConnexion] = useState(() => (typeof window !== 'undefined' && /type=recovery/.test(window.location.hash) ? 'nouveau-mdp' : null))
   const sorti = nuage.disponible && nuage.session === null && estSorti()
-  useEffect(() => { if (nuage.session) { if (estSorti()) allerA('accueil'); effacerSortie(); setSortiVu(false) } }, [nuage.session])
+  useEffect(() => { if (nuage.session) { if (estSorti()) allerA('accueil'); effacerSortie(); setSortiVu(false); setConnexion((c) => (c === 'nouveau-mdp' ? c : null)) } }, [nuage.session])
+  useEffect(() => {
+    if (!client) return undefined
+    const { data } = client.auth.onAuthStateChange((evt) => { if (evt === 'PASSWORD_RECOVERY') setConnexion('nouveau-mdp') })
+    return () => data.subscription.unsubscribe()
+  }, [])
   const accueil = etat.intro || (sorti && !sortiVu)
   // « Ouvrir mon bar sans me connecter » : le bar du téléphone reste utilisable, comme avant la déconnexion
-  const sansCompte = etat.reel || nuage.aCopie ? () => { effacerSortie(); setSortiVu(true); allerA('accueil') } : null
-  const portail = nuage.actif && nuage.session === null && (!nuage.aCopie || sorti)
-  const ecran = portail ? 'compte' : nav.ecran
+  const sansCompte = etat.reel || nuage.aCopie ? () => { effacerSortie(); setSortiVu(true); setConnexion(null); allerA('accueil') } : null
+  // bar du nuage choisi mais ni compte connecté ni copie sur ce téléphone : on ne peut qu'ouvrir la session
+  const portail = nuage.actif && nuage.session === null && !nuage.aCopie
+  const ouvrirConnexion = (mode) => { setSortiVu(true); setConnexion(mode) }
+  const modeConnexion = connexion ?? (portail ? 'connexion' : null)
+  // retour : impossible si la connexion est obligatoire ; après une déconnexion, on revient à la page d'accueil
+  const retourConnexion = sorti ? () => { setConnexion(null); setSortiVu(false) } : portail || connexion === 'nouveau-mdp' ? null : () => setConnexion(null)
+  const ecran = nav.ecran
   const onglet = PARENT[ecran] || ecran
 
   return (
@@ -178,7 +192,7 @@ export default function App() {
           {ecran === 'promotions' && <Promotions key={nav.id || 'liste'} allerA={allerA} initial={nav.id} />}
           {ecran === 'reglages' && <Reglages allerA={allerA} />}
           {ecran === 'historique' && <Historique allerA={allerA} />}
-          {ecran === 'compte' && <Compte key={nav.id || 'compte'} allerA={allerA} portail={portail || sorti} mode={nav.id} onSansCompte={sorti ? sansCompte : null} />}
+          {ecran === 'compte' && <Compte allerA={allerA} onConnexion={ouvrirConnexion} />}
         </main>
 
         {!large && !sorti && <nav className="verre mx-3 mb-3 mt-1 grid shrink-0 grid-cols-5 gap-0.5 rounded-[22px] p-1.5 shadow-[0_10px_40px_-8px_rgba(0,0,0,0.9)]" aria-label="Menu principal">
@@ -233,9 +247,10 @@ export default function App() {
         )}
 
         {etat.offre && <Offre />}
-        {accueil && <Landing allerA={allerA} sortie={!etat.intro && sorti && (etat.reel || nuage.actif)} onQuitter={() => setSortiVu(true)} onSansCompte={sansCompte} />}
+        {accueil && <Landing allerA={allerA} onConnexion={ouvrirConnexion} sortie={!etat.intro && sorti && (etat.reel || nuage.actif)} onQuitter={() => setSortiVu(true)} onSansCompte={sansCompte} />}
+        {modeConnexion && <Connexion key={modeConnexion} mode={modeConnexion} allerA={allerA} onRetour={retourConnexion} onSansCompte={sorti ? sansCompte : null} onTermine={(vers) => { setConnexion(null); if (vers) allerA(vers) }} />}
         <InstallerApp />
-        <MiseAJour masque={accueil} />
+        <MiseAJour masque={accueil || !!modeConnexion} />
       </div>
     </div>
   )

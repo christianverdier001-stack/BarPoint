@@ -145,12 +145,12 @@ const AUSSI = [
 const MOTS = ['Prises des serveurs', 'MTN MoMo', 'Moov Money', 'Celtiis Cash', 'Casiers et vides', 'Point du soir', 'Ardoise', 'Charges du mois', 'Vrai bénéfice', 'Sans internet']
 
 // sortie = la personne vient de se déconnecter : même page, mais sans la démo (son bar est resté sur le téléphone)
-export default function Landing({ allerA, sortie = false, onQuitter = () => {}, onSansCompte = null }) {
+export default function Landing({ allerA, onConnexion, sortie = false, onQuitter = () => {}, onSansCompte = null }) {
   const { etat, dispatch, nuage } = useStore()
   const entrer = (vers, mode) => { onQuitter(); if (etat.intro) dispatch({ type: 'FIN_INTRO' }); if (vers) allerA(vers, mode) }
   const demo = () => entrer(null)
-  const seConnecter = () => entrer('compte', 'connexion')
-  const creer = () => entrer(nuage.disponible ? 'compte' : 'sauvegarde', nuage.disponible ? 'creer' : null)
+  const seConnecter = () => { if (etat.intro) dispatch({ type: 'FIN_INTRO' }); onConnexion('connexion') }
+  const creer = () => { if (!nuage.disponible) return entrer('sauvegarde'); if (etat.intro) dispatch({ type: 'FIN_INTRO' }); onConnexion('creer') }
   const [haut, setHaut] = useState(true)
   // les deux boutons principaux : (Créer mon bar, Essayer la démo), ou (Se connecter, Créer mon bar) après une déconnexion
   const portes = (barre) => {

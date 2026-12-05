@@ -29,13 +29,17 @@ const T = (nom, ok, info = '') => { res.push(ok); console.log(`${ok ? 'OK   ' : 
     // se connecter
     ;({ ctx, p, er } = await neuf())
     await p.getByRole('button', { name: 'Se connecter' }).click(); await p.waitForTimeout(500)
-    T(`${nom} : « Se connecter » mène à l'écran Compte`, !(await p.getByTestId('landing').count()) && /Compte et synchronisation/.test(await p.locator('body').innerText()))
+    T(`${nom} : « Se connecter » ouvre l'écran de connexion (e-mail, mot de passe, mot de passe oublié, pas de téléphone)`, !(await p.getByTestId('landing').count()) && (await p.getByTestId('ecran-connexion').count()) === 1 && (await p.locator('#compte-email').count()) === 1 && /Mot de passe oublié/.test(await p.locator('body').innerText()) && !/Téléphone/.test(await p.locator('body').innerText()))
     await ctx.close()
     // créer mon bar
     ;({ ctx, p, er } = await neuf())
     await p.getByRole('button', { name: 'Créer mon bar', exact: true }).first().click(); await p.waitForTimeout(500)
     const corps = await p.locator('body').innerText()
-    T(`${nom} : « Créer mon bar » mène à la création (compte, ou bar sur le téléphone si pas de compte possible)`, !(await p.getByTestId('landing').count()) && /Compte et synchronisation|Créer mon bar sans compte|Nom du bar/.test(corps))
+    T(`${nom} : « Créer mon bar » ouvre la création (nom du bar, e-mail, mot de passe)`, !(await p.getByTestId('landing').count()) && (await p.locator('#creer-nom-bar').count()) === 1 && (await p.locator('#compte-email').count()) === 1 && (await p.locator('#compte-mdp').count()) === 1, corps.slice(0, 80))
+    await p.getByRole('button', { name: 'Se connecter', exact: true }).click(); await p.waitForTimeout(300)
+    T(`${nom} : « Se connecter » depuis la création bascule sur la connexion`, (await p.locator('#creer-nom-bar').count()) === 0)
+    await p.getByRole('button', { name: 'Retour' }).first().click(); await p.waitForTimeout(300)
+    T(`${nom} : Retour ferme l'écran de connexion`, (await p.getByTestId('ecran-connexion').count()) === 0)
     await ctx.close()
   }
   await b.close()
