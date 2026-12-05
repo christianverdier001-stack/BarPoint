@@ -25,7 +25,7 @@ const T = (nom, ok, info = '') => { res.push(ok); console.log(`${ok ? 'OK   ' : 
     await p.waitForSelector('#splash', { state: 'detached', timeout: 6000 })
     const duree = Date.now() - t0 + 250
     T(`${nom} : l'écran disparaît après environ 2 secondes (+ fondu)`, duree >= 1900 && duree <= 3300, `${duree} ms`)
-    T(`${nom} : l'app est alors visible`, /Passer|Bonsoir|Continuer/.test(await p.locator('body').innerText()))
+    T(`${nom} : l'app est alors visible`, /Essayer la démo|Bonsoir|Continuer/.test(await p.locator('body').innerText()))
     T(`${nom} : aucune erreur JavaScript`, erreurs.length === 0, erreurs.join('|'))
     await ctx.close()
   }

@@ -8,7 +8,7 @@ const T = (nom, ok, info = '') => { res.push(ok); console.log(`${ok ? 'OK   ' : 
   const page = await ctx.newPage()
   const err = []; page.on('pageerror', (e) => err.push(e.message))
   await page.goto('http://localhost:8765/index.html'); await page.waitForTimeout(600)
-  const passer = page.getByText(/passer/i).first(); if (await passer.count()) await passer.click().catch(() => {})
+  const passer = page.getByRole('button', { name: /^Essayer la démo$/ }).first(); if (await passer.count()) await passer.click().catch(() => {})
   await page.waitForTimeout(300)
   await page.evaluate(() => { window.__ouvert = []; window.open = (u, t, f) => { window.__ouvert.push([u, t, f]); return null } })
   await page.getByRole('button', { name: /je veux/i }).first().click(); await page.waitForTimeout(300)

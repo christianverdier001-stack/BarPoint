@@ -11,7 +11,7 @@ const T = (n, ok, i='') => { res.push(ok); console.log(`${ok?'OK   ':'ECHEC'} ${
   let t = await txt()
   T('Démo : bandeau DÉMO + nom du bar de démo', /DÉMO/.test(t) && /LE PLEIN PLEIN/.test(t))
   // fermer l'intro éventuelle
-  for (const n of ['Passer']) { const bt = page.getByRole('button', { name: n }).first(); if (await bt.count()) { await bt.click().catch(()=>{}); await page.waitForTimeout(250) } }
+  for (const n of [/^Essayer la démo$/]) { const bt = page.getByRole('button', { name: n }).first(); if (await bt.count()) { await bt.click().catch(()=>{}); await page.waitForTimeout(250) } }
   t = await txt()
   const JOURS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'], MOIS = ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre']
   const auj = new Date(), attendue = `${JOURS[auj.getDay()]} ${auj.getDate()} ${MOIS[auj.getMonth()]}`

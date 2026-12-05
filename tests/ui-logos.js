@@ -13,7 +13,7 @@ const T = (nom, ok, info = '') => { res.push(ok); console.log(`${ok ? 'OK   ' : 
     const charge = (sel) => p.evaluate((s) => { const i = document.querySelector(s); return !!i && i.complete && i.naturalWidth > 0 && i.getBoundingClientRect().width > 20 }, sel)
     // intro (première visite)
     T(`${nom} : le logo complet s'affiche sur l'intro`, await charge('img[alt="BarPoint"]'))
-    const pas = p.getByRole('button', { name: 'Passer' }).first(); if (await pas.count()) { await pas.click(); await p.waitForTimeout(400) }
+    const pas = p.getByRole('button', { name: /^(Passer|Essayer la démo)$/ }).first(); if (await pas.count()) { await pas.click(); await p.waitForTimeout(400) }
     T(`${nom} : le logo complet s'affiche dans l'app (${w >= 1024 ? 'menu latéral' : 'en-tête'})`, await charge('img[alt="BarPoint"]'))
     T(`${nom} : le logo mène à l'accueil`, (await p.getByRole('button', { name: 'BarPoint, accueil' }).count()) === 1)
     T(`${nom} : plus de dessin SVG de chope dans l'en-tête`, (await p.locator('header svg defs, aside svg defs').count()) === 0)

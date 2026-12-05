@@ -10,7 +10,7 @@ const nb = (t) => Number(String(t).replace(/[^\d]/g, ''))
     const ctx = await b.newContext({ viewport: { width: w, height: h } }); const p = await ctx.newPage()
     p.erreurs = []; p.on('pageerror', (e) => p.erreurs.push(e.message))
     await p.goto(URL_APP, { waitUntil: 'networkidle' })
-    const pas = p.getByRole('button', { name: 'Passer' }).first(); if (await pas.count()) { await pas.click(); await p.waitForTimeout(250) }
+    const pas = p.getByRole('button', { name: /^(Passer|Essayer la démo)$/ }).first(); if (await pas.count()) { await pas.click(); await p.waitForTimeout(250) }
     await p.getByRole('button', { name: 'Menu', exact: true }).click(); await p.waitForTimeout(250)
     await p.getByText('Rapports').first().click(); await p.waitForTimeout(400)
     return p

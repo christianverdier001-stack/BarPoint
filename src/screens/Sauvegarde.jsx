@@ -65,9 +65,9 @@ export default function Sauvegarde({ allerA }) {
           <div className="text-xl font-bold">Tu es en démo</div>
           <p className="mt-1 text-lg text-white/75">Les chiffres sont faux et rien n'est gardé : si tu fermes la page, tout revient au départ.</p>
         </div>
-        <h2 className="mb-1 mt-5 text-2xl font-bold tracking-tight">Commencer avec ton vrai bar</h2>
+        <h2 className="mb-1 mt-5 text-2xl font-bold tracking-tight">Utiliser BarPoint sans compte</h2>
         <p className="text-lg text-white/70">Tu pars de zéro : aucun serveur, aucun stock, aucune vente. Ta carte (boissons et plats) est là comme exemple : change les prix et les noms. Ensuite, <b>tout est gardé sur ce téléphone</b>, même si tu fermes la page ou si le téléphone s'éteint.</p>
-        <Bouton brille className="mt-4" onClick={() => setFeuille('commencer')}>Commencer mon vrai bar</Bouton>
+        <Bouton brille className="mt-4" onClick={() => setFeuille('commencer')}>Créer mon bar sans compte</Bouton>
         <p className="mt-3 rounded-xl bg-white/5 p-3 text-lg text-white/65">Tu pourras toujours revenir à la démo, mais tes vraies données seraient effacées. Fais une copie avant.</p>
         {feuille === 'commencer' && (
           <Feuille titre="Comment s'appelle ton bar ?" onFermer={() => setFeuille(null)}>

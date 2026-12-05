@@ -9,7 +9,7 @@ const T = (nom, ok, info = '') => { res.push(ok); console.log(`${ok ? 'OK   ' : 
     const ctx = await b.newContext({ viewport: { width: w, height: h } }); const p = await ctx.newPage()
     const erreurs = []; p.on('pageerror', (e) => erreurs.push(e.message))
     await p.goto(URL_APP, { waitUntil: 'networkidle' })
-    const pas = p.getByRole('button', { name: 'Passer' }).first(); if (await pas.count()) { await pas.click(); await p.waitForTimeout(300) }
+    const pas = p.getByRole('button', { name: /^(Passer|Essayer la démo)$/ }).first(); if (await pas.count()) { await pas.click(); await p.waitForTimeout(300) }
     const pc = w >= 1024
     const versMenu = async () => { if (pc) await p.getByRole('navigation', { name: 'Menu latéral' }).getByRole('button', { name: 'Menu' }).click(); else await p.getByLabel('Menu', { exact: true }).first().click(); await p.waitForTimeout(300) }
     const corps = async () => p.locator('body').innerText()
@@ -32,8 +32,8 @@ const T = (nom, ok, info = '') => { res.push(ok); console.log(`${ok ? 'OK   ' : 
 
     // ---- un vrai bar : son nom remplace le logo ----
     await p.getByText('Sauvegarde et copies', { exact: true }).first().click(); await p.waitForTimeout(300)
-    T(`${nom} : en démo, Paramètres propose « Sauvegarde et copies » (pour commencer un vrai bar)`, (await p.getByRole('button', { name: 'Commencer mon vrai bar' }).count()) === 1)
-    await p.getByRole('button', { name: 'Commencer mon vrai bar' }).click(); await p.waitForTimeout(300)
+    T(`${nom} : en démo, Paramètres propose « Sauvegarde et copies » (pour commencer un vrai bar)`, (await p.getByRole('button', { name: 'Créer mon bar sans compte' }).count()) === 1)
+    await p.getByRole('button', { name: 'Créer mon bar sans compte' }).click(); await p.waitForTimeout(300)
     await p.locator('#nom-bar').fill('Chez Kokou'); await p.getByRole('button', { name: "C'est parti" }).click(); await p.waitForTimeout(700)
     T(`${nom} : le nom « Chez Kokou » est en haut, à la place du logo BarPoint`, (await p.getByTestId('nom-du-bar').innerText()).trim() === 'Chez Kokou' && (await p.locator('header img[alt="BarPoint"], aside img[alt="BarPoint"]').count()) === 0)
     T(`${nom} : le nom mène à l'accueil et n'est pas écrit une 2e fois dessous`, (await p.getByRole('button', { name: 'Chez Kokou, accueil' }).count()) === 1 && (await p.locator('header, aside').first().getByText('Chez Kokou', { exact: true }).count()) === 1)
@@ -68,7 +68,7 @@ const T = (nom, ok, info = '') => { res.push(ok); console.log(`${ok ? 'OK   ' : 
     await p.locator('#param-logo').setInputFiles({ name: 'note.txt', mimeType: 'text/plain', buffer: Buffer.from('pas une image') }); await p.waitForTimeout(500)
     T(`${nom} : un fichier qui n'est pas une image est refusé avec un message, le logo reste`, /Choisis une image/.test(await corps()) && (await p.getByTestId('logo-du-bar').count()) === 1)
     await p.reload({ waitUntil: 'networkidle' }); await p.waitForTimeout(700)
-    const pasL = p.getByRole('button', { name: 'Passer' }).first(); if (await pasL.count()) { await pasL.click(); await p.waitForTimeout(300) }
+    const pasL = p.getByRole('button', { name: /^(Passer|Essayer la démo)$/ }).first(); if (await pasL.count()) { await pasL.click(); await p.waitForTimeout(300) }
     T(`${nom} : le logo est gardé après rechargement`, (await p.getByTestId('logo-du-bar').count()) === 1)
     if (pc) await p.getByRole('navigation', { name: 'Menu latéral' }).getByRole('button', { name: /Paramètres/ }).click()
     else { await versMenu(); await p.getByText('Paramètres', { exact: true }).first().click() }
@@ -76,7 +76,7 @@ const T = (nom, ok, info = '') => { res.push(ok); console.log(`${ok ? 'OK   ' : 
     await p.getByRole('button', { name: 'Retirer le logo' }).click(); await p.waitForTimeout(400)
     T(`${nom} : « Retirer le logo » : plus de logo en haut`, (await p.getByTestId('logo-du-bar').count()) === 0 && (await p.getByText('Choisir une image').count()) === 1)
     await p.reload({ waitUntil: 'networkidle' }); await p.waitForTimeout(700)
-    const pas2 = p.getByRole('button', { name: 'Passer' }).first(); if (await pas2.count()) { await pas2.click(); await p.waitForTimeout(300) }
+    const pas2 = p.getByRole('button', { name: /^(Passer|Essayer la démo)$/ }).first(); if (await pas2.count()) { await pas2.click(); await p.waitForTimeout(300) }
     T(`${nom} : le nom est gardé après rechargement`, (await p.getByTestId('nom-du-bar').innerText()).trim() === 'Bar Le Palmier')
     await p.getByRole('button', { name: 'Bar Le Palmier, accueil' }).click(); await p.waitForTimeout(300)
     T(`${nom} : aucune erreur JavaScript`, erreurs.length === 0, erreurs.join('|'))

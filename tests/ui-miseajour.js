@@ -12,7 +12,7 @@ const UA_ANDROID = 'Mozilla/5.0 (Linux; Android 14; SM-A546B) AppleWebKit/537.36
     const ctx = await b.newContext(opts); const p = await ctx.newPage(); const erreurs = []; p.on('pageerror', (e) => erreurs.push(e.message))
     if (id !== undefined) await p.route('**/version.json*', (r) => id === 'panne' ? r.abort() : r.fulfill({ contentType: 'application/json', body: JSON.stringify({ id }) }))
     await p.goto(URL_APP, { waitUntil: 'networkidle' })
-    const pas = p.getByRole('button', { name: 'Passer' }).first(); if (await pas.count()) { await pas.click(); await p.waitForTimeout(200) }
+    const pas = p.getByRole('button', { name: /^(Passer|Essayer la démo)$/ }).first(); if (await pas.count()) { await pas.click(); await p.waitForTimeout(200) }
     return { ctx, p, erreurs }
   }
 

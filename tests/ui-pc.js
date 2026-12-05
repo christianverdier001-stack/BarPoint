@@ -11,7 +11,7 @@ const MENU = ['Ardoise', 'Personnel', 'Fournisseurs', 'Mobile Money', 'Caisse du
     const ctx = await b.newContext({ viewport: { width: w, height: h }, isMobile: tel, hasTouch: tel }); const p = await ctx.newPage()
     p.erreurs = []; p.on('pageerror', (e) => p.erreurs.push(e.message))
     await p.goto(URL_APP, { waitUntil: 'networkidle' })
-    const pas = p.getByRole('button', { name: 'Passer' }).first(); if (await pas.count()) { await pas.click(); await p.waitForTimeout(250) }
+    const pas = p.getByRole('button', { name: /^(Passer|Essayer la démo)$/ }).first(); if (await pas.count()) { await pas.click(); await p.waitForTimeout(250) }
     return p
   }
   const debord = (p) => p.evaluate(() => document.documentElement.scrollWidth - innerWidth)

@@ -21,7 +21,7 @@ import Sauvegarde from './screens/Sauvegarde.jsx'
 import Charges from './screens/Charges.jsx'
 import Reglages from './screens/Reglages.jsx'
 import Historique from './screens/Historique.jsx'
-import Pitch from './screens/Pitch.jsx'
+import Landing from './screens/Landing.jsx'
 import InstallerApp from './components/InstallerApp.jsx'
 import MiseAJour from './components/MiseAJour.jsx'
 import Offre from './screens/Offre.jsx'
@@ -169,7 +169,7 @@ export default function App() {
           {ecran === 'promotions' && <Promotions key={nav.id || 'liste'} allerA={allerA} initial={nav.id} />}
           {ecran === 'reglages' && <Reglages allerA={allerA} />}
           {ecran === 'historique' && <Historique allerA={allerA} />}
-          {ecran === 'compte' && <Compte allerA={allerA} portail={portail} />}
+          {ecran === 'compte' && <Compte key={nav.id || 'compte'} allerA={allerA} portail={portail} mode={nav.id} />}
         </main>
 
         {!large && <nav className="verre mx-3 mb-3 mt-1 grid shrink-0 grid-cols-5 gap-0.5 rounded-[22px] p-1.5 shadow-[0_10px_40px_-8px_rgba(0,0,0,0.9)]" aria-label="Menu principal">
@@ -224,7 +224,7 @@ export default function App() {
         )}
 
         {etat.offre && <Offre />}
-        {etat.intro && <Pitch />}
+        {etat.intro && <Landing allerA={allerA} />}
         <InstallerApp />
         <MiseAJour masque={etat.intro} />
       </div>

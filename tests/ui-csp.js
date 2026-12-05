@@ -14,7 +14,7 @@ const T = (nom, ok, info = '') => { res.push({ nom, ok }); console.log(`${ok ? '
   const h = rep.headers()
   T('S1 La politique de sécurité est envoyée avec la page', /default-src 'self'/.test(h['content-security-policy'] || '') && h['x-content-type-options'] === 'nosniff' && /frame-ancestors 'none'/.test(h['content-security-policy']), (h['content-security-policy'] || '').slice(0, 50))
   await page.waitForTimeout(600)
-  const bt = page.getByRole('button', { name: 'Passer' }).first(); if (await bt.count()) await bt.click()
+  const bt = page.getByRole('button', { name: /^(Passer|Essayer la démo)$/ }).first(); if (await bt.count()) await bt.click()
   const bloque = await page.evaluate(() => { const s = document.createElement('script'); s.textContent = 'window.__x = 1'; document.head.append(s); return window.__x === 1 ? 'exécuté' : 'bloqué' })
   T('S2 Un script injecté dans la page est bloqué (la politique agit vraiment)', bloque === 'bloqué', bloque)
   const ext = await page.evaluate(async () => { try { await fetch('https://exemple.invalid/collecte'); return 'parti' } catch (e) { return 'bloqué' } })

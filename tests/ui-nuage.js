@@ -19,7 +19,7 @@ const attendre = async (f, ms = 20000, pas = 250) => { const t0 = Date.now(); fo
     page.on('pageerror', (e) => page.erreurs.push('pageerror: ' + e.message))
     return { ctx, page }
   }
-  const passer = async (p) => { const bt = p.getByRole('button', { name: 'Passer' }).first(); if (await bt.count()) { await bt.click().catch(() => {}); await p.waitForTimeout(250) } }
+  const passer = async (p) => { const bt = p.getByRole('button', { name: /^(Passer|Essayer la démo)$/ }).first(); if (await bt.count()) { await bt.click().catch(() => {}); await p.waitForTimeout(250) } }
   const txt = (p) => p.locator('body').innerText()
   const pastille = (p) => p.getByTestId('pastille-synchro').innerText().catch(() => '')
   const clic = async (p, nom, opts = {}) => { await p.getByRole('button', { name: nom, ...opts }).first().click(); await p.waitForTimeout(250) }

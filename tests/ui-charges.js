@@ -12,7 +12,7 @@ const nbDe = (t, re) => { const m = t.replace(/\s/g, '').match(re); return m ? N
     const ctx = await b.newContext({ viewport: { width: w, height: h } }); const p = await ctx.newPage()
     const erreurs = []; p.on('pageerror', (e) => erreurs.push(e.message))
     await p.goto(URL_APP, { waitUntil: 'networkidle' })
-    const pas = p.getByRole('button', { name: 'Passer' }).first(); if (await pas.count()) { await pas.click(); await p.waitForTimeout(300) }
+    const pas = p.getByRole('button', { name: /^(Passer|Essayer la démo)$/ }).first(); if (await pas.count()) { await pas.click(); await p.waitForTimeout(300) }
     const versMenu = async () => { if (w >= 1024) await p.getByRole('navigation', { name: 'Menu latéral' }).getByRole('button', { name: 'Menu' }).click(); else await p.getByLabel('Menu', { exact: true }).first().click(); await p.waitForTimeout(300) }
     const corps = async () => p.locator('body').innerText()
     const reste = async () => nbDe(await p.getByTestId('resume-charges').innerText(), /Resteàpayer(\d+)FCFA/i)
@@ -143,10 +143,10 @@ const nbDe = (t, re) => { const m = t.replace(/\s/g, '').match(re); return m ? N
     const ctx = await b.newContext({ viewport: { width: 390, height: 844 } }); const p = await ctx.newPage()
     const erreurs = []; p.on('pageerror', (e) => erreurs.push(e.message))
     await p.goto(URL_APP, { waitUntil: 'networkidle' })
-    const pas = p.getByRole('button', { name: 'Passer' }).first(); if (await pas.count()) { await pas.click(); await p.waitForTimeout(300) }
+    const pas = p.getByRole('button', { name: /^(Passer|Essayer la démo)$/ }).first(); if (await pas.count()) { await pas.click(); await p.waitForTimeout(300) }
     const versMenu = async () => { await p.getByLabel('Menu', { exact: true }).first().click(); await p.waitForTimeout(300) }
     await versMenu(); await p.getByText('Paramètres', { exact: true }).first().click(); await p.waitForTimeout(250); await p.getByText('Sauvegarde et copies', { exact: true }).first().click(); await p.waitForTimeout(300)
-    await p.getByRole('button', { name: 'Commencer mon vrai bar' }).click(); await p.waitForTimeout(300)
+    await p.getByRole('button', { name: 'Créer mon bar sans compte' }).click(); await p.waitForTimeout(300)
     await p.locator('#nom-bar').fill('Chez Test'); await p.getByRole('button', { name: "C'est parti" }).click(); await p.waitForTimeout(600)
     await versMenu()
     T('Vrai bar : le menu propose les charges, sans rien dedans', /Charges du mois/.test(await p.locator('body').innerText()) && /Loyer, électricité, eau, internet/.test(await p.locator('body').innerText()))
@@ -156,14 +156,14 @@ const nbDe = (t, re) => { const m = t.replace(/\s/g, '').match(re); return m ? N
     await p.getByRole('button', { name: 'Loyer', exact: true }).click(); await p.locator('#charge-montant').fill('150000'); await p.locator('#charge-jour').fill('5')
     await p.getByRole('button', { name: 'Ajouter cette charge' }).click(); await p.waitForTimeout(500)
     await p.reload({ waitUntil: 'networkidle' }); await p.waitForTimeout(700)
-    const pas2 = p.getByRole('button', { name: 'Passer' }).first(); if (await pas2.count()) { await pas2.click(); await p.waitForTimeout(300) }
+    const pas2 = p.getByRole('button', { name: /^(Passer|Essayer la démo)$/ }).first(); if (await pas2.count()) { await pas2.click(); await p.waitForTimeout(300) }
     await versMenu(); await p.getByText('Charges du mois', { exact: true }).first().click(); await p.waitForTimeout(400)
     T('Vrai bar : le loyer ajouté (chip + montant + jour) est gardé après rechargement', (await p.getByRole('button', { name: /^Loyer,/ }).count()) === 1 && /150\s?000/.test(await p.getByRole('button', { name: /^Loyer,/ }).innerText()))
     await p.getByRole('button', { name: '+ Ajouter un imprévu' }).click(); await p.waitForTimeout(300)
     await p.locator('#imprevu-label').fill('Frigo en panne'); await p.locator('#imprevu-montant').fill('20000')
     await p.getByRole('button', { name: 'Ajouter cet imprévu' }).click(); await p.waitForTimeout(500)
     await p.reload({ waitUntil: 'networkidle' }); await p.waitForTimeout(700)
-    const pas3 = p.getByRole('button', { name: 'Passer' }).first(); if (await pas3.count()) { await pas3.click(); await p.waitForTimeout(300) }
+    const pas3 = p.getByRole('button', { name: /^(Passer|Essayer la démo)$/ }).first(); if (await pas3.count()) { await pas3.click(); await p.waitForTimeout(300) }
     await versMenu(); await p.getByText('Charges du mois', { exact: true }).first().click(); await p.waitForTimeout(400)
     T('Vrai bar : l\'imprévu (20 000) est gardé après rechargement', (await p.getByRole('button', { name: /^Imprévu : Frigo en panne/ }).count()) === 1)
     await versMenu(); await p.getByText('Rapports', { exact: true }).first().click(); await p.waitForTimeout(500)

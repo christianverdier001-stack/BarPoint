@@ -273,3 +273,31 @@ input { font-family: inherit; font-size: 16px; }
 .bord::before { content: ""; position: absolute; left: 0; top: 12px; bottom: 12px; width: 4px; border-radius: 0 4px 4px 0; background: var(--bord, #ff7a00); }
 /* numéro d'étape (1, 2...) devant une question */
 .badge-etape { display: inline-flex; height: 26px; width: 26px; flex-shrink: 0; align-items: center; justify-content: center; border-radius: 9999px; font-size: 13px; font-weight: 800; color: #1b0d00; background: linear-gradient(180deg, #ffa24a, #ff7a00); box-shadow: 0 0 0 3px rgba(255, 122, 0, 0.18); }
+
+/* ---- Page d'accueil (landing) ---- */
+.revele { opacity: 0; transform: translateY(26px); transition: opacity 0.7s cubic-bezier(0.2, 0.7, 0.2, 1), transform 0.7s cubic-bezier(0.2, 0.7, 0.2, 1); transition-delay: var(--d, 0s); }
+.revele.vu { opacity: 1; transform: none; }
+@keyframes defile { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+.defile { display: flex; width: max-content; animation: defile 26s linear infinite; }
+@keyframes flotte { 0%, 100% { transform: translateY(0) rotate(-1.2deg); } 50% { transform: translateY(-10px) rotate(0.6deg); } }
+.flotte { animation: flotte 6s ease-in-out infinite; }
+@keyframes toast-landing { 0%, 12% { opacity: 0; transform: translateY(14px) scale(0.96); } 20%, 78% { opacity: 1; transform: none; } 90%, 100% { opacity: 0; transform: translateY(-8px); } }
+.toast-landing { animation: toast-landing 7s ease-in-out infinite; }
+@keyframes barre-monte { from { transform: scaleY(0.08); } to { transform: scaleY(1); } }
+.vu .barre-l { animation: barre-monte 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) both; transform-origin: bottom; animation-delay: var(--d, 0s); }
+.barre-l { transform-origin: bottom; }
+@keyframes rayer { from { background-size: 0% 2px; } to { background-size: 100% 2px; } }
+.raye { background-image: linear-gradient(#ff6b6b, #ff6b6b); background-repeat: no-repeat; background-position: 0 55%; background-size: 0% 2px; }
+.vu .raye { animation: rayer 0.7s ease-out both; animation-delay: var(--d, 0.3s); }
+@keyframes remplit { from { width: 0; } to { width: var(--w, 60%); } }
+.vu .jauge-l { animation: remplit 1.2s cubic-bezier(0.2, 0.7, 0.2, 1) both; animation-delay: var(--d, 0.2s); }
+@keyframes tictac { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+.tictac { animation: tictac 1.6s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .revele { opacity: 1; transform: none; transition: none; }
+  .defile, .flotte, .toast-landing, .tictac { animation: none; }
+  .toast-landing { opacity: 1; }
+  .vu .barre-l, .vu .raye, .vu .jauge-l { animation: none; }
+  .raye { background-size: 100% 2px; }
+  .jauge-l { width: var(--w, 60%); }
+}

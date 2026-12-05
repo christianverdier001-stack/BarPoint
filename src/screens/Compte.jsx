@@ -44,7 +44,7 @@ const Champ = ({ id, label, ...p }) => (
   </>
 )
 
-export default function Compte({ allerA, portail = false }) {
+export default function Compte({ allerA, portail = false, mode = null }) {
   const { etat, nuage } = useStore()
   const { disponible, actif, bar, session, lecture, sync } = nuage
   const [email, setEmail] = useState('')
@@ -54,6 +54,8 @@ export default function Compte({ allerA, portail = false }) {
   const [bars, setBars] = useState(null)
   const [nomNouveau, setNomNouveau] = useState('')
   const [confirmer, setConfirmer] = useState(null)
+  // venu de la page d'accueil avec « Créer mon bar » : un seul formulaire (nom du bar, e-mail, mot de passe)
+  const [vue, setVue] = useState(mode === 'creer' ? 'creer' : 'connexion')
 
   const connecte = !!session
   const lireBars = useCallback(async () => {
@@ -81,6 +83,18 @@ export default function Compte({ allerA, portail = false }) {
       if (r.error) setErreur(messageAuth(r.error))
       else if (creer && !r.data.session) setErreur('Compte créé. Ouvre le message reçu par e-mail pour le confirmer, puis connecte-toi.')
       else setMdp('')
+    } catch (e) { setErreur(messageAuth(e)) } finally { setOccupe(false) }
+  }
+  // Création en une fois : le compte, puis le bar. Si l'e-mail doit être confirmé, le nom du bar reste prêt pour la suite.
+  const creerTout = async () => {
+    setOccupe(true); setErreur(null)
+    try {
+      const r = await client.auth.signUp({ email: email.trim(), password: mdp })
+      if (r.error) { setErreur(messageAuth(r.error)); return }
+      if (!r.data.session) { setVue('connexion'); setErreur('Compte créé. Ouvre le message reçu par e-mail pour le confirmer, puis connecte-toi : ton bar « ' + nomNouveau.trim() + ' » se crée juste après.'); return }
+      const b = await client.rpc('creer_etablissement', { p_nom: nomNouveau.trim(), p_type: '' })
+      if (b.error) { setErreur(messageAuth(b.error)); return }
+      setMdp(''); nuage.choisirBar({ etablissementId: b.data, nom: nomNouveau.trim() })
     } catch (e) { setErreur(messageAuth(e)) } finally { setOccupe(false) }
   }
   const sortir = async () => { setOccupe(true); try { await client.auth.signOut() } finally { setOccupe(false); setConfirmer(null) } }
@@ -131,6 +145,16 @@ export default function Compte({ allerA, portail = false }) {
             <p className="mb-3 text-lg text-white/75">Connecté : <b data-testid="email-connecte">{session.user?.email}</b></p>
             <Bouton variante="fantome" disabled={occupe} onClick={() => (sync.nbEnAttente ? setConfirmer('sortir') : sortir())}>Me déconnecter</Bouton>
           </>
+        ) : vue === 'creer' ? (
+          <form onSubmit={(e) => { e.preventDefault(); creerTout() }} data-testid="form-creer-bar">
+            <p className="mb-3 text-lg text-white/70">Un compte, un nom de bar, et c'est parti. Ton bar est gardé en ligne et ne se perd pas avec le téléphone.</p>
+            <Champ id="creer-nom-bar" label="Nom du bar" placeholder="Ex : Chez Maman Adèle" autoComplete="off" required value={nomNouveau} onChange={(e) => setNomNouveau(e.target.value)} />
+            <Champ id="compte-email" label="Adresse e-mail" type="email" autoComplete="email" inputMode="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+            <Champ id="compte-mdp" label="Mot de passe (6 caractères au moins)" type="password" autoComplete="new-password" required minLength={6} value={mdp} onChange={(e) => setMdp(e.target.value)} />
+            <Bouton type="submit" brille disabled={occupe || nomNouveau.trim().length < 2 || !email || mdp.length < 6}>Créer mon bar</Bouton>
+            <Bouton type="button" variante="fantome" className="mt-2" onClick={() => { setErreur(null); setVue('connexion') }}>J'ai déjà un compte</Bouton>
+            <Bouton type="button" variante="fantome" className="mt-2" onClick={() => allerA('sauvegarde')}>Plutôt sans compte, sur ce téléphone seulement</Bouton>
+          </form>
         ) : (
           <form onSubmit={(e) => { e.preventDefault(); entrer(false) }}>
             <p className="mb-3 text-lg text-white/70">Connecte-toi pour que ton bar soit gardé en ligne et ne se perde pas avec le téléphone.</p>

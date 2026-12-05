@@ -9,7 +9,7 @@ const T = (nom, ok, info = '') => { res.push(ok); console.log(`${ok ? 'OK   ' : 
     const ctx = await b.newContext({ viewport: { width: w, height: h } }); const p = await ctx.newPage()
     const erreurs = []; p.on('pageerror', (e) => erreurs.push(e.message))
     await p.goto(URL_APP, { waitUntil: 'networkidle' })
-    const pas = p.getByRole('button', { name: 'Passer' }).first(); if (await pas.count()) { await pas.click(); await p.waitForTimeout(250) }
+    const pas = p.getByRole('button', { name: /^(Passer|Essayer la démo)$/ }).first(); if (await pas.count()) { await pas.click(); await p.waitForTimeout(250) }
     if (w >= 1024) await p.getByRole('navigation', { name: 'Menu latéral' }).getByRole('button', { name: 'Menu' }).click()
     else await p.getByRole('button', { name: 'Menu', exact: true }).click()
     await p.waitForTimeout(250)

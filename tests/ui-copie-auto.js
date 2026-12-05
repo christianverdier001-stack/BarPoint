@@ -9,7 +9,7 @@ const T = (nom, ok, info = '') => { res.push(ok); console.log(`${ok ? 'OK   ' : 
     const ctx = await b.newContext({ viewport: { width: w, height: h } }); const p = await ctx.newPage()
     const erreurs = []; p.on('pageerror', (e) => erreurs.push(e.message))
     await p.goto(URL_APP, { waitUntil: 'networkidle' })
-    const pas = p.getByRole('button', { name: 'Passer' }).first(); if (await pas.count()) { await pas.click(); await p.waitForTimeout(300) }
+    const pas = p.getByRole('button', { name: /^(Passer|Essayer la démo)$/ }).first(); if (await pas.count()) { await pas.click(); await p.waitForTimeout(300) }
     const versMenu = async () => { if (w >= 1024) await p.getByRole('navigation', { name: 'Menu latéral' }).getByRole('button', { name: 'Menu' }).click(); else await p.getByLabel('Menu', { exact: true }).first().click(); await p.waitForTimeout(300) }
     const versParametres = async () => { if (w >= 1024) await p.getByRole('navigation', { name: 'Menu latéral' }).getByRole('button', { name: /Paramètres/ }).click(); else { await versMenu(); await p.getByText('Paramètres', { exact: true }).first().click() } await p.waitForTimeout(300) }
     const versSauvegarde = async () => { await versParametres(); await p.getByText('Sauvegarde et copies', { exact: true }).first().click(); await p.waitForTimeout(400) }
@@ -20,7 +20,7 @@ const T = (nom, ok, info = '') => { res.push(ok); console.log(`${ok ? 'OK   ' : 
     // démo : pas de copie automatique proposée
     await versSauvegarde()
     T(`${nom} : en démo, pas de réglage de copie automatique`, (await p.getByText('Copie automatique').count()) === 0)
-    await p.getByRole('button', { name: 'Commencer mon vrai bar' }).click(); await p.waitForTimeout(300)
+    await p.getByRole('button', { name: 'Créer mon bar sans compte' }).click(); await p.waitForTimeout(300)
     await p.locator('#nom-bar').fill('Chez Test'); await p.getByRole('button', { name: "C'est parti" }).click(); await p.waitForTimeout(600)
     await versSauvegarde()
 

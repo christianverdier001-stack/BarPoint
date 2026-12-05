@@ -29,3 +29,12 @@ Démo : « Je veux ça » (aussi en bas du menu de gauche sur ordinateur). Vrai 
 1. Dire dans quelle liste il va (Menu ou Paramètres), et vérifier qu'il n'est pas déjà dans l'autre.
 2. Le bouton « Retour » de l'écran mène à sa liste (Menu ou Paramètres).
 3. Ajouter l'écran au parcours de `tests/ui-csp.js`, et à `tests/ui-pc.js` s'il est dans le Menu.
+
+## Page d'accueil (premier lancement)
+
+À la première ouverture (démo, rien de gardé), la page d'accueil montre ce que fait l'app. Trois portes, pas une de plus :
+- **Créer mon bar** : compte en ligne (nom du bar, e-mail, mot de passe en un seul formulaire). Sans synchronisation possible, elle mène à « Créer mon bar sans compte » (Paramètres, Sauvegarde et copies).
+- **Se connecter** : l'écran Compte, formulaire de connexion.
+- **Essayer la démo** : la démo avec de fausses données.
+
+Une fois passée, elle ne revient pas. Les chiffres des maquettes sont des exemples.

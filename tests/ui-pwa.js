@@ -10,7 +10,7 @@ const attendre = async (f, ms = 8000) => { const t0 = Date.now(); for (;;) { try
   const page = await ctx.newPage()
   const erreurs = []
   page.on('pageerror', (e) => erreurs.push(e.message))
-  const passer = async () => { const bt = page.getByRole('button', { name: 'Passer' }).first(); if (await bt.count()) await bt.click().catch(() => {}) }
+  const passer = async () => { const bt = page.getByRole('button', { name: /^(Passer|Essayer la démo)$/ }).first(); if (await bt.count()) await bt.click().catch(() => {}) }
   const versionMenu = async () => { await passer(); await page.getByRole('button', { name: 'Menu', exact: true }).click(); await page.waitForTimeout(250); const t = await page.locator('body').innerText(); await page.getByRole('button', { name: 'Accueil' }).first().click().catch(() => {}); return (t.match(/BarPoint · version (\S+)/) || [])[1] }
 
   await page.goto(URL)
@@ -26,7 +26,7 @@ const attendre = async (f, ms = 8000) => { const t0 = Date.now(); for (;;) { try
   await page.reload(); await page.waitForTimeout(900)
   const hors = await page.locator('body').innerText()
   const logoHors = await page.evaluate(() => { const i = document.querySelector('img[alt="BarPoint"]'); return !!i && i.complete && i.naturalWidth > 0 })
-  T('P4 SANS RÉSEAU : l’app s’ouvre après rechargement, logo compris', logoHors && /Encaissé|Bonsoir|Passer/.test(hors), hors.slice(0, 60).replace(/\n/g, ' | '))
+  T('P4 SANS RÉSEAU : l’app s’ouvre après rechargement, logo compris', logoHors && /Encaissé|Bonsoir|Essayer la démo/.test(hors), hors.slice(0, 60).replace(/\n/g, ' | '))
   T('P5 SANS RÉSEAU : les polices et styles sont là (page stylée)', await page.evaluate(() => getComputedStyle(document.body).fontFamily.includes('Inter') || document.fonts.size > 0))
   await ctx.setOffline(false)
 
@@ -48,7 +48,7 @@ const attendre = async (f, ms = 8000) => { const t0 = Date.now(); for (;;) { try
   await page.evaluate(() => fetch('/__revenir', { method: 'POST' }).catch(() => {}))
   const ctx2 = await b.newContext({ viewport: { width: 390, height: 844 } })
   const p2 = await ctx2.newPage(); const err2 = []; p2.on('pageerror', (e) => err2.push(e.message))
-  const version2 = async () => { const bt = p2.getByRole('button', { name: 'Passer' }).first(); if (await bt.count()) await bt.click().catch(() => {}); await p2.getByRole('button', { name: 'Menu', exact: true }).click(); await p2.waitForTimeout(250); const t = await p2.locator('body').innerText(); await p2.getByRole('button', { name: 'Accueil' }).first().click().catch(() => {}); return (t.match(/BarPoint · version (\S+)/) || [])[1] }
+  const version2 = async () => { const bt = p2.getByRole('button', { name: /^(Passer|Essayer la démo)$/ }).first(); if (await bt.count()) await bt.click().catch(() => {}); await p2.getByRole('button', { name: 'Menu', exact: true }).click(); await p2.waitForTimeout(250); const t = await p2.locator('body').innerText(); await p2.getByRole('button', { name: 'Accueil' }).first().click().catch(() => {}); return (t.match(/BarPoint · version (\S+)/) || [])[1] }
   await p2.goto(URL)
   await attendre(async () => p2.evaluate(async () => !!(await navigator.serviceWorker.getRegistration())?.active))
   await p2.reload(); await p2.waitForTimeout(900)

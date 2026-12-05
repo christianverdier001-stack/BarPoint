@@ -9,7 +9,7 @@ const T = (nom, ok, info = '') => { res.push(ok); console.log(`${ok ? 'OK   ' : 
     const ctx = await b.newContext({ viewport: { width: w, height: h } }); const p = await ctx.newPage()
     const erreurs = []; p.on('pageerror', (e) => erreurs.push(e.message))
     await p.goto(URL_APP, { waitUntil: 'networkidle' })
-    const pas = p.getByRole('button', { name: 'Passer' }).first(); if (await pas.count()) { await pas.click(); await p.waitForTimeout(300) }
+    const pas = p.getByRole('button', { name: /^(Passer|Essayer la démo)$/ }).first(); if (await pas.count()) { await pas.click(); await p.waitForTimeout(300) }
     await p.evaluate(() => { window.__ouvert = []; window.open = (u, t, f) => { window.__ouvert.push([u, t, f]); return null } })
     const versMenu = async () => { if (w >= 1024) await p.getByRole('navigation', { name: 'Menu latéral' }).getByRole('button', { name: 'Menu' }).click(); else await p.getByLabel('Menu', { exact: true }).first().click(); await p.waitForTimeout(300) }
     const jeVeux = () => p.getByRole('button', { name: /^Je veux ça$/ }).count()
@@ -20,7 +20,7 @@ const T = (nom, ok, info = '') => { res.push(ok); console.log(`${ok ? 'OK   ' : 
 
     const versParam = async () => { if (w >= 1024) await p.getByRole('navigation', { name: 'Menu latéral' }).getByRole('button', { name: /Paramètres/ }).click(); else { await versMenu(); await p.getByText('Paramètres', { exact: true }).first().click() } await p.waitForTimeout(300) }
     await versParam(); await p.getByText('Sauvegarde et copies', { exact: true }).first().click(); await p.waitForTimeout(300)
-    await p.getByRole('button', { name: 'Commencer mon vrai bar' }).click(); await p.waitForTimeout(300)
+    await p.getByRole('button', { name: 'Créer mon bar sans compte' }).click(); await p.waitForTimeout(300)
     await p.locator('#nom-bar').fill('Chez Maman Adèle'); await p.getByRole('button', { name: "C'est parti" }).click(); await p.waitForTimeout(700)
 
     T(`${nom} : avec un vrai bar, « Je veux ça » a disparu`, (await jeVeux()) === 0)
