@@ -144,13 +144,26 @@ const AUSSI = [
 
 const MOTS = ['Prises des serveurs', 'MTN MoMo', 'Moov Money', 'Celtiis Cash', 'Casiers et vides', 'Point du soir', 'Ardoise', 'Charges du mois', 'Vrai bénéfice', 'Sans internet']
 
-export default function Landing({ allerA }) {
-  const { dispatch, nuage } = useStore()
-  const entrer = (vers, mode) => { dispatch({ type: 'FIN_INTRO' }); if (vers) allerA(vers, mode) }
+// sortie = la personne vient de se déconnecter : même page, mais sans la démo (son bar est resté sur le téléphone)
+export default function Landing({ allerA, sortie = false, onQuitter = () => {} }) {
+  const { etat, dispatch, nuage } = useStore()
+  const entrer = (vers, mode) => { if (sortie) onQuitter(); else dispatch({ type: 'FIN_INTRO' }); if (vers) allerA(vers, mode) }
   const demo = () => entrer(null)
   const seConnecter = () => entrer('compte', 'connexion')
   const creer = () => entrer(nuage.disponible ? 'compte' : 'sauvegarde', nuage.disponible ? 'creer' : null)
   const [haut, setHaut] = useState(true)
+  // les deux boutons principaux : (Créer mon bar, Essayer la démo), ou (Se connecter, Créer mon bar) après une déconnexion
+  const portes = (barre) => {
+    const g = barre ? 'min-h-12 flex-1 text-[14px]' : 'min-h-[52px] w-full text-[15px] tracking-tight'
+    const base = 'flex items-center justify-center rounded-2xl font-bold active:scale-[0.97]'
+    const [A, B] = sortie ? [['Se connecter', seConnecter], ['Créer mon bar', creer]] : [['Créer mon bar', creer], ['Essayer la démo', demo]]
+    return (
+      <>
+        <button onClick={A[1]} className={`btn-braise ${barre ? '' : 'brille'} ${base} ${g}`}>{A[0]}</button>
+        <button onClick={B[1]} className={`btn-verre ${base} ${g}`}>{B[0]}</button>
+      </>
+    )
+  }
 
   return (
     <div
@@ -164,12 +177,17 @@ export default function Landing({ allerA }) {
       {/* haut de page, qui reste visible */}
       <header className={`sticky top-0 z-20 flex items-center justify-between px-5 py-3 transition-colors ${haut ? '' : 'border-b border-white/10 bg-[#0a0a0b]/90 backdrop-blur'}`}>
         <LogoHorizontal hauteur={36} />
-        <button onClick={seConnecter} className="min-h-11 rounded-xl border border-white/20 px-4 text-xl font-bold text-white active:scale-[0.97]">Se connecter</button>
+        {!sortie && <button onClick={seConnecter} className="min-h-11 rounded-xl border border-white/20 px-4 text-xl font-bold text-white active:scale-[0.97]">Se connecter</button>}
       </header>
 
       <main className="relative z-10 mx-auto w-full max-w-xl px-5 pb-32">
         {/* 1. l'accroche */}
         <section className="pt-6 text-center">
+          {sortie && (
+            <div className="entre mb-5 rounded-2xl border border-white/15 bg-white/5 p-3 text-left text-lg text-white/80" data-testid="mot-deconnecte">
+              <b>Tu es déconnecté.</b> Ton bar{nuage.bar?.nom || etat.nomBar ? ` « ${nuage.bar?.nom || etat.nomBar} »` : ''} reste sur ce téléphone. Connecte-toi pour le retrouver.
+            </div>
+          )}
           <div className="entre"><Badge>Pour les bars du Bénin</Badge></div>
           <h1 className="entre mt-4 text-[27px] font-bold leading-[1.08] tracking-tight" style={{ animationDelay: '0.1s' }}>
             Chaque soir, tu sais
@@ -179,8 +197,7 @@ export default function Landing({ allerA }) {
             Ce que prend chaque serveur, l'argent reçu en espèces ou en Mobile Money, les casiers, ton vrai bénéfice. Sur ton téléphone, même sans internet.
           </p>
           <div className="entre mt-6 flex flex-col gap-3" style={{ animationDelay: '0.3s' }}>
-            <button onClick={creer} className="btn-braise brille flex min-h-[52px] w-full items-center justify-center rounded-2xl text-[15px] font-bold tracking-tight active:scale-[0.97]">Créer mon bar</button>
-            <button onClick={demo} className="btn-verre flex min-h-[52px] w-full items-center justify-center rounded-2xl text-[15px] font-bold active:scale-[0.97]">Essayer la démo</button>
+            {portes(false)}
           </div>
           <ul className="entre mt-5 flex flex-wrap justify-center gap-x-4 gap-y-1 text-base text-white/60" style={{ animationDelay: '0.4s' }}>
             {['Marche sans internet', 'Espèces et Mobile Money', 'Démo sans inscription'].map((t) => <li key={t}><span className="text-argent" aria-hidden="true">✓ </span>{t}</li>)}
@@ -285,9 +302,8 @@ export default function Landing({ allerA }) {
           <h2 className="text-[21px] font-bold leading-tight tracking-tight">Ce soir, sache combien on te doit.</h2>
           <p className="mt-2 text-xl text-white/75">Regarde d'abord la démo, avec de fausses données. Ou crée ton bar tout de suite.</p>
           <div className="mt-5 flex flex-col gap-3">
-            <button onClick={creer} className="btn-braise brille flex min-h-[52px] w-full items-center justify-center rounded-2xl text-[15px] font-bold active:scale-[0.97]">Créer mon bar</button>
-            <button onClick={demo} className="btn-verre flex min-h-[52px] w-full items-center justify-center rounded-2xl text-[15px] font-bold active:scale-[0.97]">Essayer la démo</button>
-            <button onClick={seConnecter} className="min-h-11 text-xl font-bold text-white/70 underline underline-offset-4">J'ai déjà un compte</button>
+            {portes(false)}
+            {!sortie && <button onClick={seConnecter} className="min-h-11 text-xl font-bold text-white/70 underline underline-offset-4">J'ai déjà un compte</button>}
           </div>
         </Revele>
       </main>
@@ -295,8 +311,7 @@ export default function Landing({ allerA }) {
       {/* barre du bas, toujours à portée du pouce */}
       {!haut && <div className="sticky bottom-0 z-20 border-t border-white/10 bg-[#0a0a0b]/92 px-4 py-3 backdrop-blur">
         <div className="mx-auto flex max-w-xl gap-3">
-          <button onClick={creer} className="btn-braise flex min-h-12 flex-1 items-center justify-center rounded-2xl text-[14px] font-bold active:scale-[0.97]">Créer mon bar</button>
-          <button onClick={demo} className="btn-verre flex min-h-12 flex-1 items-center justify-center rounded-2xl text-[14px] font-bold active:scale-[0.97]">Essayer la démo</button>
+          {portes(true)}
         </div>
       </div>}
     </div>

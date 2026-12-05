@@ -38,3 +38,5 @@ Démo : « Je veux ça » (aussi en bas du menu de gauche sur ordinateur). Vrai 
 - **Essayer la démo** : la démo avec de fausses données.
 
 Une fois passée, elle ne revient pas. Les chiffres des maquettes sont des exemples.
+
+La page d'accueil revient aussi quand on clique sur « Me déconnecter » (même après un rechargement), avec « Se connecter » et « Créer mon bar » mais sans la démo : le bar reste sur le téléphone. Une session qui expire toute seule ne la ramène pas, pour que le bar reste utilisable hors ligne.

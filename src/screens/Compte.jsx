@@ -3,6 +3,7 @@ import { useStore } from '../store.jsx'
 import { client } from '../donnees/clientSupabase.js'
 import { raisonLisible, RAISONS } from '../donnees/depotSupabase.js'
 import { Retour, Bouton } from '../components/ui.jsx'
+import { marquerSortie } from '../deconnexion.js'
 
 const heure = (t) => (t ? new Date(t).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '')
 
@@ -97,7 +98,7 @@ export default function Compte({ allerA, portail = false, mode = null }) {
       setMdp(''); nuage.choisirBar({ etablissementId: b.data, nom: nomNouveau.trim() })
     } catch (e) { setErreur(messageAuth(e)) } finally { setOccupe(false) }
   }
-  const sortir = async () => { setOccupe(true); try { await client.auth.signOut() } finally { setOccupe(false); setConfirmer(null) } }
+  const sortir = async () => { setOccupe(true); marquerSortie(); try { await client.auth.signOut() } finally { setOccupe(false); setConfirmer(null) } }
   const creerBar = async () => {
     setOccupe(true); setErreur(null)
     try {
@@ -153,7 +154,7 @@ export default function Compte({ allerA, portail = false, mode = null }) {
             <Champ id="compte-mdp" label="Mot de passe (6 caractères au moins)" type="password" autoComplete="new-password" required minLength={6} value={mdp} onChange={(e) => setMdp(e.target.value)} />
             <Bouton type="submit" brille disabled={occupe || nomNouveau.trim().length < 2 || !email || mdp.length < 6}>Créer mon bar</Bouton>
             <Bouton type="button" variante="fantome" className="mt-2" onClick={() => { setErreur(null); setVue('connexion') }}>J'ai déjà un compte</Bouton>
-            <Bouton type="button" variante="fantome" className="mt-2" onClick={() => allerA('sauvegarde')}>Plutôt sans compte, sur ce téléphone seulement</Bouton>
+            {!portail && <Bouton type="button" variante="fantome" className="mt-2" onClick={() => allerA('sauvegarde')}>Plutôt sans compte, sur ce téléphone seulement</Bouton>}
           </form>
         ) : (
           <form onSubmit={(e) => { e.preventDefault(); entrer(false) }}>

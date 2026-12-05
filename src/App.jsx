@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useStore } from './store.jsx'
 import { useEcranPC } from './ecranLarge.js'
 import Accueil from './screens/Accueil.jsx'
@@ -22,6 +22,7 @@ import Charges from './screens/Charges.jsx'
 import Reglages from './screens/Reglages.jsx'
 import Historique from './screens/Historique.jsx'
 import Landing from './screens/Landing.jsx'
+import { effacerSortie, estSorti } from './deconnexion.js'
 import InstallerApp from './components/InstallerApp.jsx'
 import MiseAJour from './components/MiseAJour.jsx'
 import Offre from './screens/Offre.jsx'
@@ -85,7 +86,12 @@ export default function App() {
   const [nav, setNav] = useState({ ecran: 'accueil', id: null, retour: null })
   const allerA = (ecran, id = null, retour = null) => setNav({ ecran, id, retour })
   // bar du nuage choisi mais ni compte connecté ni copie sur ce téléphone : on ne peut qu'ouvrir la session
-  const portail = nuage.actif && nuage.session === null && !nuage.aCopie
+  // déconnexion voulue (clic sur « Me déconnecter ») : la page d'accueil revient, puis l'écran Compte tant qu'on n'est pas reconnecté
+  const [sortiVu, setSortiVu] = useState(false)
+  const sorti = nuage.actif && nuage.session === null && estSorti()
+  useEffect(() => { if (nuage.session) { if (estSorti()) allerA('accueil'); effacerSortie(); setSortiVu(false) } }, [nuage.session])
+  const accueil = etat.intro || (sorti && !sortiVu)
+  const portail = nuage.actif && nuage.session === null && (!nuage.aCopie || sorti)
   const ecran = portail ? 'compte' : nav.ecran
   const onglet = PARENT[ecran] || ecran
 
@@ -224,9 +230,9 @@ export default function App() {
         )}
 
         {etat.offre && <Offre />}
-        {etat.intro && <Landing allerA={allerA} />}
+        {accueil && <Landing allerA={allerA} sortie={!etat.intro && sorti} onQuitter={() => setSortiVu(true)} />}
         <InstallerApp />
-        <MiseAJour masque={etat.intro} />
+        <MiseAJour masque={accueil} />
       </div>
     </div>
   )

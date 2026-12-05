@@ -123,6 +123,36 @@ const attendre = async (f, ms = 20000, pas = 250) => { const t0 = Date.now(); fo
   await onglet(q, 'Point du Soir')
   T('C6c … et la soirée est bien clôturée', /NOUVELLE JOURNÉE|clôtur/i.test(await txt(q)))
 
+  // ---------- C9 : « Me déconnecter » ramène à la page d'accueil, et « Se connecter » retrouve le bar ----------
+  const a = A.page
+  await a.reload(); await a.waitForTimeout(1500)
+  await a.getByRole('button', { name: 'Menu', exact: true }).click(); await a.waitForTimeout(300)
+  await a.getByText('Paramètres', { exact: true }).first().click(); await a.waitForTimeout(300)
+  await a.getByText('Compte et synchronisation').first().click(); await a.waitForTimeout(300)
+  await clic(a, 'Me déconnecter')
+  T('C9a Après « Me déconnecter », la page d\'accueil s\'affiche', await attendre(async () => (await a.getByTestId('landing').count()) === 1, 10000))
+  T('C9b … avec le mot « Tu es déconnecté » et le nom du bar', (await a.getByTestId('mot-deconnecte').innerText()).includes(nomBar))
+  T('C9c … sans la démo (le bar est resté sur le téléphone)', (await a.getByRole('button', { name: /^Essayer la démo$/ }).count()) === 0 && (await a.getByRole('button', { name: 'Se connecter' }).count()) >= 1)
+  await a.reload(); await a.waitForTimeout(1500)
+  T('C9d Après un rechargement, la page d\'accueil est toujours là', (await a.getByTestId('landing').count()) === 1)
+  await a.getByRole('button', { name: 'Se connecter' }).first().click(); await a.waitForTimeout(500)
+  T('C9e « Se connecter » ouvre le formulaire de connexion', (await a.getByTestId('landing').count()) === 0 && (await a.locator('#compte-email').count()) === 1)
+  await a.locator('#compte-email').fill(email); await a.locator('#compte-mdp').fill(mdp); await clic(a, 'Me connecter')
+  T('C9f Reconnecté : on retrouve le bar, synchronisé', await attendre(async () => /Synchronisé/.test(await pastille(a)) && (await a.locator('#compte-email').count()) === 0, 25000))
+  await a.reload(); await a.waitForTimeout(1500)
+  T('C9g Après reconnexion et rechargement, plus de page d\'accueil', (await a.getByTestId('landing').count()) === 0)
+
+  // ---------- C10 : « Créer mon bar » depuis la page d'accueil : un seul formulaire, compte + bar ----------
+  const C = await nouveau(); const c = C.page
+  const email2 = `test-barpoint-ui-b${suffixe}@gmail.com`, nomBar2 = `Bar neuf ${suffixe}`
+  await c.goto(URL_APP); await c.waitForTimeout(800)
+  await c.getByRole('button', { name: 'Créer mon bar', exact: true }).first().click(); await c.waitForTimeout(500)
+  T('C10a « Créer mon bar » ouvre un seul formulaire (nom, e-mail, mot de passe)', (await c.locator('#creer-nom-bar').count()) === 1 && (await c.locator('#compte-email').count()) === 1 && (await c.locator('#compte-mdp').count()) === 1)
+  await c.locator('#creer-nom-bar').fill(nomBar2); await c.locator('#compte-email').fill(email2); await c.locator('#compte-mdp').fill(mdp)
+  await c.getByRole('button', { name: 'Créer mon bar', exact: true }).first().click()
+  T('C10b Le compte et le bar sont créés d\'un coup : le nom du bar est en haut', await attendre(async () => (await c.getByTestId('nom-du-bar').innerText().catch(() => '')).includes(nomBar2), 30000), (await txt(c)).slice(0, 120).replace(/\n/g, ' '))
+  T('C10c Aucune erreur JavaScript pendant la création', C.page.erreurs.length === 0, C.page.erreurs.join('|'))
+
   // ---------- C8 : les règles durcies de la base, sur le vrai projet ----------
   const court = await verif.rpc('creer_etablissement', { p_nom: 'A', p_type: '' })
   T('C8a Le vrai projet refuse un nom de bar d’une lettre', /nom_invalide/.test(court.error?.message || ''), court.error?.message)
