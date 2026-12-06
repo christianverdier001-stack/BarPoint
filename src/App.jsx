@@ -31,7 +31,7 @@ import InstallerApp from './components/InstallerApp.jsx'
 import MiseAJour from './components/MiseAJour.jsx'
 import Offre from './screens/Offre.jsx'
 import Compte, { Pastille } from './screens/Compte.jsx'
-import { IconeAccueil, IconeCaisse, IconeServeurs, IconeStock, IconeSoir, IconeMenu, IconePanneau, IconeSortie, LogoHorizontal, Feuille, Bouton } from './components/ui.jsx'
+import { IconeAccueil, IconeCaisse, IconeServeurs, IconeStock, IconeSoir, IconeMenu, IconeSortie, BoutonMenu, LogoHorizontal, Feuille, Bouton } from './components/ui.jsx'
 import { fcfa } from './utils'
 import { BAR } from './data'
 
@@ -155,13 +155,11 @@ export default function App() {
                 </button>
               )}
               {nuage.session && (
-                <button aria-label="Se déconnecter" onClick={() => setConfirmSortie(true)} className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/15 bg-white/5 text-white/80 active:scale-95">
+                <button aria-label="Se déconnecter" onClick={() => setConfirmSortie(true)} className="flex h-10 w-11 shrink-0 items-center justify-center rounded-[8px] border-[2.8px] border-[#ff4d4d] text-[#ff4d4d] active:scale-95">
                   <IconeSortie />
                 </button>
               )}
-              <button aria-label="Menu" aria-expanded={ecran === 'menu'} onClick={() => allerA(ecran === 'menu' ? 'accueil' : 'menu')} className={`flex h-10 w-10 items-center justify-center rounded-xl border active:scale-95 ${SOUS_MENU.includes(ecran) && nav.retour !== 'point' ? 'border-braise bg-braise/25 text-braise' : 'border-braise/45 bg-braise/10 text-braise'}`}>
-                <IconePanneau />
-              </button>
+              <BoutonMenu ouvert={ecran === 'menu'} onClick={() => allerA(ecran === 'menu' ? 'accueil' : 'menu')} />
             </div>
           </div>
           <div className="mt-0.5 flex items-center gap-2 text-base text-white/55">

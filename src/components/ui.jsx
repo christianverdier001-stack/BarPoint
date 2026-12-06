@@ -235,13 +235,21 @@ export const IconeAccueil = () => (
 export const IconeMenu = () => (
   <svg {...ic}><path d="M4 7h16M4 12h16M4 17h16" /></svg>
 )
-// Le panneau latéral : un carré arrondi dont la moitié gauche est pleine (ouvre le menu)
-export const IconePanneau = () => (
-  <svg {...ic}><rect x="3" y="4" width="18" height="16" rx="3.5" /><path d="M6.5 4H11v16H6.5A3.5 3.5 0 0 1 3 16.5v-9A3.5 3.5 0 0 1 6.5 4z" fill="currentColor" stroke="none" /></svg>
-)
 export const IconeSortie = () => (
   <svg {...ic}><path d="M10 4H6.5A2.5 2.5 0 0 0 4 6.5v11A2.5 2.5 0 0 0 6.5 20H10" /><path d="M16 8l4 4-4 4M20 12H9" /></svg>
 )
+// Le bouton du menu, dessiné d'après le modèle : un carré arrondi gris, avec dedans une pastille pleine (menu fermé)
+// qui devient un trait fin (menu ouvert). 44 x 40, orange (la couleur BarPoint), sans fond.
+export function BoutonMenu({ ouvert, onClick }) {
+  return (
+    <button type="button" aria-label="Menu" aria-expanded={ouvert} onClick={onClick} data-testid="bouton-menu" className="flex h-10 w-11 shrink-0 items-center justify-center text-braise active:scale-95">
+      <svg width="44" height="40" viewBox="0 0 44 40" fill="none" aria-hidden="true">
+        <rect x="1.4" y="1.4" width="41.2" height="37.2" rx="8" stroke="currentColor" strokeWidth="2.8" />
+        <rect x="9.5" y="10" width={ouvert ? 3.2 : 14} height="20" rx={ouvert ? 1.6 : 3.6} fill="currentColor" style={{ transition: 'width .18s ease, rx .18s ease' }} />
+      </svg>
+    </button>
+  )
+}
 export const IconeStock = () => (
   <svg {...ic}><path d="M21 8 12 3 3 8v8l9 5 9-5z" /><path d="m3 8 9 5 9-5M12 13v8" /></svg>
 )
