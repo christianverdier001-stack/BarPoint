@@ -153,13 +153,11 @@ const attendre = async (f, ms = 20000, pas = 250) => { const t0 = Date.now(); fo
   T('C10c Aucune erreur JavaScript pendant la création', C.page.erreurs.length === 0, C.page.erreurs.join('|'))
 
   // ---------- C11 : bar gardé sur le téléphone + compte connecté (sans bar en ligne choisi) : « Me déconnecter » ramène aussi à la page d'accueil ----------
+  // (l'app en ligne ne permet plus de créer un bar sans compte : on pose un ancien bar du téléphone, comme chez quelqu'un qui l'avait déjà)
   const D = await nouveau(); const d = D.page
+  const graine = require('fs').readFileSync(__dirname + '/seed-navigateur.json', 'utf8')
+  await d.addInitScript((g) => { try { if (!localStorage.getItem('barpoint-sauvegarde') && !sessionStorage.getItem('seeded')) { localStorage.setItem('barpoint-sauvegarde', g); sessionStorage.setItem('seeded', '1') } } catch { /* rien */ } }, graine)
   await d.goto(URL_APP); await d.waitForTimeout(800); await passer(d)
-  await d.getByRole('button', { name: 'Menu', exact: true }).click(); await d.waitForTimeout(300)
-  await d.getByText('Paramètres', { exact: true }).first().click(); await d.waitForTimeout(300)
-  await d.getByText('Sauvegarde et copies', { exact: true }).first().click(); await d.waitForTimeout(300)
-  await d.getByRole('button', { name: 'Créer mon bar sans compte' }).click(); await d.waitForTimeout(300)
-  await d.locator('#nom-bar').fill('MonBar'); await d.getByRole('button', { name: "C'est parti" }).click(); await d.waitForTimeout(800)
   await d.getByRole('button', { name: 'Menu', exact: true }).click(); await d.waitForTimeout(300)
   await d.getByText('Paramètres', { exact: true }).first().click(); await d.waitForTimeout(300)
   await d.getByText('Compte et synchronisation').first().click(); await d.waitForTimeout(300)
@@ -172,7 +170,7 @@ const attendre = async (f, ms = 20000, pas = 250) => { const t0 = Date.now(); fo
   await d.getByTestId('landing').getByRole('button', { name: 'Se connecter', exact: true }).first().click(); await d.waitForTimeout(500)
   T('C11d « Se connecter » : écran nu, ni nom du bar ni menus, mais la porte « sans me connecter » reste', (await d.getByTestId('nom-du-bar').count()) === 0 && (await d.getByRole('navigation', { name: 'Menu principal' }).count()) === 0 && (await d.getByRole('button', { name: 'Ouvrir mon bar sans me connecter' }).count()) === 1)
   await clic(d, 'Ouvrir mon bar sans me connecter')
-  T('C11e Le bar du téléphone s\'ouvre (MonBar), menus revenus', (await d.getByTestId('nom-du-bar').innerText().catch(() => '')).trim() === 'MonBar' && (await d.getByRole('navigation', { name: 'Menu principal' }).count()) === 1)
+  T('C11e Le bar du téléphone s\'ouvre (Chez Maman), menus revenus', (await d.getByTestId('nom-du-bar').innerText().catch(() => '')).trim() === 'Chez Maman' && (await d.getByRole('navigation', { name: 'Menu principal' }).count()) === 1)
   await d.reload(); await d.waitForTimeout(1500)
   T('C11f Après rechargement : le bar, pas de page d\'accueil', (await d.getByTestId('landing').count()) === 0 && (await d.getByTestId('nom-du-bar').count()) === 1)
 

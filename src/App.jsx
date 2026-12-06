@@ -109,7 +109,8 @@ export default function App() {
   }, [])
   const accueil = etat.intro || (sorti && !sortiVu)
   // « Ouvrir mon bar sans me connecter » : le bar du téléphone reste utilisable, comme avant la déconnexion
-  const sansCompte = etat.reel || nuage.aCopie ? () => { effacerSortie(); setSortiVu(true); setConnexion(null); allerA('accueil') } : null
+  // Seulement pour un bar resté sur le téléphone sans compte (ancien). Un bar en ligne, lui, demande toujours de se reconnecter.
+  const sansCompte = etat.reel && !nuage.actif ? () => { effacerSortie(); setSortiVu(true); setConnexion(null); allerA('accueil') } : null
   // bar du nuage choisi mais ni compte connecté ni copie sur ce téléphone : on ne peut qu'ouvrir la session
   const portail = nuage.actif && nuage.session === null && !nuage.aCopie
   const ouvrirConnexion = (mode) => { setSortiVu(true); setConnexion(mode) }
@@ -193,7 +194,7 @@ export default function App() {
           {ecran === 'menu' && <Menu allerA={allerA} />}
           {ecran === 'produits' && <Produits allerA={allerA} retour={nav.retour} />}
           {ecran === 'rapports' && <Rapports allerA={allerA} retour={nav.retour} />}
-          {ecran === 'sauvegarde' && <Sauvegarde allerA={allerA} />}
+          {ecran === 'sauvegarde' && <Sauvegarde allerA={allerA} onConnexion={ouvrirConnexion} />}
           {ecran === 'charges' && <Charges allerA={allerA} />}
           {ecran === 'ardoise' && <Ardoise key={nav.id || 'liste'} allerA={allerA} id={nav.id} />}
           {ecran === 'personnel' && <Personnel key={nav.id || 'liste'} allerA={allerA} id={nav.id} />}

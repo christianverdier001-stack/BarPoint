@@ -152,9 +152,6 @@ export default function Connexion({ mode: modeDepart = 'connexion', allerA, onRe
         {onSansCompte && (
           <button onClick={onSansCompte} className="mx-auto mt-1 min-h-11 text-xl font-bold text-white/70 underline underline-offset-4">Ouvrir mon bar sans me connecter</button>
         )}
-        {mode === 'creer' && allerA && !onSansCompte && onRetour && (
-          <button onClick={() => allerA('sauvegarde')} className="mx-auto mt-1 min-h-11 text-lg text-white/50 underline underline-offset-4">Plutôt sans compte, sur ce téléphone seulement</button>
-        )}
       </div>
     </div>
   )

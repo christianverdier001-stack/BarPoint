@@ -11,6 +11,6 @@ python3 "$HERE/serveur.py" "$W/dist" $PORT &
 echo $! > "$W/pid"
 trap 'kill $(cat "$W/pid") 2>/dev/null; rm -rf "$W"' EXIT
 sleep 1
-cp "$HERE/$TEST.js" "$W/$TEST.cjs"
+cp "$HERE/$TEST.js" "$W/$TEST.cjs"; cp "$HERE/seed-navigateur.json" "$W/"
 export NODE_PATH="$(npm root -g)"; export SUPABASE_JS="$HERE/node_modules/@supabase/supabase-js"; export NODE_USE_ENV_PROXY=1
 (cd "$W" && timeout 400 node $TEST.cjs 2>&1)

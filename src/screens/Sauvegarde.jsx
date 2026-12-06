@@ -10,9 +10,11 @@ const jourDe = (t) => new Date(t).toLocaleDateString('fr-FR', { day: 'numeric', 
 const joursDepuis = (t) => Math.floor((Date.now() - t) / 86400000)
 const quand = (t) => `${new Date(t).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })} à ${heureDe(t)}`
 
-export default function Sauvegarde({ allerA }) {
+export default function Sauvegarde({ allerA, onConnexion }) {
   const { etat, dispatch, sauvegarde, nuage } = useStore()
   const enLigne = nuage.actif
+  // Dans l'app en ligne, un bar a toujours un compte : plus de bar « sans compte », ni de retour à la démo
+  const compteObligatoire = nuage.disponible
   const [feuille, setFeuille] = useState(null)
   const [nom, setNom] = useState(etat.reel ? etat.nomBar : '')
   const [restaure, setRestaure] = useState(null)
@@ -65,6 +67,15 @@ export default function Sauvegarde({ allerA }) {
           <div className="text-xl font-bold">Tu es en démo</div>
           <p className="mt-1 text-lg text-white/75">Les chiffres sont faux et rien n'est gardé : si tu fermes la page, tout revient au départ.</p>
         </div>
+        {compteObligatoire ? (
+          <>
+            <h2 className="mb-1 mt-5 text-2xl font-bold tracking-tight">Crée ton vrai bar</h2>
+            <p className="text-lg text-white/70">Ton bar vit dans ton compte : tu retrouves tout, sur n'importe quel téléphone, et tu peux donner un accès à ton gérant ou à ton caissier. Une fois ton bar créé, la démo disparaît.</p>
+            <Bouton brille className="mt-4" onClick={() => onConnexion('creer')}>Créer mon bar</Bouton>
+            <Bouton variante="neutre" className="mt-2" onClick={() => onConnexion('connexion')}>J'ai déjà un compte</Bouton>
+          </>
+        ) : (
+          <>
         <h2 className="mb-1 mt-5 text-2xl font-bold tracking-tight">Utiliser BarPoint sans compte</h2>
         <p className="text-lg text-white/70">Tu pars de zéro : aucun serveur, aucun stock, aucune vente. Ta carte (boissons et plats) est là comme exemple : change les prix et les noms. Ensuite, <b>tout est gardé sur ce téléphone</b>, même si tu fermes la page ou si le téléphone s'éteint.</p>
         <Bouton brille className="mt-4" onClick={() => setFeuille('commencer')}>Créer mon bar sans compte</Bouton>
@@ -80,6 +91,8 @@ export default function Sauvegarde({ allerA }) {
         <TestStockage test={test} lancer={lancerTest} />
         <input ref={fichier} type="file" accept=".json,application/json" className="hidden" onChange={choisirFichier} aria-label="Choisir un fichier de sauvegarde" />
         <Bouton variante="neutre" className="mt-3" onClick={() => fichier.current?.click()}>J'ai déjà une copie : la restaurer</Bouton>
+          </>
+        )}
         {restaure && <Restaurer s={restaure} onFermer={() => setRestaure(null)} dispatch={dispatch} allerA={allerA} />}
       </div>
     )
@@ -154,7 +167,7 @@ export default function Sauvegarde({ allerA }) {
         )}
       </div>
 
-      {!enLigne && <Bouton variante="fantome" className="mt-4 text-[#ff7b7b]" onClick={() => setFeuille('demo')}>Tout effacer et revenir à la démo</Bouton>}
+      {!enLigne && !compteObligatoire && <Bouton variante="fantome" className="mt-4 text-[#ff7b7b]" onClick={() => setFeuille('demo')}>Tout effacer et revenir à la démo</Bouton>}
       {feuille === 'demo' && (
         <Feuille titre="Tout effacer ?" onFermer={() => setFeuille(null)}>
           <p className="text-lg text-white/75">Toutes les ventes, le stock, les serveurs et l'historique de {etat.nomBar} seront effacés de ce téléphone. {age === null ? 'Tu n’as fait aucune copie.' : ''}</p>

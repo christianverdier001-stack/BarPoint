@@ -64,3 +64,9 @@ Seul le promoteur (celui qui a créé le bar en ligne) voit la carte « Comptes 
 De droite à gauche : le bouton du menu (carré arrondi dont la moitié gauche est pleine), puis juste à sa gauche le bouton « Se déconnecter » (flèche qui sort d'une porte). Il demande confirmation, et prévient s'il reste des actions pas encore envoyées. Il n'existe pas en démo ni pour un bar gardé sur le téléphone sans compte.
 Dans Compte et synchronisation, le bouton de retour au bar du téléphone donne maintenant le nom de ce bar (ou « la démo » s'il n'y a pas de vrai bar sur le téléphone).
 Le bouton menu bascule : un premier toucher ouvre le menu, un deuxième le referme et revient à l'accueil.
+
+## Plus de bar sans compte, plus de démo après
+Dans l'app en ligne, un bar a toujours un compte. « Créer mon bar » (page d'accueil, ou Paramètres, Sauvegarde et copies, en démo) ouvre le formulaire e-mail, mot de passe, nom du bar. Il n'y a plus « Créer mon bar sans compte », ni « Plutôt sans compte », ni « La restaurer » en démo, ni « Tout effacer et revenir à la démo ».
+Après « Se déconnecter » d'un bar en ligne, il n'y a plus de porte « Ouvrir mon bar sans me connecter » : il faut se connecter. La copie reste sur le téléphone, les actions pas encore envoyées partent à la reconnexion.
+Seul un ancien bar gardé sur le téléphone sans compte garde sa porte « Ouvrir mon bar sans me connecter » (pour ne pas enfermer ses données).
+La démo n'est proposée qu'à quelqu'un qui n'a pas encore de bar. Pour tester sans compte, la version de l'app construite sans Supabase (les variables VITE_SUPABASE_URL et VITE_SUPABASE_KEY vides) garde l'ancien mode hors ligne.

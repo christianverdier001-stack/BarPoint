@@ -144,6 +144,23 @@ const attendre = async (f, ms = 20000, pas = 250) => { const t0 = Date.now(); fo
   await p.getByRole('dialog').getByRole('button', { name: 'Me déconnecter' }).click(); await p.waitForTimeout(1500)
   T('K6e Après déconnexion on retrouve la page d\'accueil « Tu es déconnecté »', (await p.getByTestId('landing').count()) === 1 && (await p.getByTestId('mot-deconnecte').count()) === 1, `landing=${await p.getByTestId('landing').count()} ${(await txt(p)).replace(/\n+/g, ' | ').slice(0, 140)}`)
 
+  T('K6f Après déconnexion d\'un bar en ligne, plus de porte « Ouvrir mon bar sans me connecter »', (await p.getByRole('button', { name: 'Ouvrir mon bar sans me connecter' }).count()) === 0)
+  await p.getByTestId('landing').getByRole('button', { name: 'Se connecter', exact: true }).first().click(); await p.waitForTimeout(500)
+  T('K6g Même sur l\'écran de connexion, aucune porte sans compte', (await p.getByRole('button', { name: 'Ouvrir mon bar sans me connecter' }).count()) === 0 && !/sans compte/i.test(await txt(p)))
+
+  // ---------- Plus de bar sans compte, et plus de démo après ----------
+  { const E = await nouveau(); const e = E.page
+    await e.goto(URL_APP); await e.waitForTimeout(800)
+    await e.getByRole('button', { name: /^Essayer la démo$/ }).last().click(); await e.waitForTimeout(500)
+    await e.getByRole('button', { name: 'Menu', exact: true }).click(); await e.waitForTimeout(300)
+    await e.getByText('Paramètres', { exact: true }).first().click(); await e.waitForTimeout(300)
+    await e.getByText('Sauvegarde et copies', { exact: true }).first().click(); await e.waitForTimeout(400)
+    const t = await txt(e)
+    T('K8a En démo, on ne peut pas créer de bar sans compte : « Créer mon bar » mène au compte', (await e.getByRole('button', { name: 'Créer mon bar sans compte' }).count()) === 0 && (await e.getByRole('button', { name: 'Créer mon bar', exact: true }).count()) === 1 && !/restaurer/i.test(t), t.replace(/\n+/g, ' | ').slice(0, 200))
+    await e.getByRole('button', { name: 'Créer mon bar', exact: true }).click(); await e.waitForTimeout(500)
+    T('K8b … et ouvre le formulaire de création de bar avec compte', (await e.locator('#creer-nom-bar').count()) === 1 && !/sans compte/i.test(await txt(e)))
+    await E.ctx.close() }
+
   await b.close()
   const ko = res.filter((r) => !r.ok).length
   console.log(`\nRÉSUMÉ ui-nuage-comptes : ${res.length - ko} OK / ${res.length}`)
