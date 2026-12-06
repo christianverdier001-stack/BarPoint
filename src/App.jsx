@@ -155,7 +155,7 @@ export default function App() {
                 </button>
               )}
               {nuage.session && (
-                <button aria-label="Se déconnecter" onClick={() => setConfirmSortie(true)} className="flex h-10 w-11 shrink-0 items-center justify-center rounded-[8px] border-[2.8px] border-[#ff4d4d] text-[#ff4d4d] active:scale-95">
+                <button aria-label="Se déconnecter" onClick={() => setConfirmSortie(true)} className="flex h-[33px] w-9 shrink-0 items-center justify-center rounded-[6.5px] border-[2.3px] border-[#ff4d4d] text-[#ff4d4d] active:scale-95 [&>svg]:h-5 [&>svg]:w-5">
                   <IconeSortie />
                 </button>
               )}
