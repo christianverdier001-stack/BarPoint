@@ -84,7 +84,8 @@ const faux = (reponses) => { const appels = []; const f = async (url, init) => {
   T('A11', 'Un GET sur /api/notifier est refusé (405)', '405', String(statut), statut === 405)
 }
 {
-  const sql = readFileSync(new URL('../supabase/migrations/20261209000000_notifications_push.sql', import.meta.url), 'utf8')
+  // la définition en vigueur de destinataires_push : celle de la DERNIÈRE migration qui la redéfinit
+  const sql = readFileSync(new URL('../supabase/migrations/20261210000000_notifications_push_paiements.sql', import.meta.url), 'utf8')
   const types = Object.keys(TYPES_NOTIF)
   const manque = types.filter((t) => !new RegExp(`when '${t}' then`).test(sql))
   T('A12', 'Chaque type de notification du domaine est connu de la base, avec le même droit', 'aucun type manquant', manque.join(',') || 'aucun', manque.length === 0)

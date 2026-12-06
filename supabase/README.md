@@ -11,6 +11,7 @@ Les fichiers de `migrations/` se jouent dans l'ordre de leur nom. Ils créent le
 | `20261206000000_droits_imprevus.sql` | les 2 gestes des imprévus du mois (`IMPREVU_AJOUTER`, `IMPREVU_ANNULER`). **Générée** aussi (dernier lot de `LOTS`) |
 | `20261207000000_droits_logo.sql` | le geste du logo du bar (`LOGO_BAR`). **Générée** aussi (dernier lot de `LOTS`) |
 | `20261209000000_notifications_push.sql` | notifications sur téléphone fermé : tables `appareil_push` et `notification_envoyee` + 4 fonctions (`enregistrer_appareil_push`, `retirer_appareil_push`, `destinataires_push`, `oublier_appareils_push`). Ne fait qu'**ajouter**. Voir `docs/notifications.md` |
+| `20261210000000_notifications_push_paiements.sql` | remplace `destinataires_push` pour connaître deux types de plus (`remise_serveur`, `paiement_momo`). Aucune table touchée |
 
 Ne jamais modifier une migration déjà jouée : en ajouter une nouvelle.
 

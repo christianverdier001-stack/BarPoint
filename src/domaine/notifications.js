@@ -15,7 +15,10 @@ export const TYPES_NOTIF = {
   depense_elevee: { droit: 'benefice', sensible: true },
   ecart_caisse: { droit: 'tiroir', sensible: true },
   invitation_acceptee: { droit: null, sensible: true },
+  remise_serveur: { droit: 'caisse', sensible: true },
+  paiement_momo: { droit: 'momo', sensible: true },
 }
+const OPERATEURS = { mtn: 'MTN MoMo', moov: 'Moov Money', celtiis: 'Celtiis Cash' }
 export const SEUIL_DEPENSE_DEFAUT = 20000
 
 // Ce type est-il pour cette personne ? (peut : la fonction des droits ; promoteur : tous les droits)
@@ -35,6 +38,8 @@ export function texteNotif(type, objet = '', montant = 0) {
     case 'depense_elevee': return { titre: `Dépense élevée : ${fcfa(montant)}`, detail: o || 'Une dépense a été notée.', vers: ['depenses'] }
     case 'ecart_caisse': return { titre: `Écart de caisse : ${fcfa(Math.abs(montant))}`, detail: montant < 0 ? 'Il manque de l’argent dans le tiroir.' : 'Il y a plus d’argent que prévu dans le tiroir.', vers: ['caissegerant'] }
     case 'invitation_acceptee': return { titre: `${o || 'Quelqu’un'} a rejoint ton bar`, detail: 'Son compte est ouvert avec les droits que tu as choisis.', vers: ['comptes'] }
+    case 'remise_serveur': return { titre: `${o || 'Un serveur'} a remis ${fcfa(montant)}`, detail: 'Remise en espèces enregistrée.', vers: ['equipe'] }
+    case 'paiement_momo': return { titre: `Paiement MoMo : ${fcfa(montant)}`, detail: o ? `${o}. À vérifier dans Mobile Money.` : 'À vérifier dans Mobile Money.', vers: ['momo'] }
     default: return null
   }
 }
@@ -72,6 +77,28 @@ export function detecter({ avant, apres, calcAvant, calcApres, seuilDepense = SE
   const noms = new Map((apres.produits || []).map((p) => [p.id, p.nom]))
   for (const [id, l] of Object.entries(apres.inventaire?.lignes || {})) {
     if (l.id !== ancien[id]?.id && l.ecart < 0) sorties.push(fait('ecart_stock', `ecart_stock:${l.id}`, noms.get(id) || '', -l.ecart))
+  }
+
+  // 5) un serveur vient de remettre ses espèces
+  const nomDe = new Map((apres.serveurs || []).map((x) => [x.id, x.nom]))
+  for (const [id, v] of Object.entries(apres.ventes || {})) {
+    const vues = new Set((avant.ventes?.[id]?.remises || []).map((r) => r.id || `${id}:${r.le}`))
+    for (const r of v.remises || []) {
+      const cle = r.id || `${id}:${r.le}`
+      if (!vues.has(cle) && !r.annulee && r.montant > 0) sorties.push(fait('remise_serveur', `remise:${cle}`, nomDe.get(id) || '', r.montant))
+    }
+  }
+
+  // 6) un paiement MoMo vient d'être enregistré (à vérifier)
+  const momoVus = new Set((avant.momo || []).map((m) => m.id))
+  for (const m of apres.momo || []) {
+    if (momoVus.has(m.id)) continue
+    const parts = (m.ticketParts || []).filter((x) => !x.annulee)
+    const montant = parts.reduce((t, x) => t + (x.montant || 0), 0)
+    if (!(montant > 0)) continue
+    const noms = [...new Set(parts.map((x) => nomDe.get(x.serveurId)).filter(Boolean))].join(', ')
+    const op = OPERATEURS[m.operateur] || 'MoMo'
+    sorties.push(fait('paiement_momo', `momo:${m.id}`, `${noms ? noms + ' · ' : ''}${op}`.slice(0, 60), montant))
   }
   return sorties
 }

@@ -10,7 +10,7 @@
 import { TYPES_NOTIF, texteNotif } from '../src/domaine/notifications.js'
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-const PAR_TYPE = { stock_bas: 'texte', ecart_stock: 'nombre', depense_elevee: 'nombre', ecart_caisse: 'nombre', invitation_acceptee: 'aucun' }
+const PAR_TYPE = { stock_bas: 'texte', ecart_stock: 'nombre', depense_elevee: 'nombre', ecart_caisse: 'nombre', invitation_acceptee: 'aucun', remise_serveur: 'nombre', paiement_momo: 'nombre' }
 const MAX_DESTINATAIRES = 100
 
 export function verifier(corps) {

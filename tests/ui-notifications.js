@@ -95,6 +95,14 @@ const graine = (() => {
   await p.getByRole('button', { name: 'Vider la liste' }).click(); await p.waitForTimeout(300)
   T('N-UI24 « Vider la liste » remet « Aucune notification »', await p.getByTestId('notifs-vide').count() === 1 && (await nbPoint()) === '0')
 
+  // ---------- Un serveur remet son argent ----------
+  await p.getByRole('navigation', { name: 'Menu principal' }).getByRole('button', { name: 'Équipe' }).click(); await p.waitForTimeout(400)
+  await p.getByRole('button', { name: /Jean/ }).first().click(); await p.waitForTimeout(400)
+  await p.getByText('Argent', { exact: true }).first().click(); await p.waitForTimeout(300)
+  await p.getByRole('button', { name: /A payé/ }).first().click(); await p.waitForTimeout(300)
+  await p.locator('#somme-recue').fill('2800'); await p.getByRole('button', { name: 'Valider' }).click(); await p.waitForTimeout(600)
+  T('N-UI30 Quand un serveur remet son argent, un bandeau « Jean a remis 2 800 FCFA » apparaît', await p.getByTestId('bandeau-notif').count() === 1 && /Jean a remis 2\s?800/.test((await p.getByTestId('bandeau-notif').innerText()).replace(/ | /g, ' ')), await p.getByTestId('bandeau-notif').innerText().catch(() => 'pas de bandeau'))
+
   // ---------- Lien profond (toucher une notification du téléphone) ----------
   await p.goto(URL_APP.replace('index.html', '') + '?aller=stock', { waitUntil: 'networkidle' }); await p.waitForTimeout(600)
   if (await p.getByRole('button', { name: /^(Passer|Essayer la démo)$/ }).count()) { await p.getByRole('button', { name: /^(Passer|Essayer la démo)$/ }).first().click(); await p.waitForTimeout(300) }
