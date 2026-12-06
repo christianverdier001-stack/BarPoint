@@ -62,7 +62,7 @@ export async function desactiverPush(eid) {
 // Une notification de test, affichée par ce téléphone lui-même : sert à vérifier que le système les montre bien.
 export async function testerPush() {
   const reg = await attendreSW()
-  await reg.showNotification('BarPoint', { body: 'Les notifications marchent sur ce téléphone.', icon: '/icon-192.png', badge: '/favicon-32.png', tag: 'test-barpoint', data: { vers: [] } })
+  await reg.showNotification('Notifications activées', { body: 'BarPoint pourra te prévenir sur ce téléphone, même fermé.', icon: '/icon-192.png', badge: '/favicon-32.png', tag: 'test-barpoint', data: { vers: [] } })
 }
 
 // ---- Prévenir les autres téléphones ----
