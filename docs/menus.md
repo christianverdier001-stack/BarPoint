@@ -59,3 +59,7 @@ Seul le promoteur (celui qui a créé le bar en ligne) voit la carte « Comptes 
 - Limite connue : les détails d'un produit (par exemple le prix d'achat) voyagent avec l'événement « produit modifié », qui lui n'est pas filtré. Ils sont masqués à l'écran mais pas protégés au niveau de la base.
 - L'e-mail d'invitation automatique n'existe pas encore : il faudrait une fonction Supabase déployée. Pour l'instant, c'est le code par WhatsApp.
 - Sur l'accueil, un petit badge sous « Bonjour/Bonsoir » rappelle le titre de la personne connectée : Promoteur, Gérant, Caissier, ou le nom du rôle choisi pour « Autre ». Rien en démo ni pour un bar gardé sur le téléphone.
+
+## En-tête du téléphone, quand on est connecté
+De droite à gauche : le bouton du menu (carré arrondi dont la moitié gauche est pleine), puis juste à sa gauche le bouton « Se déconnecter » (flèche qui sort d'une porte). Il demande confirmation, et prévient s'il reste des actions pas encore envoyées. Il n'existe pas en démo ni pour un bar gardé sur le téléphone sans compte.
+Dans Compte et synchronisation, le bouton de retour au bar du téléphone donne maintenant le nom de ce bar (ou « la démo » s'il n'y a pas de vrai bar sur le téléphone).

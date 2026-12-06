@@ -72,6 +72,7 @@ const attendre = async (f, ms = 20000, pas = 250) => { const t0 = Date.now(); fo
   await c.waitForTimeout(1500)
   const tc = await txt(c)
   T('K3a Le compte invité ouvre le bar du promoteur', tc.includes(nomBar), tc.replace(/\n+/g, ' | ').slice(0, 160))
+  await attendre(async () => /Caisse/.test(await c.getByRole('navigation', { name: 'Menu principal' }).innerText().catch(() => '')), 15000)
   const nav = (await c.getByRole('navigation', { name: 'Menu principal' }).innerText().catch(() => '')).replace(/\n+/g, ' ')
   T('K3a2 Le badge de l\'accueil dit « Caissier »', await attendre(async () => /^Caissier$/.test((await c.getByTestId('titre-connecte').innerText().catch(() => '')).trim()), 10000))
   T('K3b Le caissier n\'a pas l\'onglet Stock', !/Stock/.test(nav), nav)
@@ -121,6 +122,20 @@ const attendre = async (f, ms = 20000, pas = 250) => { const t0 = Date.now(); fo
   const retour = await verifC.from('operation').select('type').eq('etablissement_id', barId)
   T('K5e Rétabli : le compte relit le journal', (retour.data || []).length > 0)
   T('K5f Aucune erreur de script côté promoteur', p.erreurs.length === 0, p.erreurs.join(' | '))
+
+  // ---------- Bouton « Se déconnecter » à gauche du bouton menu ----------
+  await p.reload(); await p.waitForTimeout(1500)
+  const sortie = p.getByRole('button', { name: 'Se déconnecter', exact: true })
+  T('K6a Le bouton Se déconnecter est dans l\'en-tête quand on est connecté', (await sortie.count()) === 1)
+  { const a = await sortie.boundingBox(), m = await p.getByRole('button', { name: 'Menu', exact: true }).boundingBox(); T('K6b Il est juste à gauche du bouton menu', !!a && !!m && a.x < m.x && Math.abs(a.y - m.y) < 4 && m.x - (a.x + a.width) < 20, JSON.stringify({ a: a?.x, m: m?.x })) }
+  if (process.env.CAPTURE) await p.screenshot({ path: process.env.CAPTURE, clip: { x: 0, y: 0, width: 390, height: 140 } })
+  await sortie.click(); await p.waitForTimeout(400)
+  T('K6c Une confirmation s\'ouvre avant de déconnecter', /Tu seras déconnecté/.test(await txt(p)) || /pas encore été envoyée/.test(await txt(p)))
+  await clic(p, 'Annuler'); await p.waitForTimeout(300)
+  T('K6d Annuler garde la session', (await sortie.count()) === 1)
+  await sortie.click(); await p.waitForTimeout(300)
+  await p.getByRole('dialog').getByRole('button', { name: 'Me déconnecter' }).click(); await p.waitForTimeout(1500)
+  T('K6e Après déconnexion on retrouve la page d\'accueil « Tu es déconnecté »', (await p.getByTestId('landing').count()) === 1 && (await p.getByTestId('mot-deconnecte').count()) === 1, `landing=${await p.getByTestId('landing').count()} ${(await txt(p)).replace(/\n+/g, ' | ').slice(0, 140)}`)
 
   await b.close()
   const ko = res.filter((r) => !r.ok).length

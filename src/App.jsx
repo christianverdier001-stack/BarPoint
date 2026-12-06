@@ -24,14 +24,14 @@ import Historique from './screens/Historique.jsx'
 import Landing from './screens/Landing.jsx'
 import Connexion from './screens/Connexion.jsx'
 import { client } from './donnees/clientSupabase.js'
-import { effacerSortie, estSorti } from './deconnexion.js'
+import { effacerSortie, estSorti, marquerSortie } from './deconnexion.js'
 import { ecranAutorise } from './droitsEcrans.js'
 import Comptes from './screens/Comptes.jsx'
 import InstallerApp from './components/InstallerApp.jsx'
 import MiseAJour from './components/MiseAJour.jsx'
 import Offre from './screens/Offre.jsx'
 import Compte, { Pastille } from './screens/Compte.jsx'
-import { IconeAccueil, IconeCaisse, IconeServeurs, IconeStock, IconeSoir, IconeMenu, LogoHorizontal } from './components/ui.jsx'
+import { IconeAccueil, IconeCaisse, IconeServeurs, IconeStock, IconeSoir, IconeMenu, IconePanneau, IconeSortie, LogoHorizontal, Feuille, Bouton } from './components/ui.jsx'
 import { fcfa } from './utils'
 import { BAR } from './data'
 
@@ -96,6 +96,8 @@ export default function App() {
   // bar du nuage choisi mais ni compte connecté ni copie sur ce téléphone : on ne peut qu'ouvrir la session
   // déconnexion voulue (clic sur « Me déconnecter ») : la page d'accueil revient, puis l'écran de connexion tant qu'on n'est pas reconnecté
   const [sortiVu, setSortiVu] = useState(false)
+  const [confirmSortie, setConfirmSortie] = useState(false)
+  const deconnecter = async () => { marquerSortie(); setConfirmSortie(false); try { await client.auth.signOut() } catch { /* la session reste, l'écran Compte le dira */ } }
   // l'écran de connexion : null (fermé) | 'connexion' | 'creer' | 'nouveau-mdp' (après le lien reçu par e-mail)
   const [connexion, setConnexion] = useState(() => (typeof window !== 'undefined' && /type=recovery/.test(window.location.hash) ? 'nouveau-mdp' : null))
   const sorti = nuage.disponible && nuage.session === null && estSorti()
@@ -152,8 +154,13 @@ export default function App() {
                   Je veux ça
                 </button>
               )}
-              <button aria-label="Menu" onClick={() => allerA('menu')} className={`btn-verre flex h-10 w-10 items-center justify-center rounded-full active:scale-95 ${SOUS_MENU.includes(ecran) && nav.retour !== 'point' ? 'text-braise' : ''}`}>
-                <IconeMenu />
+              {nuage.session && (
+                <button aria-label="Se déconnecter" onClick={() => setConfirmSortie(true)} className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/15 bg-white/5 text-white/80 active:scale-95">
+                  <IconeSortie />
+                </button>
+              )}
+              <button aria-label="Menu" onClick={() => allerA('menu')} className={`flex h-10 w-10 items-center justify-center rounded-xl border active:scale-95 ${SOUS_MENU.includes(ecran) && nav.retour !== 'point' ? 'border-braise bg-braise/25 text-braise' : 'border-braise/45 bg-braise/10 text-braise'}`}>
+                <IconePanneau />
               </button>
             </div>
           </div>
@@ -253,6 +260,15 @@ export default function App() {
           </button>
         )}
 
+        {confirmSortie && (
+          <Feuille titre="Se déconnecter" onFermer={() => setConfirmSortie(false)}>
+            <p className="mb-3 text-lg font-semibold">
+              {nuage.sync?.nbEnAttente ? `${nuage.sync.nbEnAttente} action${nuage.sync.nbEnAttente > 1 ? 's' : ''} n’${nuage.sync.nbEnAttente > 1 ? 'ont' : 'a'} pas encore été envoyée${nuage.sync.nbEnAttente > 1 ? 's' : ''}. Elles restent sur ce téléphone et partiront quand tu te reconnectes à ce bar.` : 'Tu seras déconnecté(e). Tes données restent dans la base, tu les retrouves en te reconnectant.'}
+            </p>
+            <Bouton variante="alerte" onClick={deconnecter}>Me déconnecter</Bouton>
+            <Bouton variante="fantome" className="mt-2" onClick={() => setConfirmSortie(false)}>Annuler</Bouton>
+          </Feuille>
+        )}
         {etat.offre && <Offre />}
         {accueil && <Landing allerA={allerA} onConnexion={ouvrirConnexion} sortie={!etat.intro && sorti && (etat.reel || nuage.actif)} onQuitter={() => setSortiVu(true)} onSansCompte={sansCompte} />}
         {modeConnexion && <Connexion key={modeConnexion} mode={modeConnexion} allerA={allerA} onRetour={retourConnexion} onSansCompte={sorti ? sansCompte : null} onTermine={(vers) => { setConnexion(null); if (vers) allerA(vers) }} />}

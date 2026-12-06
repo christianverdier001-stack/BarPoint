@@ -5,6 +5,7 @@ import { raisonLisible } from '../donnees/depotSupabase.js'
 import { messageAuth } from '../auth.js'
 import { Retour, Bouton } from '../components/ui.jsx'
 import { marquerSortie } from '../deconnexion.js'
+import { depotLocal } from '../donnees/depotLocal.js'
 
 const heure = (t) => (t ? new Date(t).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '')
 
@@ -39,6 +40,8 @@ export default function Compte({ allerA, onConnexion }) {
   const { etat, nuage } = useStore()
   const { disponible, actif, bar, session, lecture, sync } = nuage
   const [occupe, setOccupe] = useState(false)
+  // Le bar gardé dans la mémoire du téléphone (pas en ligne) : on le nomme pour qu'on sache lequel on retrouve
+  const [nomLocal] = useState(() => { const l = depotLocal.charger(); return l?.etat?.reel ? (l.etat.nomBar || 'ton bar') : null })
   const [erreur, setErreur] = useState(null)
   const [bars, setBars] = useState(null)
   const [nomNouveau, setNomNouveau] = useState('')
@@ -100,7 +103,7 @@ export default function Compte({ allerA, onConnexion }) {
           )}
           <Bouton variante="neutre" disabled={occupe} onClick={() => { nuage.recaler() }}>Synchroniser maintenant</Bouton>
           {sync.refus.length > 0 && <Bouton variante="fantome" className="mt-2" onClick={() => nuage.effacerRefus()}>J’ai lu, effacer les refus</Bouton>}
-          <Bouton variante="fantome" className="mt-2" onClick={() => setConfirmer('local')}>Revenir au bar de ce téléphone (sans compte)</Bouton>
+          <Bouton variante="fantome" className="mt-2" onClick={() => setConfirmer('local')}>{nomLocal ? `Ouvrir « ${nomLocal} », le bar gardé sur ce téléphone (sans compte)` : 'Revenir à la démo de ce téléphone (sans compte)'}</Bouton>
         </section>
       )}
 
@@ -157,8 +160,8 @@ export default function Compte({ allerA, onConnexion }) {
             </>
           ) : (
             <>
-              <p className="mb-3 text-lg font-semibold">{sync.nbEnAttente ? `${sync.nbEnAttente} action${sync.nbEnAttente > 1 ? 's' : ''} attend${sync.nbEnAttente > 1 ? 'ent' : ''} d’être envoyée${sync.nbEnAttente > 1 ? 's' : ''} : elles resteront sur ce téléphone et ne partiront que si tu rouvres ce bar.` : 'Tu retrouves le bar noté sur ce téléphone. Le bar en ligne reste intact.'}</p>
-              <Bouton onClick={() => nuage.choisirBar(null)}>Revenir au bar du téléphone</Bouton>
+              <p className="mb-3 text-lg font-semibold">{sync.nbEnAttente ? `${sync.nbEnAttente} action${sync.nbEnAttente > 1 ? 's' : ''} attend${sync.nbEnAttente > 1 ? 'ent' : ''} d’être envoyée${sync.nbEnAttente > 1 ? 's' : ''} : elles resteront sur ce téléphone et ne partiront que si tu rouvres ce bar.` : nomLocal ? `Tu ouvres « ${nomLocal} », le bar gardé dans la mémoire de ce téléphone, sans compte. Le bar en ligne reste intact.` : 'Tu retrouves la démo de ce téléphone. Le bar en ligne reste intact.'}</p>
+              <Bouton onClick={() => nuage.choisirBar(null)}>{nomLocal ? `Ouvrir « ${nomLocal} »` : 'Revenir à la démo'}</Bouton>
             </>
           )}
           <Bouton variante="fantome" className="mt-2" onClick={() => setConfirmer(null)}>Annuler</Bouton>

@@ -235,6 +235,13 @@ export const IconeAccueil = () => (
 export const IconeMenu = () => (
   <svg {...ic}><path d="M4 7h16M4 12h16M4 17h16" /></svg>
 )
+// Le panneau latéral : un carré arrondi dont la moitié gauche est pleine (ouvre le menu)
+export const IconePanneau = () => (
+  <svg {...ic}><rect x="3" y="4" width="18" height="16" rx="3.5" /><path d="M6.5 4H11v16H6.5A3.5 3.5 0 0 1 3 16.5v-9A3.5 3.5 0 0 1 6.5 4z" fill="currentColor" stroke="none" /></svg>
+)
+export const IconeSortie = () => (
+  <svg {...ic}><path d="M10 4H6.5A2.5 2.5 0 0 0 4 6.5v11A2.5 2.5 0 0 0 6.5 20H10" /><path d="M16 8l4 4-4 4M20 12H9" /></svg>
+)
 export const IconeStock = () => (
   <svg {...ic}><path d="M21 8 12 3 3 8v8l9 5 9-5z" /><path d="m3 8 9 5 9-5M12 13v8" /></svg>
 )
