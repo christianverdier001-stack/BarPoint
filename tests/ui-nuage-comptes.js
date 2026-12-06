@@ -35,6 +35,8 @@ const attendre = async (f, ms = 20000, pas = 250) => { const t0 = Date.now(); fo
   await p.waitForTimeout(1000)
   T('K1 Le promoteur a son bar ouvert', (await txt(p)).includes(nomBar))
 
+  T('K1a Le badge de l\'accueil dit « Promoteur »', await attendre(async () => /^Promoteur$/.test((await p.getByTestId('titre-connecte').innerText().catch(() => '')).trim()), 10000))
+
   // un geste normal (équipe) et un geste sensible (dépense) côté promoteur
   await p.getByRole('navigation', { name: 'Menu principal' }).getByRole('button', { name: 'Équipe' }).click(); await p.waitForTimeout(300)
   await clic(p, '+ Ajouter un serveur'); await p.locator('#nom-serveur').fill('Fatou'); await clic(p, 'Ajouter', { exact: true })
@@ -71,6 +73,7 @@ const attendre = async (f, ms = 20000, pas = 250) => { const t0 = Date.now(); fo
   const tc = await txt(c)
   T('K3a Le compte invité ouvre le bar du promoteur', tc.includes(nomBar), tc.replace(/\n+/g, ' | ').slice(0, 160))
   const nav = (await c.getByRole('navigation', { name: 'Menu principal' }).innerText().catch(() => '')).replace(/\n+/g, ' ')
+  T('K3a2 Le badge de l\'accueil dit « Caissier »', await attendre(async () => /^Caissier$/.test((await c.getByTestId('titre-connecte').innerText().catch(() => '')).trim()), 10000))
   T('K3b Le caissier n\'a pas l\'onglet Stock', !/Stock/.test(nav), nav)
   T('K3c Il garde la caisse', /Caisse/.test(nav), nav)
   T('K3d L\'accueil n\'affiche ni bénéfice ni dépenses', !/Bénéfice/i.test(tc) && !/Dépenses/.test(tc), tc.replace(/\n+/g, ' | ').slice(0, 200))

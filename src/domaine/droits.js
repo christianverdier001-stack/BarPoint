@@ -83,7 +83,6 @@ export const DROITS_SECRETS = DROITS.filter((d) => d.secret).map((d) => d.cle)
 export const ROLES_UTILISATEUR = [
   { libelle: 'Gérant', droits: CLES_DROITS.filter((c) => c !== 'parametres' && c !== 'personnel' && c !== 'charges') },
   { libelle: 'Caissier', droits: ['caisse', 'ardoise', 'momo', 'point'] },
-  { libelle: 'Magasinier', droits: ['stock', 'fournisseurs'] },
   { libelle: 'Autre', droits: ['caisse'] },
 ]
 

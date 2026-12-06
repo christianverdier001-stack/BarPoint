@@ -51,10 +51,11 @@ Mot de passe oublié : l'e-mail de Supabase renvoie vers l'app, qui demande le n
 ## Comptes utilisateurs
 
 Seul le promoteur (celui qui a créé le bar en ligne) voit la carte « Comptes utilisateurs » dans Paramètres. Les serveurs n'ont pas de compte : ils n'utilisent pas l'app. Les comptes sont pour le gérant, le caissier, le magasinier, un comptable, etc.
-- « + Nouveau compte » : nom, rôle (Gérant, Caissier, Magasinier, Autre), e-mail et téléphone facultatifs, « Personnaliser les droits d'accès » (cases à cocher). « Créer l'invitation » donne un code de 12 caractères, valable 7 jours, qui ne sert qu'une fois. On l'envoie par WhatsApp (lien prêt) ou on copie le message.
+- « + Nouveau compte » : nom, rôle (Gérant, Caissier, Autre), e-mail et téléphone facultatifs, « Personnaliser les droits d'accès » (cases à cocher). « Créer l'invitation » donne un code de 12 caractères, valable 7 jours, qui ne sert qu'une fois. On l'envoie par WhatsApp (lien prêt) ou on copie le message.
 - La personne ouvre l'app, « Se connecter », « J'ai un code d'invitation », écrit le code, son e-mail et son mot de passe, « Rejoindre le bar ». Elle n'a jamais accès à plus que ce que le promoteur a coché.
 - Toucher un compte : changer le rôle et les droits, « Suspendre l'accès » (plus rien ne se lit ni ne s'écrit, rien n'est effacé) ou « Rétablir l'accès ». Une invitation en attente peut être renvoyée ou annulée.
 - Droits normaux : Caisse, Équipe, Stock, Ardoise, Mobile Money, Point du soir, Carte et promotions, Paramètres.
 - Droits sensibles (jamais donnés par défaut sauf au Gérant pour certains) : Bénéfice, rapports et dépenses ; Caisse du gérant (tiroir) ; Fournisseurs ; Personnel et salaires ; Charges du mois. Sans le droit, l'écran est caché, la base refuse l'écriture, et les lignes du journal correspondantes ne sont pas envoyées à ce compte.
 - Limite connue : les détails d'un produit (par exemple le prix d'achat) voyagent avec l'événement « produit modifié », qui lui n'est pas filtré. Ils sont masqués à l'écran mais pas protégés au niveau de la base.
 - L'e-mail d'invitation automatique n'existe pas encore : il faudrait une fonction Supabase déployée. Pour l'instant, c'est le code par WhatsApp.
+- Sur l'accueil, un petit badge sous « Bonjour/Bonsoir » rappelle le titre de la personne connectée : Promoteur, Gérant, Caissier, ou le nom du rôle choisi pour « Autre ». Rien en démo ni pour un bar gardé sur le téléphone.
