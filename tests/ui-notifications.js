@@ -103,6 +103,15 @@ const graine = (() => {
   await p.locator('#somme-recue').fill('2800'); await p.getByRole('button', { name: 'Valider' }).click(); await p.waitForTimeout(600)
   T('N-UI30 Quand un serveur remet son argent, un bandeau « Jean a remis 2 800 FCFA » apparaît', await p.getByTestId('bandeau-notif').count() === 1 && /Jean a remis 2\s?800/.test((await p.getByTestId('bandeau-notif').innerText()).replace(/ | /g, ' ')), await p.getByTestId('bandeau-notif').innerText().catch(() => 'pas de bandeau'))
 
+  // ---------- Encaisser la prise d'un serveur = il remet l'argent ----------
+  await p.getByRole('navigation', { name: 'Menu principal' }).getByRole('button', { name: 'Caisse' }).click(); await p.waitForTimeout(400)
+  await p.locator('[role=tab], button').filter({ hasText: /^À encaisser/ }).first().click(); await p.waitForTimeout(400)
+  await p.getByText('Mariam', { exact: true }).first().click(); await p.waitForTimeout(400)
+  await p.getByText(/^Encaisser/).first().click(); await p.waitForTimeout(400)
+  await p.getByRole('button', { name: /^Encaisser [\d ]/ }).first().click(); await p.waitForTimeout(600)
+  const bMariam = p.getByTestId('bandeau-notif').filter({ hasText: 'Mariam a payé' })
+  T('N-UI31 Encaisser en espèces la prise de Mariam : « Mariam a payé 700 FCFA », avec sa table', await bMariam.count() === 1 && /700/.test((await bMariam.innerText()).replace(/ | /g, ' ')) && /Table 4/.test(await bMariam.innerText()), await bMariam.innerText().catch(() => 'pas de bandeau'))
+
   // ---------- Lien profond (toucher une notification du téléphone) ----------
   await p.goto(URL_APP.replace('index.html', '') + '?aller=stock', { waitUntil: 'networkidle' }); await p.waitForTimeout(600)
   if (await p.getByRole('button', { name: /^(Passer|Essayer la démo)$/ }).count()) { await p.getByRole('button', { name: /^(Passer|Essayer la démo)$/ }).first().click(); await p.waitForTimeout(300) }

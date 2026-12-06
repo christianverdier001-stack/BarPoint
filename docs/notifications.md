@@ -13,8 +13,8 @@ Deux niveaux, qui marchent ensemble.
 | Écart de stock | un comptage trouve moins de bouteilles que prévu | Stock |
 | Dépense élevée | une dépense non annulée atteint le seuil (20 000 FCFA au départ, réglable dans Menu > Notifications, « Jamais » possible) | Bénéfice, rapports et dépenses |
 | Écart de caisse | le tiroir est compté et le total ne tombe pas juste | Caisse du gérant (tiroir) |
-| Remise d'un serveur | un serveur remet son argent en espèces (bouton « A payé », hors annulation) | Caisse |
-| Paiement MoMo | un paiement Mobile Money est enregistré sur une vente (à vérifier ensuite dans Mobile Money) | Mobile Money |
+| Un serveur a payé | tu encaisses la prise d'un serveur en espèces ou en MoMo (« Encaisser »). C'est le moment où il te remet l'argent. Pas pour l'ardoise. Une table payée d'un coup = une seule notification | Caisse |
+| Remise d'un serveur | un serveur remet le reste de son argent (bouton « A payé », hors annulation) | Caisse |
 | Invitation acceptée | quelqu'un rejoint le bar avec son code | promoteur seulement |
 
 Le promoteur reçoit tout. Les droits sont les mêmes que pour les écrans : sans le droit, on ne voit ni la notification dans la liste, ni le push.
@@ -22,7 +22,7 @@ Le seuil de dépense est le même pour tout le bar (réglage gardé dans le jour
 
 ## Règles de bon sens
 
-- Une vente payée en espèces ne notifie pas : seule la remise du serveur le fait. Vérifier ensuite un paiement MoMo ne renotifie pas.
+- Les serveurs n'ont pas l'app : l'app ne sait qu'un client a payé que lorsque le caissier encaisse la prise. C'est donc l'encaissement qui prévient. Prendre une commande ne prévient pas, mettre une prise sur l'ardoise non plus, et vérifier ensuite un paiement MoMo ne renotifie pas.
 - Une notification naît d'un **changement** (avant / après), jamais de l'état tout seul. Un bar qui s'ouvre avec un stock déjà bas ne sonne pas : c'est déjà dans « À traiter » sur l'accueil.
 - À l'ouverture et après une longue absence (plus de 15 minutes), l'app se remet à jour sans rien déclencher.
 - La même nouvelle (même clé) n'apparaît qu'une fois par période de 12 heures, dans la liste comme sur le téléphone.

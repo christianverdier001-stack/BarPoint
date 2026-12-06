@@ -73,8 +73,8 @@ export default function Notifications({ allerA }) {
     peut('stock') && ['Écart de stock', 'Un comptage donne moins que le stock noté.'],
     peut('benefice') && ['Dépense élevée', seuil > 0 ? `Une dépense d’au moins ${fcfa(seuil)} est notée.` : 'Désactivée.'],
     peut('tiroir') && ['Écart de caisse', 'Le tiroir compté ne tombe pas juste.'],
-    peut('caisse') && ['Remise d’un serveur', 'Un serveur remet son argent en espèces.'],
-    peut('momo') && ['Paiement MoMo', 'Un paiement MoMo est enregistré, à vérifier.'],
+    peut('caisse') && ['Un serveur a payé', 'Tu encaisses la prise d’un serveur (espèces ou MoMo).'],
+    peut('caisse') && ['Remise d’un serveur', 'Un serveur remet le reste de son argent (« A payé »).'],
     promoteur && ['Nouveau compte', 'Quelqu’un accepte ton invitation.'],
   ].filter(Boolean)
   return (

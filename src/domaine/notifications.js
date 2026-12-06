@@ -16,9 +16,8 @@ export const TYPES_NOTIF = {
   ecart_caisse: { droit: 'tiroir', sensible: true },
   invitation_acceptee: { droit: null, sensible: true },
   remise_serveur: { droit: 'caisse', sensible: true },
-  paiement_momo: { droit: 'momo', sensible: true },
+  paiement_serveur: { droit: 'caisse', sensible: true },
 }
-const OPERATEURS = { mtn: 'MTN MoMo', moov: 'Moov Money', celtiis: 'Celtiis Cash' }
 export const SEUIL_DEPENSE_DEFAUT = 20000
 
 // Ce type est-il pour cette personne ? (peut : la fonction des droits ; promoteur : tous les droits)
@@ -39,7 +38,13 @@ export function texteNotif(type, objet = '', montant = 0) {
     case 'ecart_caisse': return { titre: `Écart de caisse : ${fcfa(Math.abs(montant))}`, detail: montant < 0 ? 'Il manque de l’argent dans le tiroir.' : 'Il y a plus d’argent que prévu dans le tiroir.', vers: ['caissegerant'] }
     case 'invitation_acceptee': return { titre: `${o || 'Quelqu’un'} a rejoint ton bar`, detail: 'Son compte est ouvert avec les droits que tu as choisis.', vers: ['comptes'] }
     case 'remise_serveur': return { titre: `${o || 'Un serveur'} a remis ${fcfa(montant)}`, detail: 'Remise en espèces enregistrée.', vers: ['equipe'] }
-    case 'paiement_momo': return { titre: `Paiement MoMo : ${fcfa(montant)}`, detail: o ? `${o}. À vérifier dans Mobile Money.` : 'À vérifier dans Mobile Money.', vers: ['momo'] }
+    case 'paiement_serveur': {
+      // objet : « nom|moyen|table » (le serveur ne reçoit que du texte court, le message est fabriqué ici)
+      const [nom, moyen = '', table = ''] = String(objet || '').split('|')
+      const especes = !moyen || /^esp/i.test(moyen)
+      const suite = especes ? 'Espèces remises au caissier.' : `${moyen}. À vérifier dans Mobile Money.`
+      return { titre: `${nom || 'Un serveur'} a payé ${fcfa(montant)}`, detail: table ? `${table} · ${suite}` : suite, vers: [especes ? 'equipe' : 'momo'] }
+    }
     default: return null
   }
 }
@@ -89,16 +94,19 @@ export function detecter({ avant, apres, calcAvant, calcApres, seuilDepense = SE
     }
   }
 
-  // 6) un paiement MoMo vient d'être enregistré (à vérifier)
-  const momoVus = new Set((avant.momo || []).map((m) => m.id))
-  for (const m of apres.momo || []) {
-    if (momoVus.has(m.id)) continue
-    const parts = (m.ticketParts || []).filter((x) => !x.annulee)
-    const montant = parts.reduce((t, x) => t + (x.montant || 0), 0)
-    if (!(montant > 0)) continue
-    const noms = [...new Set(parts.map((x) => nomDe.get(x.serveurId)).filter(Boolean))].join(', ')
-    const op = OPERATEURS[m.operateur] || 'MoMo'
-    sorties.push(fait('paiement_momo', `momo:${m.id}`, `${noms ? noms + ' · ' : ''}${op}`.slice(0, 60), montant))
+  // 6) une prise vient d'être encaissée (espèces ou MoMo) : c'est le moment où le serveur remet l'argent au caissier. Pas l'ardoise.
+  const dejaPayees = new Set((avant.journal || []).filter((c) => c.statut === 'payee').map((c) => c.id))
+  const groupes = new Map()
+  for (const c of apres.journal || []) {
+    if (c.statut !== 'payee' || dejaPayees.has(c.id) || !c.paiement || c.paiement === 'Ardoise' || !(c.total > 0)) continue
+    const k = `${c.serveurId}|${c.paiement}|${c.lePaiement}` // un même paiement de plusieurs prises d'une table = une seule notification
+    const g = groupes.get(k) || { serveurId: c.serveurId, serveur: c.serveur, moyen: c.paiement, premier: c.id, total: 0, tables: new Set() }
+    g.total += c.total; if (c.table) g.tables.add(c.table); groupes.set(k, g)
+  }
+  for (const g of groupes.values()) {
+    const nom = (nomDe.get(g.serveurId) || g.serveur || '').replace(/\|/g, ' ')
+    const table = [...g.tables].join(', ').replace(/\|/g, ' ').slice(0, 20)
+    sorties.push(fait('paiement_serveur', `paiement:${g.premier}`, `${nom}|${g.moyen}|${table}`.slice(0, 60), g.total))
   }
   return sorties
 }

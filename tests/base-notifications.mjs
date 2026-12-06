@@ -54,10 +54,10 @@ const noms = (r) => (r.rows || []).map((x) => x.endpoint.split('/').pop().split(
   T('W2e', 'Écart de stock : le gérant (droit stock), pas le caissier', 'G', noms(ecs), noms(ecs) === 'G')
   const rem = await dest(P, bar, 'remise_serveur', 'remise:1')
   T('W2f', 'Remise d\'un serveur signalée par le promoteur : le gérant et le caissier (droit caisse)', 'C,G', noms(rem), noms(rem) === 'C,G')
-  const mo1 = await dest(G, bar, 'paiement_momo', 'momo:1')
-  T('W2g', 'Paiement MoMo signalé par le gérant : le promoteur et le caissier (droit momo)', 'C,P', noms(mo1), noms(mo1) === 'C,P')
-  const mo2 = await dest(P, bar, 'paiement_momo', 'momo:2')
-  T('W2h', 'Paiement MoMo signalé par le promoteur : le caissier seulement (le gérant n\'a pas le droit momo)', 'C', noms(mo2), noms(mo2) === 'C')
+  const pa1 = await dest(P, bar, 'paiement_serveur', 'paiement:1')
+  T('W2g', 'Prise encaissée, signalée par le promoteur : le gérant et le caissier (droit caisse)', 'C,G', noms(pa1), noms(pa1) === 'C,G')
+  const pa2 = await dest(C, bar, 'paiement_serveur', 'paiement:2')
+  T('W2h', 'Prise encaissée, signalée par le caissier : le gérant et le promoteur, pas lui-même', 'G,P', noms(pa2), noms(pa2) === 'G,P')
 }
 
 // ---------- Pas de doublon ----------
