@@ -355,6 +355,10 @@ const payer = (e, who, lignes, pay = 'especes', extra = {}) => { e = prise(e, wh
   const gardes = new Set([...M.SERVEUR_PEUT, ...M.GERANT_SEUL])
   const horsGardes = [...M.GELEES, ...M.GEL_TOTAL, ...Object.keys(M.GEL_TIROIR)].filter((g) => !gardes.has(g))
   T('T16b', 'Tout geste gelé après clôture est un geste gardé dans le journal', 'aucun geste gelé qui reste local', `hors journal=[${horsGardes}]`, horsGardes.length === 0)
+  const sansDroit = [...gardes].filter((g) => !M.DROIT_DU_GESTE[g]), droitInconnu = Object.entries(M.DROIT_DU_GESTE).filter(([, d]) => !M.CLES_DROITS.includes(d)).map(([g]) => g), droitSurLocal = Object.keys(M.DROIT_DU_GESTE).filter((g) => !gardes.has(g))
+  T('T16e', 'Chaque geste gardé a un droit connu (comptes utilisateurs), et aucun geste local n\u2019en a', 'rien de non classé', `sans droit=[${sansDroit}] droit inconnu=[${droitInconnu}] sur un geste local=[${droitSurLocal}]`, sansDroit.length === 0 && droitInconnu.length === 0 && droitSurLocal.length === 0)
+  T('T16f', 'Les droits « secrets » sont ceux du bénéfice, du tiroir, des fournisseurs, du personnel et des charges', '5 droits secrets', M.DROITS_SECRETS.join(','), M.DROITS_SECRETS.length === 5 && ['benefice', 'tiroir', 'fournisseurs', 'personnel', 'charges'].every((d) => M.DROITS_SECRETS.includes(d)))
+  T('T16g', 'Les rôles proposés ne contiennent que des droits connus ; le caissier n\u2019a aucun droit secret', 'rôles valides', JSON.stringify(M.ROLES_UTILISATEUR.map((r) => r.libelle)), M.ROLES_UTILISATEUR.every((r) => r.droits.every((d) => M.CLES_DROITS.includes(d))) && !M.ROLES_UTILISATEUR.find((r) => r.libelle === 'Caissier').droits.some((d) => M.DROITS_SECRETS.includes(d)))
   // prise autonome = même résultat que la prise par l'écran
   let a1 = run(bar(), { type: 'AJOUTER_CASIERS', id: 'beninoise', casiers: 2 })
   const jid = sid(a1, 'Jean')

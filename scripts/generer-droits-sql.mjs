@@ -4,7 +4,7 @@
 // UNE MIGRATION DÉJÀ JOUÉE NE SE RÉÉCRIT JAMAIS. Les gestes ajoutés plus tard vont donc dans un NOUVEAU fichier : ajouter un lot ci-dessous
 // (un nom de fichier daté + la liste de ses gestes). Le premier lot reçoit tous les gestes que les autres lots ne réclament pas.
 import { readFileSync, writeFileSync } from 'node:fs'
-import { LOCAUX, SERVEUR_PEUT, GERANT_SEUL, GELEES, GEL_TOTAL, GEL_TIROIR, TOUS_LES_GESTES } from '../src/domaine/droits.js'
+import { LOCAUX, SERVEUR_PEUT, GERANT_SEUL, GELEES, GEL_TOTAL, GEL_TIROIR, TOUS_LES_GESTES, DROIT_DU_GESTE, DROITS_SECRETS, CLES_DROITS } from '../src/domaine/droits.js'
 
 const LOTS = [
   { fichier: '20261203000100_droits.sql', gestes: null },
@@ -51,5 +51,36 @@ for (const lot of LOTS) {
     writeFileSync(sortie, sql)
     console.log(`écrit : ${lot.fichier} (${gestes.length} gestes)`)
   }
+}
+
+// ---- Le droit de chaque geste (comptes utilisateurs) : un fichier à part, qui met à jour la colonne « droit » ----
+// Un geste ajouté plus tard : le mettre dans DROIT_DU_GESTE, puis ajouter un fichier daté dans DROITS_PAR_GESTE ci-dessous.
+const DROITS_PAR_GESTE = [{ fichier: '20261208000100_droits_par_geste.sql', gestes: null }]
+const dejaDroit = new Set(DROITS_PAR_GESTE.flatMap((l) => l.gestes || []))
+for (const lot of DROITS_PAR_GESTE) {
+  const gestes = (lot.gestes || tous.filter((t) => !dejaDroit.has(t))).filter((t) => tous.includes(t))
+  const manque = gestes.filter((t) => !DROIT_DU_GESTE[t])
+  if (manque.length) { console.error(`ÉCHEC : geste sans droit dans DROIT_DU_GESTE : ${manque.join(', ')}`); process.exit(1) }
+  const sql = `-- GÉNÉRÉ par scripts/generer-droits-sql.mjs à partir de src/domaine/droits.js (DROIT_DU_GESTE, DROITS_SECRETS).
+-- NE PAS MODIFIER À LA MAIN : changez droits.js, puis relancez « npm run base:generer ».
+-- droit  : la clé du droit qu'un compte utilisateur doit avoir pour écrire ce geste (le promoteur les a tous).
+-- secret : les lignes de ce geste ne sont pas envoyées aux comptes qui n'ont pas ce droit.
+
+update public.type_operation as t set droit = v.droit, secret = v.secret
+from (values
+${gestes.map((g) => `  (${lit(g)}, ${lit(DROIT_DU_GESTE[g])}, ${DROITS_SECRETS.includes(DROIT_DU_GESTE[g])})`).join(',\n')}
+) as v (type, droit, secret)
+where t.type = v.type;
+
+insert into public.droit_connu (cle) values
+${CLES_DROITS.map((c) => `  (${lit(c)})`).join(',\n')}
+on conflict (cle) do nothing;
+`
+  const sortie = new URL(`../supabase/migrations/${lot.fichier}`, import.meta.url)
+  if (process.argv.includes('--verifier')) {
+    let actuel = ''
+    try { actuel = readFileSync(sortie, 'utf8') } catch { /* absent */ }
+    if (actuel !== sql) { console.error(`ÉCHEC : ${lot.fichier} n’est plus à jour (lance npm run base:generer).`); ok = false } else console.log(`OK : ${lot.fichier} est à jour (${gestes.length} gestes)`)
+  } else { writeFileSync(sortie, sql); console.log(`écrit : ${lot.fichier} (${gestes.length} gestes)`) }
 }
 if (!ok) process.exit(1)

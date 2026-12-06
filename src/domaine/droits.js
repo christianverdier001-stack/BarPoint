@@ -54,3 +54,54 @@ export const estGarde = (type) => !LOCAUX.has(type)
 export const peutServeur = (type) => SERVEUR_PEUT.has(type)
 // Tous les gestes classés (gardés ou locaux)
 export const TOUS_LES_GESTES = [...LOCAUX, ...SERVEUR_PEUT, ...GERANT_SEUL]
+
+// ======================================================================================================
+// COMPTES UTILISATEURS : ce qu'un compte invité (caissier, gérant adjoint...) a le droit de voir et de faire.
+// Le promoteur (celui qui a créé le bar) a tous les droits, toujours. Les serveurs n'ont pas de compte.
+// ======================================================================================================
+// Chaque droit : clé (gardée en base), libellé (affiché), et s'il est « secret » : les lignes du journal qui en relèvent
+// ne sont PAS envoyées aux comptes qui n'ont pas ce droit (la base les retient, ce n'est pas qu'un écran caché).
+export const DROITS = [
+  { cle: 'caisse', nom: 'Prises, commandes et encaissements', secret: false },
+  { cle: 'equipe', nom: 'Équipe (ajouter des serveurs)', secret: false },
+  { cle: 'stock', nom: 'Stock, casiers et commandes de stock', secret: false },
+  { cle: 'ardoise', nom: 'Ardoise (clients à crédit)', secret: false },
+  { cle: 'momo', nom: 'Mobile Money', secret: false },
+  { cle: 'point', nom: 'Point du soir et clôture', secret: false },
+  { cle: 'carte', nom: 'Carte, prix et promotions', secret: false },
+  { cle: 'parametres', nom: 'Paramètres du bar', secret: false },
+  { cle: 'rapports', nom: 'Rapports', secret: false },
+  { cle: 'benefice', nom: 'Bénéfice, dépenses et prix d’achat', secret: true },
+  { cle: 'tiroir', nom: 'Caisse du tiroir (fond, mouvements, comptage)', secret: true },
+  { cle: 'fournisseurs', nom: 'Fournisseurs et factures', secret: true },
+  { cle: 'personnel', nom: 'Personnel et salaires', secret: true },
+  { cle: 'charges', nom: 'Charges du mois (loyer, électricité...)', secret: true },
+]
+export const CLES_DROITS = DROITS.map((d) => d.cle)
+export const DROITS_SECRETS = DROITS.filter((d) => d.secret).map((d) => d.cle)
+
+// Les rôles proposés : un point de départ, que le promoteur peut ajuster case par case.
+export const ROLES_UTILISATEUR = [
+  { libelle: 'Gérant', droits: CLES_DROITS.filter((c) => c !== 'parametres' && c !== 'personnel' && c !== 'charges') },
+  { libelle: 'Caissier', droits: ['caisse', 'ardoise', 'momo', 'point'] },
+  { libelle: 'Magasinier', droits: ['stock', 'fournisseurs'] },
+  { libelle: 'Autre', droits: ['caisse'] },
+]
+
+// Quel droit faut-il pour écrire chaque geste gardé dans le journal ? (chaque geste gardé doit y figurer : test T16)
+export const DROIT_DU_GESTE = {
+  PRISE: 'caisse', ENCAISSER_COMMANDE: 'caisse', ENCAISSER_TABLE: 'caisse', RETOUR_COMMANDE: 'caisse', ORDER_TABLE: 'caisse',
+  ANNULER_COMMANDE: 'caisse', ANNULER_VENTE: 'caisse', REMISE: 'caisse', ANNULER_REMISE: 'caisse',
+  AJOUTER_SERVEUR: 'equipe',
+  AJOUTER_CASIERS: 'stock', COMMANDE_ENREGISTRER: 'stock', COMMANDE_RECUE: 'stock', COMMANDE_ANNULER: 'stock', STOCK_COMPTER: 'stock', STOCK_ECART_REGLER: 'stock', ECART_IGNORER: 'stock',
+  CLIENT_SAUVER: 'ardoise', CLIENT_SUPPRIMER: 'ardoise', ARDOISE_DETTE: 'ardoise', ARDOISE_PAYER: 'ardoise', ARDOISE_ANNULER: 'ardoise', ARDOISE_AVOIR_SOLDER: 'ardoise',
+  MOMO_STATUT: 'momo', MOMO_CONTROLE: 'momo',
+  FIN_SERVICE: 'point', ROUVRIR_SERVICE: 'point', CLOTURER: 'point', CORRECTION_OUVRIR: 'point', CORRECTION_FERMER: 'point', NOUVELLE_JOURNEE: 'point',
+  PRODUIT_SAUVER: 'carte', PRODUIT_ACTIF: 'carte', PROMO_SAUVER: 'carte', PROMO_ACTIF: 'carte', PROMO_SUPPRIMER: 'carte',
+  REGLAGE: 'parametres', MOYEN: 'parametres', NOM_BAR: 'parametres', LOGO_BAR: 'parametres',
+  AJOUTER_DEPENSE: 'benefice', SUPPRIMER_DEPENSE: 'benefice',
+  CAISSE_FOND: 'tiroir', CAISSE_MOUVEMENT: 'tiroir', CAISSE_ANNULER: 'tiroir', CAISSE_COMPTER: 'tiroir',
+  FOURNISSEUR_SAUVER: 'fournisseurs', FOURNISSEUR_SUPPRIMER: 'fournisseurs', FACTURE_AJOUTER: 'fournisseurs', FACTURE_PAYER: 'fournisseurs',
+  PRESENCE: 'personnel', SALAIRE: 'personnel', PERSONNEL_MVT: 'personnel', PERSONNEL_ANNULER: 'personnel', PERSONNEL_RAZ: 'personnel',
+  CHARGE_SAUVER: 'charges', CHARGE_SUPPRIMER: 'charges', CHARGE_PAYER: 'charges', CHARGE_ANNULER_PAIEMENT: 'charges', IMPREVU_AJOUTER: 'charges', IMPREVU_ANNULER: 'charges',
+}
