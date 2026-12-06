@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useStore } from './store.jsx'
+import { useStore, useDroits } from './store.jsx'
 import { useEcranPC } from './ecranLarge.js'
 import Accueil from './screens/Accueil.jsx'
 import Caisse from './screens/Caisse.jsx'
@@ -25,6 +25,8 @@ import Landing from './screens/Landing.jsx'
 import Connexion from './screens/Connexion.jsx'
 import { client } from './donnees/clientSupabase.js'
 import { effacerSortie, estSorti } from './deconnexion.js'
+import { ecranAutorise } from './droitsEcrans.js'
+import Comptes from './screens/Comptes.jsx'
 import InstallerApp from './components/InstallerApp.jsx'
 import MiseAJour from './components/MiseAJour.jsx'
 import Offre from './screens/Offre.jsx'
@@ -44,7 +46,7 @@ const ONGLETS = [
 const PARENT = { serveur: 'equipe', depenses: 'point' }
 // Paramètres et ses pages : Paramètres reste allumé dans le menu de gauche
 const PARAMETRES = ['reglages', 'sauvegarde', 'compte']
-const SOUS_MENU = ['menu', 'produits', 'promotions', 'rapports', 'reglages', 'caissegerant', 'momo', 'fournisseurs', 'personnel', 'ardoise', 'sauvegarde', 'historique', 'compte', 'charges']
+const SOUS_MENU = ['comptes', 'menu', 'produits', 'promotions', 'rapports', 'reglages', 'caissegerant', 'momo', 'fournisseurs', 'personnel', 'ardoise', 'sauvegarde', 'historique', 'compte', 'charges']
 
 function ItemNav({ id, nom, Icone, actif, calc, allerA, lateral = false }) {
   const pastille = (cls, n) => <span className={`absolute -right-3 -top-2 flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-xs font-bold ${cls}`}>{n}</span>
@@ -86,7 +88,11 @@ export default function App() {
   const { etat, calc, dispatch, nuage } = useStore()
   const large = useEcranPC()
   const [nav, setNav] = useState({ ecran: 'accueil', id: null, retour: null })
-  const allerA = (ecran, id = null, retour = null) => setNav({ ecran, id, retour })
+  const { peut, promoteur } = useDroits()
+  // un écran sans le droit nécessaire n'existe pas pour ce compte : on revient à l'accueil
+  const allerA = (ecran, id = null, retour = null) => setNav(ecranAutorise(ecran, peut, promoteur) ? { ecran, id, retour } : { ecran: 'accueil', id: null, retour: null })
+  const ONGLET_DROIT = { caisse: ['caisse'], equipe: ['caisse', 'equipe'], stock: ['stock'], point: ['point'] }
+  const onglets = ONGLETS.filter((o) => !ONGLET_DROIT[o.id] || ONGLET_DROIT[o.id].some(peut))
   // bar du nuage choisi mais ni compte connecté ni copie sur ce téléphone : on ne peut qu'ouvrir la session
   // déconnexion voulue (clic sur « Me déconnecter ») : la page d'accueil revient, puis l'écran de connexion tant qu'on n'est pas reconnecté
   const [sortiVu, setSortiVu] = useState(false)
@@ -126,9 +132,9 @@ export default function App() {
           {etat.typeBar && <div className="text-sm text-white/45">{etat.typeBar}</div>}
           <div className="mt-2"><Pastille nuage={nuage} onClick={() => allerA('compte')} /></div>
           <nav className="mt-5 flex flex-col gap-1" aria-label="Menu latéral">
-            {ONGLETS.map(({ id, nom, Icone }) => <ItemNav key={id} id={id} nom={nom} Icone={Icone} actif={onglet === id} calc={calc} allerA={allerA} lateral />)}
+            {onglets.map(({ id, nom, Icone }) => <ItemNav key={id} id={id} nom={nom} Icone={Icone} actif={onglet === id} calc={calc} allerA={allerA} lateral />)}
             <div className="my-2 border-t border-white/10" />
-            <button onClick={() => allerA('rapports')} aria-current={ecran === 'rapports' ? 'page' : undefined} className={`flex min-h-11 items-center gap-3 rounded-xl px-3 text-left text-lg font-semibold transition ${ecran === 'rapports' ? 'bg-braise/15 text-braise' : 'text-white/60 hover:bg-white/5'}`}><span className="w-6 text-center text-xl">📊</span> Rapports</button>
+            {peut('benefice') && <button onClick={() => allerA('rapports')} aria-current={ecran === 'rapports' ? 'page' : undefined} className={`flex min-h-11 items-center gap-3 rounded-xl px-3 text-left text-lg font-semibold transition ${ecran === 'rapports' ? 'bg-braise/15 text-braise' : 'text-white/60 hover:bg-white/5'}`}><span className="w-6 text-center text-xl">📊</span> Rapports</button>}
             <button onClick={() => allerA('menu')} aria-current={ecran === 'menu' ? 'page' : undefined} className={`flex min-h-11 items-center gap-3 rounded-xl px-3 text-left text-lg font-semibold transition ${SOUS_MENU.includes(ecran) && ecran !== 'rapports' && !PARAMETRES.includes(ecran) || ecran === 'menu' ? 'bg-braise/15 text-braise' : 'text-white/60 hover:bg-white/5'}`}><span className="w-6 text-center text-xl"><IconeMenu /></span> Menu</button>
             <button onClick={() => allerA('reglages')} aria-current={PARAMETRES.includes(ecran) ? 'page' : undefined} className={`flex min-h-11 items-center gap-3 rounded-xl px-3 text-left text-lg font-semibold transition ${PARAMETRES.includes(ecran) ? 'bg-braise/15 text-braise' : 'text-white/60 hover:bg-white/5'}`}><span className="w-6 text-center text-xl" aria-hidden="true">⚙️</span> Paramètres</button>
           </nav>
@@ -192,11 +198,12 @@ export default function App() {
           {ecran === 'promotions' && <Promotions key={nav.id || 'liste'} allerA={allerA} initial={nav.id} />}
           {ecran === 'reglages' && <Reglages allerA={allerA} />}
           {ecran === 'historique' && <Historique allerA={allerA} />}
+          {ecran === 'comptes' && <Comptes allerA={allerA} />}
           {ecran === 'compte' && <Compte allerA={allerA} onConnexion={ouvrirConnexion} />}
         </main>
 
-        {!large && !sorti && <nav className="verre mx-3 mb-3 mt-1 grid shrink-0 grid-cols-5 gap-0.5 rounded-[22px] p-1.5 shadow-[0_10px_40px_-8px_rgba(0,0,0,0.9)]" aria-label="Menu principal">
-          {ONGLETS.map(({ id, nom, Icone }) => <ItemNav key={id} id={id} nom={nom} Icone={Icone} actif={onglet === id} calc={calc} allerA={allerA} />)}
+        {!large && !sorti && <nav className="verre mx-3 mb-3 mt-1 grid shrink-0 gap-0.5 rounded-[22px] p-1.5 shadow-[0_10px_40px_-8px_rgba(0,0,0,0.9)]" style={{ gridTemplateColumns: `repeat(${onglets.length}, minmax(0, 1fr))` }} aria-label="Menu principal">
+          {onglets.map(({ id, nom, Icone }) => <ItemNav key={id} id={id} nom={nom} Icone={Icone} actif={onglet === id} calc={calc} allerA={allerA} />)}
         </nav>}
         </div>
 

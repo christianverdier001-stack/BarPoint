@@ -78,7 +78,6 @@ insert into public.droit_connu (cle) values
   ('point'),
   ('carte'),
   ('parametres'),
-  ('rapports'),
   ('benefice'),
   ('tiroir'),
   ('fournisseurs'),

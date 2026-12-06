@@ -12,6 +12,7 @@ import { instantane, lireSauvegarde } from '../domaine/sauvegarde.js'
 export const CLE_CONFIG = 'barpoint-nuage'
 const cleFile = (id) => `barpoint-file-${id}`
 const cleCopie = (id) => `barpoint-copie-${id}`
+const cleAcces = (id) => `barpoint-acces-${id}`
 
 // Quel bar ce téléphone ouvre-t-il ? { etablissementId, nom } ou null (mode local / démo)
 export function lireConfig(stockage) {
@@ -38,13 +39,16 @@ export function creerNuage({ client, etablissementId, nom, stockage, surChangeme
       return s ? s.etat : null
     } catch { return null }
   }
+  // Les droits de ce compte dans ce bar, gardés pour travailler sans réseau ({ role, libelle, droits } ou null : inconnu = promoteur historique)
+  const lireAcces = () => { try { return JSON.parse(stockage.getItem(cleAcces(etablissementId)) || 'null') } catch { return null } }
+  const ecrireAcces = (a) => { try { a ? stockage.setItem(cleAcces(etablissementId), JSON.stringify(a)) : stockage.removeItem(cleAcces(etablissementId)); return true } catch { return false } }
   const ecrireCopie = (etat) => { try { stockage.setItem(cleCopie(etablissementId), instantane(etat)); return true } catch { return false } }
 
   // Les lignes en attente rejouées par-dessus un état
   const rejouerFile = (etat, lignes) => lignes.reduce((e, l) => reducteur(e, depuisOperation(l)), etat)
 
   return {
-    depot, sync, lireCopie, ecrireCopie,
+    depot, sync, lireCopie, ecrireCopie, lireAcces, ecrireAcces,
     // état de départ : la copie du téléphone + ce qui attend d'être envoyé (déjà dedans, mais les rejouer est sans danger : même identifiant)
     depart() {
       const c = lireCopie()
@@ -65,8 +69,8 @@ export function creerNuage({ client, etablissementId, nom, stockage, surChangeme
       suivi = sync.file()
       recalage = (async () => {
         try {
-          const { etat, nbOperations } = await depot.charger()
-          return { ok: true, etat: rejouerFile(etat, suivi), nbOperations }
+          const { etat, nbOperations, acces } = await depot.charger()
+          return { ok: true, etat: rejouerFile(etat, suivi), nbOperations, acces }
         } catch (e) {
           return { ok: false, erreur: String(e?.message || e) }
         } finally { suivi = null; recalage = null }

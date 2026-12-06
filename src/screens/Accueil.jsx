@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useStore, joursArchive, rappelFichierDu, chargesUrgentes } from '../store.jsx'
+import { useStore, useDroits, joursArchive, rappelFichierDu, chargesUrgentes } from '../store.jsx'
 import { lireReglage } from '../donnees/copiesAuto.js'
 import { HIER } from '../data'
 import { Barres, Section, Bouton, Puce, Fleche, Courbe, IconeCaisse, IconePrises, IconeSoir } from '../components/ui.jsx'
@@ -29,6 +29,7 @@ const teinte = { alerte: ['border-alerte/45 bg-alerte/[0.09]', 'bg-alerte'], bra
 
 export default function Accueil({ allerA }) {
   const { etat, calc, sauvegarde } = useStore()
+  const { peut } = useDroits()
   const [toutStock, setToutStock] = useState(false)
   const total = useCompteur(calc.totalVendu)
   const hier = etat.reel ? joursArchive(etat.archive).slice(-1)[0]?.vendu : HIER
@@ -117,8 +118,8 @@ export default function Accueil({ allerA }) {
           <Fleche />
         </div>
         <div className="relative"><Courbe donnees={courbe} /></div>
-        <div className="relative mt-7 grid grid-cols-3 gap-2 border-t border-white/10 pt-3">
-          {[['Espèces', calc.totalVendu - calc.momoRecu, 'text-white'], ['Mobile Money', calc.momoRecu, 'text-white'], ['Bénéfice estimé', calc.benefice, calc.benefice >= 0 ? 'text-argent' : 'text-[#ff7b7b]']].map(([l, v, c]) => (
+        <div className={`relative mt-7 grid gap-2 border-t border-white/10 pt-3 ${peut('benefice') ? 'grid-cols-3' : 'grid-cols-2'}`}>
+          {[['Espèces', calc.totalVendu - calc.momoRecu, 'text-white'], ['Mobile Money', calc.momoRecu, 'text-white'], ...(peut('benefice') ? [['Bénéfice estimé', calc.benefice, calc.benefice >= 0 ? 'text-argent' : 'text-[#ff7b7b]']] : [])].map(([l, v, c]) => (
             <div key={l} className="min-w-0">
               <div className="truncate text-sm text-white/50">{l}</div>
               <div className={`chiffres truncate text-lg font-bold ${c}`}>{fcfa(v)}</div>
@@ -146,7 +147,7 @@ export default function Accueil({ allerA }) {
         <Tuile retard={0.16} label="Les serveurs te doivent" sous="Les clients ont payé" valeur={fcfa(calc.especesARecevoir)} ton="text-braise" pastille="bg-braise" onClick={() => allerA('equipe')} />
         <Tuile retard={0.2} label="Clients qui n'ont pas payé" sous="À encaisser" valeur={fcfa(calc.totalAEncaisser)} ton="text-braise" pastille="bg-braise" onClick={() => allerA('caisse', 'encaisser')} />
         <Tuile retard={0.24} label="MoMo déclaré" sous={calc.momoDetail.nbAVerifier ? `${fcfa(calc.momoDetail.aVerifier)} à vérifier` : 'Tout est vérifié ✓'} valeur={fcfa(calc.momoRecu)} ton="text-argent" pastille="bg-argent" onClick={() => allerA('momo', null, 'accueil')} />
-        <Tuile retard={0.28} label="Dépenses" sous="Notées aujourd'hui" valeur={fcfa(calc.totalDepenses)} ton="text-[#ff7b7b]" pastille="bg-alerte" onClick={() => allerA('depenses', null, 'accueil')} />
+        {peut('benefice') && <Tuile retard={0.28} label="Dépenses" sous="Notées aujourd'hui" valeur={fcfa(calc.totalDepenses)} ton="text-[#ff7b7b]" pastille="bg-alerte" onClick={() => allerA('depenses', null, 'accueil')} />}
       </div>
 
       <Section titre={alertes.length ? `À traiter (${alertes.length})` : 'À traiter'}>

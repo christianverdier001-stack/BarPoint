@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import Motif from '../components/Motif.jsx'
-import { useStore } from '../store.jsx'
+import { useStore, useDroits } from '../store.jsx'
 import { Carte, Bouton, Feuille, Titre } from '../components/ui.jsx'
 import Braises from '../components/Braises.jsx'
 import Remise from '../components/Remise.jsx'
@@ -9,7 +9,9 @@ import { fcfa, nombre, heureMaintenant } from '../utils'
 
 function Bilan({ onFermer }) {
   const { calc, etat, dispatch } = useStore()
-  const benef = useCompteur(calc.benefice, { depart: 0, duree: 1400 })
+  const { peut } = useDroits()
+  const voirB = peut('benefice') // sans ce droit : on voit l'encaissé, jamais le bénéfice ni les coûts
+  const benef = useCompteur(voirB ? calc.benefice : calc.totalVendu, { depart: 0, duree: 1400 })
   const reste = calc.especesARecevoir
   return (
     <div className="absolute inset-0 z-50 flex flex-col overflow-hidden bg-[#08100b]">
@@ -20,7 +22,7 @@ function Bilan({ onFermer }) {
           ✓ Soirée clôturée · {new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}
         </div>
         <div className="entre text-xl font-bold uppercase tracking-[0.18em] text-white/70" style={{ animationDelay: '0.1s' }}>
-          Bénéfice réel
+          {voirB ? 'Bénéfice réel' : 'Total encaissé'}
         </div>
         <div className="entre chiffres degrade-argent my-1 text-[35px] font-bold leading-none" style={{ animationDelay: '0.2s', filter: 'drop-shadow(0 0 28px rgba(34,197,94,.5))' }}>
           {nombre(benef)}
@@ -30,8 +32,7 @@ function Bilan({ onFermer }) {
         <div className="entre carte mt-6 p-4 text-left" style={{ animationDelay: '0.35s' }}>
           {[
             ['Total encaissé', fcfa(calc.totalVendu), 'text-white'],
-            ['Coût des boissons', `− ${fcfa(calc.coutMarchandises)}`, 'text-[#ff7b7b]'],
-            ['Dépenses', `− ${fcfa(calc.totalDepenses)}`, 'text-[#ff7b7b]'],
+            ...(voirB ? [['Coût des boissons', `− ${fcfa(calc.coutMarchandises)}`, 'text-[#ff7b7b]'], ['Dépenses', `− ${fcfa(calc.totalDepenses)}`, 'text-[#ff7b7b]']] : []),
             ...(calc.momoDetail.aVerifier > 0 ? [['MoMo à vérifier', fcfa(calc.momoDetail.aVerifier), 'text-braise']] : []),
             ...(calc.momoDetail.introuvable > 0 ? [['MoMo pas reçu', fcfa(calc.momoDetail.introuvable), 'text-[#ff7b7b]']] : []),
             ...(calc.caisse.comptage ? [['Tiroir', calc.caisse.comptage.ecart === 0 ? 'Compte bon ✓' : calc.caisse.comptage.ecart < 0 ? `Manque ${fcfa(-calc.caisse.comptage.ecart)}` : `${fcfa(calc.caisse.comptage.ecart)} en plus`, calc.caisse.comptage.ecart === 0 ? 'text-argent' : 'text-[#ff7b7b]']] : [['Tiroir', 'Pas compté', 'text-white/60']]),
@@ -56,6 +57,8 @@ function Bilan({ onFermer }) {
 
 export default function PointDuSoir({ allerA }) {
   const { etat, calc, dispatch } = useStore()
+  const { peut } = useDroits()
+  const voirB = peut('benefice')
   const dateJour = new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })
   const [confirmer, setConfirmer] = useState(false)
   const [bilan, setBilan] = useState(false)
@@ -63,7 +66,7 @@ export default function PointDuSoir({ allerA }) {
   const soiree = etat.soirees.find((s) => s.id === etat.soireeId)
   const [remise, setRemise] = useState(null)
   const debiteurs = calc.lignesVente.filter((l) => l.doit > 0)
-  const benef = useCompteur(calc.benefice)
+  const benef = useCompteur(voirB ? calc.benefice : calc.totalVendu)
   const vendu = useCompteur(calc.totalVendu)
   const parts = [
     { l: 'Espèces', v: calc.lignesVente.reduce((s, x) => s + x.espece, 0), c: 'bg-braise' },
@@ -159,22 +162,22 @@ export default function PointDuSoir({ allerA }) {
       </div>
 
       <div className="carte-argent relative mt-5 overflow-hidden p-6 text-center">
-        <div className="text-xl font-bold uppercase tracking-[0.12em] text-white/85">Bénéfice réel du jour</div>
+        <div className="text-xl font-bold uppercase tracking-[0.12em] text-white/85">{voirB ? 'Bénéfice réel du jour' : 'Total encaissé du jour'}</div>
         <div className="chiffres degrade-argent mt-1 text-[27px] font-bold leading-[1.05]" style={{ filter: 'drop-shadow(0 0 22px rgba(34,197,94,.45))' }}>
           {fcfa(benef)}
         </div>
         <div className="mx-auto mt-3 max-w-[300px] border-t border-white/15 pt-3 text-left text-lg">
           <div className="flex justify-between gap-2"><span className="text-white/70">Encaissé</span><span className="chiffres font-semibold">{fcfa(calc.totalVendu)}</span></div>
           {calc.ardoiseRecue > 0 && <div className="flex justify-between gap-2"><span className="text-white/70">Ardoises payées</span><span className="chiffres font-semibold text-argent">+ {fcfa(calc.ardoiseRecue)}</span></div>}
-          <div className="flex justify-between gap-2"><span className="text-white/70">Coût des boissons</span><span className="chiffres font-semibold text-[#ff7b7b]">− {fcfa(calc.coutMarchandises)}</span></div>
-          <div className="flex justify-between gap-2"><span className="text-white/70">Dépenses</span><span className="chiffres font-semibold text-[#ff7b7b]">− {fcfa(calc.totalDepenses)}</span></div>
+          {voirB && <div className="flex justify-between gap-2"><span className="text-white/70">Coût des boissons</span><span className="chiffres font-semibold text-[#ff7b7b]">− {fcfa(calc.coutMarchandises)}</span></div>}
+          {voirB && <div className="flex justify-between gap-2"><span className="text-white/70">Dépenses</span><span className="chiffres font-semibold text-[#ff7b7b]">− {fcfa(calc.totalDepenses)}</span></div>}
         </div>
         {calc.ardoiseVendue > 0 && (
           <button onClick={() => allerA('ardoise')} className="mt-3 w-full rounded-xl border border-braise/40 bg-braise/10 p-2.5 text-left text-lg active:scale-[0.98]">
             <b className="text-braise">{fcfa(calc.ardoiseVendue)}</b> ont été mis sur l'ardoise ce soir : ce n'est pas de l'argent encaissé. Ils reviendront dans le bénéfice quand les clients paieront. <span className="font-semibold text-braise">Voir l'ardoise ›</span>
           </button>
         )}
-        {calc.sansAchat.length > 0 && (
+        {voirB && calc.sansAchat.length > 0 && (
           <button onClick={() => allerA('produits')} className="mt-3 w-full rounded-xl border border-braise/40 bg-braise/10 p-2.5 text-left text-lg active:scale-[0.98]">
             <b className="text-braise">Attention :</b> le prix d'achat de {calc.sansAchat.map((p) => p.nom).join(', ')} n'est pas noté. Le bénéfice est trop haut. <span className="font-semibold text-braise">Le noter ›</span>
           </button>
@@ -224,8 +227,8 @@ export default function PointDuSoir({ allerA }) {
       {confirmer && (
         <Feuille titre="Le dernier client est parti ?" onFermer={() => setConfirmer(false)}>
           <div className="carte-argent !rounded-2xl p-4">
-            <div className="text-lg text-white/80">Bénéfice réel du jour</div>
-            <div className="chiffres degrade-argent text-[24px] font-bold leading-tight">{fcfa(calc.benefice)}</div>
+            <div className="text-lg text-white/80">{voirB ? 'Bénéfice réel du jour' : 'Total encaissé du jour'}</div>
+            <div className="chiffres degrade-argent text-[24px] font-bold leading-tight">{fcfa(voirB ? calc.benefice : calc.totalVendu)}</div>
           </div>
           {debiteurs.length > 0 ? (
             <div className="mt-3 rounded-2xl border border-alerte/40 bg-alerte/15 p-4 text-xl font-bold">

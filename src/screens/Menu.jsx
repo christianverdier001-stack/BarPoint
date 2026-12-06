@@ -1,4 +1,4 @@
-import { useStore, chargesDuMois, moisDe } from '../store.jsx'
+import { useStore, useDroits, chargesDuMois, moisDe } from '../store.jsx'
 import { useEcranPC } from '../ecranLarge.js'
 import { Retour, Fleche } from '../components/ui.jsx'
 import { fcfa } from '../utils'
@@ -9,6 +9,7 @@ import { fcfa } from '../utils'
 export default function Menu({ allerA }) {
   const { etat, calc } = useStore()
   const large = useEcranPC()
+  const { peut } = useDroits()
   const chm = chargesDuMois(etat, moisDe(Date.now()))
   const lignes = [
     ['Ardoise', calc.ardoiseTotal > 0 ? `On te doit ${fcfa(calc.ardoiseTotal)}` : 'Les clients qui paient plus tard', () => allerA('ardoise'), '📒'],
@@ -24,6 +25,9 @@ export default function Menu({ allerA }) {
     ...(etat.reel ? [['Soirées passées', etat.soirees.length ? `${etat.soirees.length} gardée${etat.soirees.length > 1 ? 's' : ''} en détail · ${etat.traces.length} trace${etat.traces.length > 1 ? 's' : ''}` : 'Le détail de chaque soirée et les corrections', () => allerA('historique'), '🗂️']] : []),
     ...(large ? [] : [['Paramètres', 'Mon bar, compte, sauvegarde, alertes, paiements', () => allerA('reglages'), '⚙️']]),
   ]
+  // chaque ligne n'apparaît que si le compte a le droit correspondant (le promoteur les a tous)
+  const DROIT = { Ardoise: 'ardoise', Personnel: 'personnel', Fournisseurs: 'fournisseurs', 'Mobile Money': 'momo', 'Caisse du gérant': 'tiroir', 'Dépenses du jour': 'benefice', 'Charges du mois': 'charges', 'Carte, prix et stocks': 'carte', Promotions: 'carte', Rapports: 'benefice', 'Soirées passées': 'benefice' }
+  const visibles = lignes.filter(([titre]) => !DROIT[titre] || peut(DROIT[titre]))
   return (
     <div className="flex-1 overflow-y-auto px-4 pb-6 pt-1 sans-barre">
       <Retour onClick={() => allerA('accueil')} label="Accueil" />
@@ -32,7 +36,7 @@ export default function Menu({ allerA }) {
         <h1 className="text-[26px] font-bold leading-tight tracking-tight">Menu</h1>
       </div>
       <div className="cascade flex flex-col gap-2 grille-pc grille-pc-3">
-        {lignes.map(([titre, sous, action, emoji]) => (
+        {visibles.map(([titre, sous, action, emoji]) => (
           <button key={titre} onClick={action} className="carte cliquable group flex min-h-[64px] items-center gap-3 !rounded-2xl !p-3 text-left">
             <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-gradient-to-br from-braise/25 to-white/[0.04] text-xl shadow-[0_8px_18px_-8px_rgba(255,122,0,0.5)]">{emoji}</span>
             <span className="min-w-0 flex-1">

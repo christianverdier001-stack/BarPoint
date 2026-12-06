@@ -70,7 +70,6 @@ export const DROITS = [
   { cle: 'point', nom: 'Point du soir et clôture', secret: false },
   { cle: 'carte', nom: 'Carte, prix et promotions', secret: false },
   { cle: 'parametres', nom: 'Paramètres du bar', secret: false },
-  { cle: 'rapports', nom: 'Rapports', secret: false },
   { cle: 'benefice', nom: 'Bénéfice, dépenses et prix d’achat', secret: true },
   { cle: 'tiroir', nom: 'Caisse du tiroir (fond, mouvements, comptage)', secret: true },
   { cle: 'fournisseurs', nom: 'Fournisseurs et factures', secret: true },

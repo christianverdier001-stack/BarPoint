@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useStore } from '../store.jsx'
+import { useStore, useDroits } from '../store.jsx'
 import { useEcranPC } from '../ecranLarge.js'
 import { PAIEMENTS } from '../data'
 import { Retour, Bouton, Fleche } from '../components/ui.jsx'
@@ -59,6 +59,8 @@ function Stepper({ valeur, moins, plus, formater }) {
 
 export default function Reglages({ allerA }) {
   const { etat, dispatch, nuage, sauvegarde } = useStore()
+  const { peut, promoteur } = useDroits()
+  const modifier = peut('parametres') // nom, logo, alertes et paiements : réservés à ceux qui ont ce droit
   const r = etat.reglages
   const large = useEcranPC()
   const [nom, setNom] = useState(etat.nomBar)
@@ -76,7 +78,7 @@ export default function Reglages({ allerA }) {
 
       <div className="carte mb-3 p-4">
         <div className="text-lg text-white/60">Mon bar</div>
-        {etat.reel ? (
+        {etat.reel && modifier ? (
           <>
             <label htmlFor="param-nom-bar" className="sr-only">Nom du bar</label>
             <div className="mt-1 flex gap-2">
@@ -92,7 +94,7 @@ export default function Reglages({ allerA }) {
         <div className="text-lg text-white/60">Monnaie : FCFA</div>
       </div>
 
-      {etat.reel && (
+      {etat.reel && modifier && (
         <div className="carte mb-3 p-4" data-testid="carte-logo">
           <div className="text-lg text-white/60">Logo du bar</div>
           <div className="mt-2 flex items-center gap-3">
@@ -112,23 +114,24 @@ export default function Reglages({ allerA }) {
 
       <div className="mb-3 flex flex-col gap-2">
         {nuage.disponible && <Lien emoji="☁️" titre="Compte et synchronisation" sous={nuage.actif ? `${resume(nuage)?.texte || ''} · ${nuage.bar.nom}` : nuage.session ? `Connecté : ${nuage.session.user?.email}` : 'Garder ton bar en ligne'} onClick={() => allerA('compte')} />}
-        <Lien emoji="💾" titre="Sauvegarde et copies" sous={etat.reel ? (sauvegarde.ok ? 'Gardé sur ce téléphone' : '⚠ Impossible de garder') : 'Démo : rien n’est gardé'} onClick={() => allerA('sauvegarde')} />
+        {nuage.actif && promoteur && <Lien emoji="👥" titre="Comptes utilisateurs" sous="Inviter un gérant ou un caissier, régler ce qu'il voit" onClick={() => allerA('comptes')} />}
+        {promoteur && <Lien emoji="💾" titre="Sauvegarde et copies" sous={etat.reel ? (sauvegarde.ok ? 'Gardé sur ce téléphone' : '⚠ Impossible de garder') : 'Démo : rien n’est gardé'} onClick={() => allerA('sauvegarde')} />}
       </div>
 
-      <div className="carte mb-3 divide-y divide-white/10 px-4 py-2">
+      {modifier && <div className="carte mb-3 divide-y divide-white/10 px-4 py-2">
         <Rangee titre="Alerte stock bas (par défaut)" sous="Pour les nouveaux produits. Chaque produit a son propre seuil.">
           <Stepper valeur={r.seuil} formater={(v) => `${v} casier${v > 1 ? 's' : ''}`} moins={() => dispatch({ type: 'REGLAGE', cle: 'seuil', valeur: Math.max(1, r.seuil - 1) })} plus={() => dispatch({ type: 'REGLAGE', cle: 'seuil', valeur: Math.min(10, r.seuil + 1) })} />
         </Rangee>
-      </div>
+      </div>}
 
-      <h2 className="mb-2 mt-5 text-2xl font-bold tracking-tight">Moyens de paiement</h2>
+      {modifier && <><h2 className="mb-2 mt-5 text-2xl font-bold tracking-tight">Moyens de paiement</h2>
       <div className="carte divide-y divide-white/10 px-4 py-1">
         {PAIEMENTS.map((p) => (
           <Rangee key={p.id} titre={`${p.emoji} ${p.nom}`} sous={p.id === 'especes' ? 'Toujours actif' : p.momo ? 'Mobile Money (arrive directement chez toi)' : ''}>
             <Interrupteur actif={r.moyens[p.id]} desactive={p.id === 'especes'} onChange={(v) => dispatch({ type: 'MOYEN', id: p.id, valeur: v })} />
           </Rangee>
         ))}
-      </div>
+      </div></>}
 
       {(etat.reel || (!dejaInstallee() && modeInstallation())) && (
         <>

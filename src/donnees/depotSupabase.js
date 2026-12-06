@@ -28,7 +28,20 @@ export const RAISONS = {
   correction_impossible: 'Il n’y a pas de soirée clôturée à corriger.',
   pas_de_correction: 'Aucune correction n’est ouverte.',
   type_inconnu: 'Cette action n’est pas reconnue par la base.',
-  lecture_reservee_au_gerant: 'Seul le gérant peut ouvrir ce bar sur cet appareil.',
+  lecture_reservee_au_gerant: 'Ce compte ne peut pas ouvrir ce bar sur cet appareil.',
+  droit_manquant: 'Tu n’as pas le droit de faire cette action. Demande au promoteur du bar.',
+  reserve_au_promoteur: 'Seul le promoteur du bar peut faire cela.',
+  droit_inconnu: 'Un droit demandé n’existe pas.',
+  libelle_invalide: 'Le rôle doit faire entre 1 et 40 caractères.',
+  trop_d_invitations: 'Trop d’invitations en attente : annule-en ou attends qu’elles soient utilisées.',
+  trop_de_comptes: 'Ce bar a atteint la limite de comptes (25).',
+  invitation_inconnue: 'Ce code n’existe pas. Vérifie-le avec la personne qui te l’a donné.',
+  invitation_annulee: 'Cette invitation a été annulée par le promoteur.',
+  invitation_utilisee: 'Ce code a déjà servi.',
+  invitation_expiree: 'Ce code a expiré (7 jours). Demande-en un nouveau.',
+  invitation_autre_adresse: 'Cette invitation est prévue pour une autre adresse e-mail.',
+  deja_membre: 'Ce compte fait déjà partie de ce bar.',
+  compte_introuvable: 'Ce compte est introuvable.',
   bar_sans_soiree: 'Ce bar n’est pas prêt côté base.',
   immuable: 'Les opérations enregistrées ne se modifient pas et ne s’effacent pas.',
 }
@@ -58,6 +71,11 @@ export function creerDepotSupabase({ client, etablissementId }) {
       const droit = await client.from('etat_soiree').select('cloture').eq('etablissement_id', etablissementId).maybeSingle()
       if (droit.error) throw new Error(`lecture du bar impossible : ${droit.error.message}`)
       if (!droit.data) throw new Error('lecture_reservee_au_gerant')
+      // Ce que CE compte a le droit de faire : promoteur (role 'gerant') ou compte invité avec ses droits. Gardé aussi hors ligne.
+      const s = await client.auth.getSession()
+      const uid = s.data?.session?.user?.id
+      const mon = uid ? await client.from('adhesion').select('role, nom, libelle, droits, actif').eq('etablissement_id', etablissementId).eq('utilisateur', uid).maybeSingle() : null
+      const acces = mon?.data ? { role: mon.data.role, nom: mon.data.nom, libelle: mon.data.libelle, droits: mon.data.droits || [], actif: mon.data.actif } : null
       const lignes = []
       let pages = 0
       for (let debut = 0; ; debut += TAILLE_PAGE) {
@@ -68,7 +86,7 @@ export function creerDepotSupabase({ client, etablissementId }) {
         if (page.data.length < TAILLE_PAGE) break
       }
       const etat = rejouer(etatVide(bar.data.nom), lignes)
-      return { etat, nbOperations: lignes.length, pages }
+      return { etat, nbOperations: lignes.length, pages, acces }
     },
 
     // Envoie UNE ligne. Réponses possibles :

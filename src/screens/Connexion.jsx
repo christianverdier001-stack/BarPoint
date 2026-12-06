@@ -6,7 +6,7 @@ import Braises from '../components/Braises.jsx'
 import { Bouton, LogoHorizontal } from '../components/ui.jsx'
 
 // L'écran pour se connecter ou ouvrir un compte : e-mail et mot de passe, rien d'autre.
-// modes : 'connexion' | 'creer' (nom du bar + e-mail + mot de passe, le compte et le bar naissent ensemble) | 'nouveau-mdp' (après le lien reçu par e-mail)
+// modes : 'connexion' | 'creer' (nom du bar + e-mail + mot de passe, le compte et le bar naissent ensemble) | 'invitation' (code reçu du promoteur) | 'nouveau-mdp' (après le lien reçu par e-mail)
 // onRetour = null : la connexion est obligatoire (pas de bouton retour).
 const Oeil = ({ ouvert }) => (
   <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -28,6 +28,7 @@ export default function Connexion({ mode: modeDepart = 'connexion', allerA, onRe
   const { etat, nuage } = useStore()
   const [mode, setMode] = useState(modeDepart)
   const [nom, setNom] = useState('')
+  const [codeInv, setCodeInv] = useState('')
   const [email, setEmail] = useState('')
   const [mdp, setMdp] = useState('')
   const [voir, setVoir] = useState(false)
@@ -63,6 +64,22 @@ export default function Connexion({ mode: modeDepart = 'connexion', allerA, onRe
     } catch (e) { setErreur(messageAuth(e)) } finally { setOccupe(false) }
   }
 
+  // Invité par le promoteur : on ouvre son propre compte (ou on se connecte s'il existe déjà), puis le code nous fait entrer dans le bar.
+  const rejoindre = async () => {
+    setOccupe(true); setErreur(null); setInfo(null)
+    try {
+      const ident = { email: email.trim(), password: mdp }
+      let r = await client.auth.signUp(ident)
+      if (r.error && /already registered|already been registered/i.test(r.error.message || '')) r = await client.auth.signInWithPassword(ident)
+      else if (!r.error && !r.data.session) r = await client.auth.signInWithPassword(ident)
+      if (r.error) { setErreur(/confirm/i.test(r.error.message || '') ? 'Compte créé. Ouvre le message reçu par e-mail pour le confirmer, puis reviens ici avec le même code.' : messageAuth(r.error)); return }
+      const a = await client.rpc('accepter_invitation', { p_code: codeInv })
+      if (a.error) { setErreur(messageAuth(a.error)); return }
+      const b = await client.from('etablissement').select('nom').eq('id', a.data).maybeSingle()
+      setMdp(''); onTermine(null); nuage.choisirBar({ etablissementId: a.data, nom: b.data?.nom || '' })
+    } catch (e) { setErreur(messageAuth(e)) } finally { setOccupe(false) }
+  }
+
   const oublie = async () => {
     if (!email.trim()) { setErreur('Écris d’abord ton adresse e-mail, puis touche « Mot de passe oublié ».'); return }
     setOccupe(true); setErreur(null); setInfo(null)
@@ -83,9 +100,9 @@ export default function Connexion({ mode: modeDepart = 'connexion', allerA, onRe
     } catch (e) { setErreur(messageAuth(e)) } finally { setOccupe(false) }
   }
 
-  const envoyer = (e) => { e.preventDefault(); if (mode === 'connexion') entrer(); else if (mode === 'creer') creer(); else nouveauMdp() }
-  const titre = mode === 'creer' ? 'Crée ton bar en une minute' : mode === 'nouveau-mdp' ? 'Choisis un nouveau mot de passe' : 'Connexion à ton espace de gestion de bar'
-  const invalide = occupe || mdp.length < 6 || (mode !== 'nouveau-mdp' && !email.trim()) || (mode === 'creer' && nom.trim().length < 2)
+  const envoyer = (e) => { e.preventDefault(); if (mode === 'connexion') entrer(); else if (mode === 'creer') creer(); else if (mode === 'invitation') rejoindre(); else nouveauMdp() }
+  const titre = mode === 'creer' ? 'Crée ton bar en une minute' : mode === 'invitation' ? 'Rejoins un bar avec le code du promoteur' : mode === 'nouveau-mdp' ? 'Choisis un nouveau mot de passe' : 'Connexion à ton espace de gestion de bar'
+  const invalide = occupe || mdp.length < 6 || (mode !== 'nouveau-mdp' && !email.trim()) || (mode === 'creer' && nom.trim().length < 2) || (mode === 'invitation' && codeInv.replace(/[^A-Za-z0-9]/g, '').length < 8)
 
   return (
     <div className="absolute inset-0 z-[62] overflow-y-auto bg-[#0a0a0b]" data-testid="ecran-connexion">
@@ -106,6 +123,7 @@ export default function Connexion({ mode: modeDepart = 'connexion', allerA, onRe
         ) : (
           <form onSubmit={envoyer} className="entre mt-8 rounded-3xl border border-white/20 bg-[#16161a] p-5 shadow-[0_20px_60px_-20px_rgba(255,106,0,0.35)]" style={{ animationDelay: '0.15s' }}>
             {mode === 'creer' && <Champ id="creer-nom-bar" label="Nom du bar" placeholder="Ex : Chez Maman Adèle" autoComplete="off" required value={nom} onChange={(e) => setNom(e.target.value)} />}
+            {mode === 'invitation' && <Champ id="invitation-code" label="Code d'invitation" placeholder="XXXX-XXXX-XXXX" autoComplete="off" autoCapitalize="characters" required value={codeInv} onChange={(e) => setCodeInv(e.target.value)} />}
             {mode !== 'nouveau-mdp' && <Champ id="compte-email" label="E-mail" type="email" autoComplete="email" inputMode="email" placeholder="vous@exemple.com" required value={email} onChange={(e) => setEmail(e.target.value)} />}
             <div className="mb-4">
               <div className="mb-1.5 flex items-center justify-between gap-2">
@@ -117,18 +135,19 @@ export default function Connexion({ mode: modeDepart = 'connexion', allerA, onRe
                 <button type="button" onClick={() => setVoir((v) => !v)} aria-label={voir ? 'Cacher le mot de passe' : 'Afficher le mot de passe'} className="absolute right-1 top-1 flex h-10 w-10 items-center justify-center rounded-xl text-white/60 active:scale-95"><Oeil ouvert={voir} /></button>
               </div>
             </div>
-            <Bouton type="submit" brille disabled={invalide}>{mode === 'creer' ? 'Créer mon bar' : mode === 'nouveau-mdp' ? 'Enregistrer' : 'Continuer'}</Bouton>
+            <Bouton type="submit" brille disabled={invalide}>{mode === 'creer' ? 'Créer mon bar' : mode === 'invitation' ? 'Rejoindre le bar' : mode === 'nouveau-mdp' ? 'Enregistrer' : 'Continuer'}</Bouton>
             {erreur && <p role="alert" className="mt-3 text-lg font-semibold text-[#ff7b7b]">{erreur}</p>}
             {info && <p role="status" className="mt-3 text-lg font-semibold text-argent">{info}</p>}
           </form>
         )}
 
         {nuage.disponible && mode !== 'nouveau-mdp' && (
-          <p className="entre mt-5 text-center text-xl text-white/60" style={{ animationDelay: '0.25s' }}>
+          <div className="entre mt-5 flex flex-col items-center text-center text-xl text-white/60" style={{ animationDelay: '0.25s' }}>
             {mode === 'connexion'
-              ? <>Nouveau bar ? <button onClick={() => changer('creer')} className="min-h-11 font-bold text-braise underline underline-offset-4">Créer un bar</button></>
-              : <>Déjà un compte ? <button onClick={() => changer('connexion')} className="min-h-11 font-bold text-braise underline underline-offset-4">Se connecter</button></>}
-          </p>
+              ? <p>Nouveau bar ? <button onClick={() => changer('creer')} className="min-h-11 font-bold text-braise underline underline-offset-4">Créer un bar</button></p>
+              : <p>Déjà un compte ? <button onClick={() => changer('connexion')} className="min-h-11 font-bold text-braise underline underline-offset-4">Se connecter</button></p>}
+            {mode !== 'invitation' && <button onClick={() => changer('invitation')} className="min-h-11 text-lg font-bold text-white/70 underline underline-offset-4">J'ai un code d'invitation</button>}
+          </div>
         )}
         {onSansCompte && (
           <button onClick={onSansCompte} className="mx-auto mt-1 min-h-11 text-xl font-bold text-white/70 underline underline-offset-4">Ouvrir mon bar sans me connecter</button>

@@ -15,6 +15,8 @@ export function clientSimule(uid, options = {}) {
 
   const client = {
     simulation: etat,
+    // la session : la bibliothèque réelle sait qui est connecté, le simulateur le sait par uid
+    auth: { async getSession() { return { data: { session: uid ? { user: { id: uid } } : null }, error: null } } },
     from(table) {
       if (!/^[a-z_]+$/.test(table)) throw new Error('table invalide')
       const q = { table, colonnes: '*', filtres: [], tri: null, debut: 0, fin: PLAFOND - 1 }

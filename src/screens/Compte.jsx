@@ -47,9 +47,9 @@ export default function Compte({ allerA, onConnexion }) {
   const connecte = !!session
   const lireBars = useCallback(async () => {
     if (!client || !connecte) return
-    const a = await client.from('adhesion').select('role, etablissement_id, etablissement(id, nom, type)')
+    const a = await client.from('adhesion').select('role, libelle, actif, etablissement_id, etablissement(id, nom, type)')
     if (a.error) { setErreur(messageAuth(a.error)); return }
-    setBars((a.data || []).filter((x) => x.etablissement).map((x) => ({ id: x.etablissement.id, nom: x.etablissement.nom, role: x.role })))
+    setBars((a.data || []).filter((x) => x.etablissement).map((x) => ({ id: x.etablissement.id, nom: x.etablissement.nom, role: x.role, libelle: x.libelle })))
   }, [connecte])
   useEffect(() => { lireBars() }, [lireBars])
 
@@ -127,7 +127,7 @@ export default function Compte({ allerA, onConnexion }) {
             <div className="mb-3 flex flex-col gap-2">
               {bars.map((b) => (
                 <button key={b.id} onClick={() => nuage.choisirBar({ etablissementId: b.id, nom: b.nom })} className="btn-verre flex min-h-[52px] items-center justify-between rounded-2xl px-4 text-left text-xl font-bold active:scale-[0.98]">
-                  <span className="truncate">{b.nom}</span><span className="shrink-0 text-base font-semibold text-white/55">{b.role === 'gerant' ? 'gérant' : 'serveur'} ›</span>
+                  <span className="truncate">{b.nom}</span><span className="shrink-0 text-base font-semibold text-white/55">{b.role === 'gerant' ? 'promoteur' : b.libelle || 'utilisateur'} ›</span>
                 </button>
               ))}
             </div>

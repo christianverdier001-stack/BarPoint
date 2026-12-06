@@ -23,6 +23,22 @@ export { nuageDisponible } from './donnees/clientSupabase.js'
 const Ctx = createContext(null)
 export const useStore = () => useContext(Ctx)
 
+// Ce que le compte connecté a le droit de voir et de faire. Démo, bar du téléphone, promoteur : tout.
+// Un compte invité : seulement ses droits (et jamais les « comptes utilisateurs »).
+export function useDroits() {
+  const { nuage } = useContext(Ctx)
+  const a = nuage.actif ? nuage.acces : null
+  const invite = !!a && a.role === 'utilisateur'
+  const droits = invite ? a.droits : null
+  return {
+    invite,
+    promoteur: !invite,
+    libelle: a?.libelle || '',
+    suspendu: !!a && a.actif === false,
+    peut: (cle) => !invite || droits.includes(cle),
+  }
+}
+
 // Ces gestes remplaceraient tout l'état du téléphone : sans sens pour un bar qui vit dans la base.
 const INTERDITS_NUAGE = new Set(['COMMENCER_REEL', 'REMETTRE_DEMO', 'RESTAURER'])
 // Une soirée ne se clôture / ne recommence pas tant que des lignes n'ont pas atteint la base (F7)
@@ -54,6 +70,7 @@ export function StoreProvider({ children }) {
   // phase : 'demarrage' (première lecture), 'a_jour', 'copie' (on travaille sur la copie du téléphone, la base n'a pas répondu), 'refuse' (pas le droit de lire ce bar)
   const [lecture, setLecture] = useState({ phase: N ? 'demarrage' : 'local', erreur: null, le: null })
   const [session, setSession] = useState(undefined) // undefined : on ne sait pas encore ; null : pas connecté
+  const [acces, setAcces] = useState(() => (N ? N.lireAcces() : null)) // { role, nom, libelle, droits, actif } ; null = pas encore su
   surSync.current = setSync
 
   const changer = useCallback((e) => { ref.current = e; setEtat(e) }, [])
@@ -66,6 +83,7 @@ export function StoreProvider({ children }) {
       const e = avecEcran(r.etat, ref.current)
       changer(e)
       N.ecrireCopie(e)
+      if (r.acces) { setAcces(r.acces); N.ecrireAcces(r.acces) }
       setLecture({ phase: 'a_jour', erreur: null, le: Date.now() })
       setTimeout(() => { const c = coupureDue(ref.current, Date.now()); if (c) dispatchRef.current(c) }, 0)
     } else {
@@ -215,11 +233,12 @@ export function StoreProvider({ children }) {
     session,                              // undefined | null | { user: { email } }
     lecture,
     sync,
+    acces,                                // les droits de ce compte dans ce bar (null : promoteur ou pas encore su)
     recaler,
     effacerRefus: () => N?.sync.effacerRefus(),
     // Choisir le bar à ouvrir (ou null pour revenir au mode local) : la page se recharge pour tout remettre à plat
     choisirBar(c) { if (ecrireConfig(localStorage, c)) window.location.reload(); else return false },
-  }), [N, cfg, session, lecture, sync, recaler])
+  }), [N, cfg, session, lecture, sync, recaler, acces])
 
   const value = useMemo(() => ({ etat, calc, dispatch, sauvegarde, nuage: nuageInfo }), [etat, calc, dispatch, sauvegarde, nuageInfo])
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
