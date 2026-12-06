@@ -84,3 +84,30 @@ self.addEventListener('message', (e) => {
     if (port) port.postMessage({ ok })
   })())
 })
+
+// ---- Notifications push ----
+// Le serveur envoie { titre, detail, vers, cle }. On l'affiche toujours (les navigateurs l'exigent : un push sans notification visible finit par être coupé).
+// « tag » : deux messages de la même nouvelle se remplacent au lieu de s'empiler.
+self.addEventListener('push', (e) => {
+  let d = {}
+  try { d = e.data ? e.data.json() : {} } catch { d = {} }
+  const titre = typeof d.titre === 'string' && d.titre ? d.titre.slice(0, 120) : 'BarPoint'
+  e.waitUntil(self.registration.showNotification(titre, {
+    body: typeof d.detail === 'string' ? d.detail.slice(0, 200) : '',
+    icon: '/icon-192.png',
+    badge: '/favicon-32.png',
+    tag: typeof d.cle === 'string' ? d.cle.slice(0, 120) : undefined,
+    data: { vers: Array.isArray(d.vers) ? d.vers.filter((x) => typeof x === 'string').slice(0, 2) : [] },
+  }))
+})
+// Un toucher sur la notification : on ramène BarPoint devant (ou on l'ouvre) et on va à l'écran concerné
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close()
+  const vers = (e.notification.data && e.notification.data.vers) || []
+  e.waitUntil((async () => {
+    const fenetres = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+    const f = fenetres.find((c) => 'focus' in c)
+    if (f) { await f.focus(); f.postMessage({ type: 'OUVRIR', vers }); return }
+    await self.clients.openWindow(vers.length ? `/?aller=${encodeURIComponent(vers.join('.'))}` : '/')
+  })())
+})

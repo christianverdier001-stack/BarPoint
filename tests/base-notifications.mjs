@@ -1,0 +1,111 @@
+// Notifications push : abonnements des téléphones, qui doit recevoir quoi, pas de doublon. Sur un vrai PostgreSQL local.
+import { pool, admin, req, T, bilan, creerUtilisateur, creerBar, code } from './base-lib.mjs'
+
+const P = await creerUtilisateur('promoteur'), G = await creerUtilisateur('gerant'), C = await creerUtilisateur('caissier'), S = await creerUtilisateur('suspendu'), X = await creerUtilisateur('autre')
+const bar = await creerBar(P, 'Bar notifs'), barX = await creerBar(X, 'Bar autre')
+const membre = (uid, droits, actif = true) => admin("insert into public.adhesion (utilisateur, etablissement_id, role, droits, actif, libelle, nom) values ($1, $2, 'utilisateur', $3, $4, 'x', 'x')", [uid, bar, droits, actif])
+await membre(G, ['caisse', 'stock', 'benefice', 'tiroir'])
+await membre(C, ['caisse', 'ardoise', 'momo', 'point'])
+await membre(S, ['caisse', 'stock', 'benefice', 'tiroir'], false)
+
+const ep = (nom) => `https://push.exemple.test/${nom}-${'x'.repeat(30)}`
+const cle = 'k'.repeat(24), auth = 'a'.repeat(16)
+const inscrire = (uid, eid, nom) => req(uid, 'select public.enregistrer_appareil_push($1, $2, $3, $4)', [eid, ep(nom), cle, auth])
+const dest = (uid, eid, type, k) => req(uid, 'select endpoint from public.destinataires_push($1, $2, $3)', [eid, type, k])
+const noms = (r) => (r.rows || []).map((x) => x.endpoint.split('/').pop().split('-')[0]).sort().join(',')
+
+// ---------- Abonnements ----------
+{
+  for (const [u, n] of [[P, 'P'], [G, 'G'], [C, 'C']]) { const r = await inscrire(u, bar, n); if (r.error) console.log('inscription', n, code(r)) }
+  const n = await admin('select count(*) n from public.appareil_push where etablissement_id = $1', [bar])
+  T('W1a', 'Le promoteur, le gérant et le caissier enregistrent leur téléphone', '3 abonnements', n.rows[0].n, n.rows[0].n === '3')
+  const nonMembre = await inscrire(X, bar, 'X')
+  T('W1b', 'Quelqu\'un d\'un autre bar ne peut pas s\'abonner à ce bar', 'pas_membre', code(nonMembre), nonMembre.error?.message === 'pas_membre')
+  const suspendu = await inscrire(S, bar, 'S')
+  T('W1c', 'Un accès suspendu ne peut pas s\'abonner', 'pas_membre', code(suspendu), suspendu.error?.message === 'pas_membre')
+  const anon = await req(null, 'select public.enregistrer_appareil_push($1, $2, $3, $4)', [bar, ep('A'), cle, auth])
+  T('W1d', 'Sans compte : refusé', 'refusé', code(anon), !!anon.error)
+  const http = await req(P, 'select public.enregistrer_appareil_push($1, $2, $3, $4)', [bar, 'http://pirate.test/' + 'x'.repeat(30), cle, auth])
+  T('W1e', 'Une adresse qui n\'est pas en https est refusée', 'refusé', code(http), !!http.error)
+  const lecture = await req(P, 'select * from public.appareil_push')
+  T('W1f', 'Personne ne lit la table des abonnements directement, pas même le promoteur', 'refusé', code(lecture), !!lecture.error)
+  const ecriture = await req(P, "delete from public.appareil_push")
+  T('W1g', 'Personne ne la modifie directement non plus', 'refusé', code(ecriture), !!ecriture.error)
+  const encore = await inscrire(P, bar, 'P')
+  const n2 = await admin('select count(*) n from public.appareil_push where utilisateur = $1', [P])
+  T('W1h', 'S\'abonner deux fois avec le même téléphone ne fait qu\'un abonnement', '1', n2.rows[0].n, !encore.error && n2.rows[0].n === '1')
+  for (let i = 0; i < 10; i++) await inscrire(G, bar, 'G' + i)
+  const trop = await inscrire(G, bar, 'Gtrop')
+  T('W1i', 'Au plus 10 téléphones par personne et par bar', 'trop_d_appareils', code(trop), trop.error?.message === 'trop_d_appareils')
+  await admin("delete from public.appareil_push where endpoint ~ '/G[0-9]+-'")
+}
+
+// ---------- Qui reçoit quoi ----------
+{
+  const stock = await dest(C, bar, 'stock_bas', 'stock_bas:castel')
+  T('W2a', 'Le caissier signale un stock critique : le promoteur et le gérant (droit stock) sont prévenus, pas lui-même', 'G,P', noms(stock), noms(stock) === 'G,P')
+  const dep = await dest(G, bar, 'depense_elevee', 'depense:1')
+  T('W2b', 'Le gérant signale une dépense élevée : seul le promoteur (le caissier n\'a pas le droit bénéfice)', 'P', noms(dep), noms(dep) === 'P')
+  const tir = await dest(P, bar, 'ecart_caisse', 'ecart_caisse:1')
+  T('W2c', 'Le promoteur signale un écart de caisse : le gérant (droit tiroir), pas le caissier', 'G', noms(tir), noms(tir) === 'G')
+  const inv = await dest(C, bar, 'invitation_acceptee', 'invitation:1')
+  T('W2d', 'Invitation acceptée : le promoteur seulement, même si le gérant a beaucoup de droits', 'P', noms(inv), noms(inv) === 'P')
+  const ecs = await dest(P, bar, 'ecart_stock', 'ecart_stock:1')
+  T('W2e', 'Écart de stock : le gérant (droit stock), pas le caissier', 'G', noms(ecs), noms(ecs) === 'G')
+}
+
+// ---------- Pas de doublon ----------
+{
+  const k = 'stock_bas:beaufort'
+  const a = await dest(C, bar, 'stock_bas', k), b = await dest(G, bar, 'stock_bas', k)
+  T('W3a', 'Deux téléphones signalent la même nouvelle : la première part, la seconde ne renvoie rien', '2 puis 0', `${a.rows?.length} puis ${b.rows?.length}`, a.rows?.length === 2 && b.rows?.length === 0)
+  const autre = await dest(C, bar, 'stock_bas', 'stock_bas:castel2')
+  T('W3b', 'Une autre nouvelle part normalement', '2', String(autre.rows?.length), autre.rows?.length === 2)
+  await admin("update public.notification_envoyee set envoye_le = now() - interval '13 hours' where cle = $1", [k])
+  const apres = await dest(C, bar, 'stock_bas', k)
+  T('W3c', 'La même nouvelle, 13 h plus tard, part de nouveau', '2', String(apres.rows?.length), apres.rows?.length === 2)
+  const lignes = await admin('select count(*) n from public.notification_envoyee where etablissement_id = $1 and cle = $2', [bar, k])
+  T('W3d', 'Une seule ligne gardée par nouvelle (l\'ancienne est remplacée)', '1', lignes.rows[0].n, lignes.rows[0].n === '1')
+}
+
+// ---------- Qui a le droit de demander ----------
+{
+  const hors = await dest(X, bar, 'stock_bas', 'pirate:1')
+  T('W4a', 'Quelqu\'un d\'un autre bar ne peut pas demander la liste', 'pas_membre', code(hors), hors.error?.message === 'pas_membre')
+  const susp = await dest(S, bar, 'stock_bas', 'pirate:2')
+  T('W4b', 'Un accès suspendu ne peut pas demander la liste', 'pas_membre', code(susp), susp.error?.message === 'pas_membre')
+  const anon = await dest(null, bar, 'stock_bas', 'pirate:3')
+  T('W4c', 'Sans compte : refusé', 'refusé', code(anon), !!anon.error)
+  const inconnu = await dest(P, bar, 'pirate', 'pirate:4')
+  T('W4d', 'Un type inconnu est refusé', 'type_inconnu', code(inconnu), inconnu.error?.message === 'type_inconnu')
+  const vide = await dest(P, bar, 'stock_bas', '')
+  T('W4e', 'Une clé vide est refusée', 'cle_invalide', code(vide), vide.error?.message === 'cle_invalide')
+  const longue = await dest(P, bar, 'stock_bas', 'x'.repeat(130))
+  T('W4f', 'Une clé trop longue est refusée', 'cle_invalide', code(longue), longue.error?.message === 'cle_invalide')
+  // le suspendu, même abonné avant sa suspension, ne reçoit rien
+  await admin("insert into public.appareil_push (utilisateur, etablissement_id, endpoint, p256dh, auth) values ($1, $2, $3, $4, $5)", [S, bar, ep('S'), cle, auth])
+  const r = await dest(P, bar, 'stock_bas', 'stock_bas:apres-suspension')
+  T('W4g', 'Un accès suspendu ne reçoit plus rien', 'pas S', noms(r), !noms(r).split(',').includes('S'))
+}
+
+// ---------- Oublier / retirer ----------
+{
+  const autreBar = await creerBar(X, 'Autre bar 2')
+  await req(X, 'select public.enregistrer_appareil_push($1, $2, $3, $4)', [autreBar, ep('Xautre'), cle, auth])
+  await req(C, 'select public.oublier_appareils_push($1)', [[ep('Xautre')]])
+  const reste = await admin('select count(*) n from public.appareil_push where endpoint = $1', [ep('Xautre')])
+  T('W5a', 'Un membre d\'un autre bar ne peut pas faire oublier l\'abonnement de quelqu\'un d\'autre', '1 reste', reste.rows[0].n, reste.rows[0].n === '1')
+  await req(P, 'select public.oublier_appareils_push($1)', [[ep('C')]])
+  const c1 = await admin('select count(*) n from public.appareil_push where endpoint = $1', [ep('C')])
+  T('W5b', 'Un abonnement mort est oublié par un membre du même bar', '0', c1.rows[0].n, c1.rows[0].n === '0')
+  await req(G, 'select public.retirer_appareil_push($1, null)', [ep('P')])
+  const p1 = await admin('select count(*) n from public.appareil_push where endpoint = $1', [ep('P')])
+  T('W5c', 'On ne retire pas le téléphone d\'un autre', '1 reste', p1.rows[0].n, p1.rows[0].n === '1')
+  await req(P, 'select public.retirer_appareil_push($1, $2)', [ep('P'), bar])
+  const p2 = await admin('select count(*) n from public.appareil_push where endpoint = $1', [ep('P')])
+  T('W5d', 'On retire son propre téléphone', '0', p2.rows[0].n, p2.rows[0].n === '0')
+  const fk = await admin("select count(*) n from pg_constraint where conrelid = 'public.appareil_push'::regclass and contype = 'f' and confdeltype = 'c'")
+  T('W5e', 'Les abonnements disparaissent avec le bar ou le compte (le nettoyage des données de test continue de marcher)', '2 liens en cascade', fk.rows[0].n, fk.rows[0].n === '2')
+}
+await pool.end()
+process.exit(bilan('notifications') ? 0 : 1)

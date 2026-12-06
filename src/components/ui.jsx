@@ -240,9 +240,10 @@ export const IconeSortie = () => (
 )
 // Le bouton du menu, dessiné d'après le modèle : un carré arrondi gris, avec dedans une pastille pleine (menu fermé)
 // qui devient un trait fin (menu ouvert). 36 x 33, orange (la couleur BarPoint), sans fond.
-export function BoutonMenu({ ouvert, onClick }) {
+export function BoutonMenu({ ouvert, onClick, point = 0 }) {
   return (
-    <button type="button" aria-label="Menu" aria-expanded={ouvert} onClick={onClick} data-testid="bouton-menu" className="flex h-9 w-10 shrink-0 items-center justify-center text-braise active:scale-95">
+    <button type="button" aria-label="Menu" aria-expanded={ouvert} onClick={onClick} data-testid="bouton-menu"  className="relative flex h-9 w-10 shrink-0 items-center justify-center text-braise active:scale-95">
+      {point > 0 && <span data-testid="point-notifs" aria-label={`${point} notification${point > 1 ? 's' : ''} non lue${point > 1 ? 's' : ''}`} className="absolute -right-1 -top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-alerte px-1 text-[11px] font-bold leading-none text-white">{point > 9 ? '9+' : point}</span>}
       <svg width="36" height="33" viewBox="0 0 44 40" fill="none" aria-hidden="true" style={{ overflow: "visible" }}>
         <rect x="1.4" y="1.4" width="41.2" height="37.2" rx="8" stroke="currentColor" strokeWidth="2.8" />
         <rect x="9.5" y="10" width={ouvert ? 3.2 : 14} height="20" rx={ouvert ? 1.6 : 3.6} fill="currentColor" style={{ transition: 'width .18s ease, rx .18s ease' }} />

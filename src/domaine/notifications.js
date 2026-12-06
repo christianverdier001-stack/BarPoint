@@ -1,0 +1,91 @@
+// NOTIFICATIONS : quelles choses méritent de prévenir quelqu'un, et qui doit les voir. Pur : ni React, ni réseau, ni stockage.
+//
+// Une notification naît d'un CHANGEMENT entre deux états du bar (« avant » et « après »), jamais de l'état tout seul :
+// un bar qui s'ouvre avec un stock déjà bas ne sonne pas (c'est déjà dans « À traiter » sur l'accueil).
+// La même règle sert à l'écran (bandeau + liste) et à l'envoi sur les téléphones (push).
+//
+// Qui voit quoi : chaque type a un droit (les mêmes clés que les comptes utilisateurs). Le promoteur les a tous.
+import { fcfa, casiersEtBouteilles } from '../utils.js'
+
+// droit : celui qu'il faut avoir pour recevoir ce type. null = promoteur seulement.
+// sensible : touche à l'argent ou aux comptes (affiché en orange dans la liste)
+export const TYPES_NOTIF = {
+  stock_bas: { droit: 'stock', sensible: false },
+  ecart_stock: { droit: 'stock', sensible: true },
+  depense_elevee: { droit: 'benefice', sensible: true },
+  ecart_caisse: { droit: 'tiroir', sensible: true },
+  invitation_acceptee: { droit: null, sensible: true },
+}
+export const SEUIL_DEPENSE_DEFAUT = 20000
+
+// Ce type est-il pour cette personne ? (peut : la fonction des droits ; promoteur : tous les droits)
+export const peutRecevoir = (type, peut, promoteur) => {
+  const t = TYPES_NOTIF[type]
+  if (!t) return false
+  if (promoteur) return true
+  return t.droit ? !!peut(t.droit) : false
+}
+
+// Le texte affiché : une seule fabrique, pour l'écran ET pour le téléphone (le serveur ne reçoit que le type et un objet court).
+export function texteNotif(type, objet = '', montant = 0) {
+  const o = String(objet || '').slice(0, 60)
+  switch (type) {
+    case 'stock_bas': return { titre: `${o || 'Une boisson'} : stock critique`, detail: montant ? `Il reste ${montant}. Pense à commander.` : 'Pense à commander.', vers: ['stock'] }
+    case 'ecart_stock': return { titre: `Écart de stock : ${o || 'une boisson'}`, detail: montant ? `Il manque ${montant} par rapport au stock noté.` : 'Le comptage ne correspond pas au stock noté.', vers: ['stock'] }
+    case 'depense_elevee': return { titre: `Dépense élevée : ${fcfa(montant)}`, detail: o || 'Une dépense a été notée.', vers: ['depenses'] }
+    case 'ecart_caisse': return { titre: `Écart de caisse : ${fcfa(Math.abs(montant))}`, detail: montant < 0 ? 'Il manque de l’argent dans le tiroir.' : 'Il y a plus d’argent que prévu dans le tiroir.', vers: ['caissegerant'] }
+    case 'invitation_acceptee': return { titre: `${o || 'Quelqu’un'} a rejoint ton bar`, detail: 'Son compte est ouvert avec les droits que tu as choisis.', vers: ['comptes'] }
+    default: return null
+  }
+}
+
+const fait = (type, cle, objet, montant, extra = {}) => ({ type, cle, objet, montant, sensible: TYPES_NOTIF[type].sensible, ...texteNotif(type, objet, montant), ...extra })
+
+// Ce qui vient de se passer entre deux états. avant / apres : l'état du bar (réducteur) ; calcAvant / calcApres : calculer(etat).
+// seuilDepense : à partir de quel montant une dépense est « élevée » (0 ou rien : jamais).
+export function detecter({ avant, apres, calcAvant, calcApres, seuilDepense = SEUIL_DEPENSE_DEFAUT }) {
+  const sorties = []
+  if (!avant || !apres || avant === apres) return sorties
+
+  // 1) un produit vient de passer sous son seuil (et aucune commande n'est déjà en route)
+  const niveauAvant = new Map((calcAvant?.stocks || []).map((s) => [s.id, s.niveau]))
+  for (const s of calcApres?.stocks || []) {
+    if (s.niveau === 'bas' && niveauAvant.has(s.id) && niveauAvant.get(s.id) !== 'bas' && !(s.enCommande > 0)) {
+      sorties.push(fait('stock_bas', `stock_bas:${s.id}`, s.nom, casiersEtBouteilles(Math.max(0, s.reste), s.taille)))
+    }
+  }
+
+  // 2) une dépense élevée vient d'être notée
+  if (seuilDepense > 0) {
+    const vues = new Set((avant.depenses || []).map((d) => d.id))
+    for (const d of apres.depenses || []) {
+      if (!vues.has(d.id) && !d.annulee && d.montant >= seuilDepense) sorties.push(fait('depense_elevee', `depense:${d.id}`, d.label, d.montant))
+    }
+  }
+
+  // 3) le tiroir a été compté et ne tombe pas juste
+  const c = apres.caisse?.comptage
+  if (c && c.le !== avant.caisse?.comptage?.le && c.ecart) sorties.push(fait('ecart_caisse', `ecart_caisse:${c.le}`, '', c.ecart))
+
+  // 4) un comptage de stock donne un écart (manque)
+  const ancien = avant.inventaire?.lignes || {}
+  const noms = new Map((apres.produits || []).map((p) => [p.id, p.nom]))
+  for (const [id, l] of Object.entries(apres.inventaire?.lignes || {})) {
+    if (l.id !== ancien[id]?.id && l.ecart < 0) sorties.push(fait('ecart_stock', `ecart_stock:${l.id}`, noms.get(id) || '', -l.ecart))
+  }
+  return sorties
+}
+
+// Garder une liste courte, sans doublons rapprochés : même clé dans les 12 dernières heures = même nouvelle.
+export const DOUBLON_MS = 12 * 3600 * 1000
+export const GARDEES = 50
+export function ajouterNotifs(liste, nouvelles, maintenant) {
+  let l = liste
+  const ajoutees = []
+  for (const n of nouvelles) {
+    if (l.some((x) => x.cle === n.cle && maintenant - x.le < DOUBLON_MS)) continue
+    const ligne = { id: `${n.cle}@${maintenant}`, cle: n.cle, type: n.type, titre: n.titre, detail: n.detail, vers: n.vers, sensible: n.sensible, le: maintenant, lue: false }
+    l = [ligne, ...l]; ajoutees.push(ligne)
+  }
+  return { liste: l.slice(0, GARDEES), ajoutees }
+}

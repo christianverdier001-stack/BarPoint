@@ -7,11 +7,12 @@ import { fcfa } from '../utils'
 // La configuration (nom, logo, compte, sauvegarde, alertes, paiements, aide) est dans Paramètres, et seulement là.
 // Sur ordinateur, Rapports et Paramètres ont déjà leur bouton dans le menu de gauche : on ne les répète pas ici.
 export default function Menu({ allerA }) {
-  const { etat, calc } = useStore()
+  const { etat, calc, notifications } = useStore()
   const large = useEcranPC()
   const { peut } = useDroits()
   const chm = chargesDuMois(etat, moisDe(Date.now()))
   const lignes = [
+    ['Notifications', notifications.nonLues ? `${notifications.nonLues} non lue${notifications.nonLues > 1 ? 's' : ''}` : 'Stock critique, dépenses, tiroir', () => allerA('notifications'), '🔔'],
     ['Ardoise', calc.ardoiseTotal > 0 ? `On te doit ${fcfa(calc.ardoiseTotal)}` : 'Les clients qui paient plus tard', () => allerA('ardoise'), '📒'],
     ['Personnel', calc.personnelAPayer > 0 ? `Tu dois ${fcfa(calc.personnelAPayer)}` : 'Salaires et avances', () => allerA('personnel'), '👥'],
     ['Fournisseurs', calc.dettesFournisseurs > 0 ? `Tu dois ${fcfa(calc.dettesFournisseurs)}` : 'Tout est payé', () => allerA('fournisseurs'), '🚚'],

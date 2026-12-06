@@ -10,6 +10,7 @@ Les fichiers de `migrations/` se jouent dans l'ordre de leur nom. Ils créent le
 | `20261205000000_droits_charges.sql` | les 4 gestes des charges du mois (`CHARGE_SAUVER`, `CHARGE_SUPPRIMER`, `CHARGE_PAYER`, `CHARGE_ANNULER_PAIEMENT`). **Générée** aussi : un geste ajouté plus tard va dans un nouveau fichier (voir `LOTS` dans `scripts/generer-droits-sql.mjs`) |
 | `20261206000000_droits_imprevus.sql` | les 2 gestes des imprévus du mois (`IMPREVU_AJOUTER`, `IMPREVU_ANNULER`). **Générée** aussi (dernier lot de `LOTS`) |
 | `20261207000000_droits_logo.sql` | le geste du logo du bar (`LOGO_BAR`). **Générée** aussi (dernier lot de `LOTS`) |
+| `20261209000000_notifications_push.sql` | notifications sur téléphone fermé : tables `appareil_push` et `notification_envoyee` + 4 fonctions (`enregistrer_appareil_push`, `retirer_appareil_push`, `destinataires_push`, `oublier_appareils_push`). Ne fait qu'**ajouter**. Voir `docs/notifications.md` |
 
 Ne jamais modifier une migration déjà jouée : en ajouter une nouvelle.
 

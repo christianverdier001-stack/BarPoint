@@ -9,12 +9,14 @@
 //     gardé dans une file, puis envoyé à la base dans l'ordre. L'état affiché est recalé sur la base à l'ouverture,
 //     au retour du réseau, au retour sur l'app et après un refus.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
-import { calculer, maintenant, etatDepart, nouvelId, coupureDue } from './domaine/index.js'
+import { calculer, maintenant, etatDepart, nouvelId, coupureDue, detecter, peutRecevoir, ajouterNotifs, SEUIL_DEPENSE_DEFAUT } from './domaine/index.js'
 import { depot } from './donnees/depot.js'
 import { client } from './donnees/clientSupabase.js'
 import { creerNuage, lireConfig, ecrireConfig, avecEcran } from './donnees/nuage.js'
 import { raisonLisible } from './donnees/depotSupabase.js'
 import { copierSiDue } from './donnees/copiesAuto.js'
+import { lireNotifs, ecrireNotifs } from './donnees/notifs.js'
+import { signaler, viderFile } from './donnees/push.js'
 
 export * from './domaine/index.js'
 export const testerStockage = () => depot.tester()
@@ -77,8 +79,22 @@ export function StoreProvider({ children }) {
   const [session, setSession] = useState(undefined) // undefined : on ne sait pas encore ; null : pas connecté
   const [acces, setAcces] = useState(() => (N ? N.lireAcces() : null)) // { role, nom, libelle, droits, actif } ; null = pas encore su
   surSync.current = setSync
+  // Notifications : la liste gardée sur ce téléphone, et ce qui vient d'arriver (bandeau en haut de l'écran, quelques secondes)
+  const eidNotif = cfg?.etablissementId || 'local'
+  const [notifs, setNotifs] = useState(() => lireNotifs(eidNotif))
+  const [recentes, setRecentes] = useState([])
+  const notifsRef = useRef(notifs)
+  const prevNotif = useRef(null)
+  const sautNotif = useRef(false)
+  const derniereLecture = useRef(0)
+  const droitsNotif = useRef({ peut: () => true, promoteur: true })
 
   const changer = useCallback((e) => { ref.current = e; setEtat(e) }, [])
+  {
+    // les droits de ce compte, comme useDroits (inconnu au démarrage = restreint)
+    const invite = !!N && (acces?.role === 'utilisateur' || (!acces && lecture.phase === 'demarrage'))
+    droitsNotif.current = { peut: (c) => !invite || (acces?.droits || []).includes(c), promoteur: !invite }
+  }
 
   // ---- Relire la base et se remettre d'accord ----
   const recaler = useCallback(async () => {
@@ -86,6 +102,9 @@ export function StoreProvider({ children }) {
     const r = await N.recaler()
     if (r.ok) {
       const e = avecEcran(r.etat, ref.current)
+      // Premier chargement, ou retour après une longue absence : ce qui a changé entre-temps n'est pas « nouveau » (pas de notification en rafale)
+      sautNotif.current = !(derniereLecture.current && Date.now() - derniereLecture.current < 15 * 60 * 1000)
+      derniereLecture.current = Date.now()
       changer(e)
       N.ecrireCopie(e)
       if (r.acces) { setAcces(r.acces); N.ecrireAcces(r.acces) }
@@ -229,6 +248,51 @@ export function StoreProvider({ children }) {
     return calculer(etat, maintenant())
   }, [etat, tick])
 
+  // Notifications : on compare chaque nouvel état au précédent. Seul un CHANGEMENT sonne (stock qui passe sous le seuil, grosse dépense...).
+  // Chaque événement est signalé aux autres téléphones du bar (push) ; ce téléphone n'affiche que ce que son compte a le droit de voir.
+  useEffect(() => {
+    const p = prevNotif.current
+    prevNotif.current = { etat, calc }
+    if (!p || !etat.reel || lecture.phase === 'demarrage') return
+    if (sautNotif.current) { sautNotif.current = false; return }
+    const trouvees = detecter({ avant: p.etat, apres: etat, calcAvant: p.calc, calcApres: calc, seuilDepense: etat.reglages?.seuilDepense ?? SEUIL_DEPENSE_DEFAUT })
+    if (!trouvees.length) return
+    if (N && session) trouvees.forEach((n) => signaler(cfg.etablissementId, n))
+    const visibles = trouvees.filter((n) => peutRecevoir(n.type, droitsNotif.current.peut, droitsNotif.current.promoteur))
+    if (!visibles.length) return
+    const r = ajouterNotifs(notifsRef.current, visibles, Date.now())
+    if (!r.ajoutees.length) return
+    notifsRef.current = r.liste
+    setNotifs(r.liste)
+    ecrireNotifs(eidNotif, r.liste)
+    setRecentes((x) => [...r.ajoutees, ...x].slice(0, 3))
+  }, [calc]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!recentes.length) return
+    const t = setTimeout(() => setRecentes((x) => x.slice(0, -1)), 7000)
+    return () => clearTimeout(t)
+  }, [recentes])
+  // au retour du réseau, on renvoie les notifications qui n'avaient pas pu partir
+  useEffect(() => {
+    if (!N) return
+    const f = () => viderFile()
+    f()
+    window.addEventListener('online', f)
+    return () => window.removeEventListener('online', f)
+  }, [N])
+  const notifications = useMemo(() => {
+    const garder = (l) => { notifsRef.current = l; setNotifs(l); ecrireNotifs(eidNotif, l) }
+    return {
+      liste: notifs,
+      nonLues: notifs.filter((n) => !n.lue).length,
+      recentes,
+      marquerLue: (id) => garder(notifsRef.current.map((n) => (n.id === id ? { ...n, lue: true } : n))),
+      marquerLues: () => garder(notifsRef.current.map((n) => ({ ...n, lue: true }))),
+      effacer: () => { garder([]); setRecentes([]) },
+      fermerBandeau: (id) => setRecentes((x) => x.filter((n) => n.id !== id)),
+    }
+  }, [notifs, recentes, eidNotif])
+
   // Tout ce que l'écran « Compte et synchronisation » et la pastille de l'en-tête ont besoin de savoir
   const nuageInfo = useMemo(() => ({
     disponible: !!client,                 // l'app a-t-elle été construite avec la connexion ?
@@ -245,6 +309,6 @@ export function StoreProvider({ children }) {
     choisirBar(c) { if (ecrireConfig(localStorage, c)) window.location.reload(); else return false },
   }), [N, cfg, session, lecture, sync, recaler, acces])
 
-  const value = useMemo(() => ({ etat, calc, dispatch, sauvegarde, nuage: nuageInfo }), [etat, calc, dispatch, sauvegarde, nuageInfo])
+  const value = useMemo(() => ({ etat, calc, dispatch, sauvegarde, nuage: nuageInfo, notifications }), [etat, calc, dispatch, sauvegarde, nuageInfo, notifications])
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }

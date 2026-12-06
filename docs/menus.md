@@ -7,7 +7,7 @@ Un bouton de menu = un écran, et un écran n'a qu'un seul bouton de menu. Les r
 Accueil, Caisse, Équipe, Stock, Point du Soir.
 
 ## Menu : gérer le bar au quotidien
-Ardoise, Personnel, Fournisseurs, Mobile Money, Caisse du gérant, Dépenses du jour, Charges du mois (avec les imprévus),
+Notifications (première ligne, avec le nombre de non lues), Ardoise, Personnel, Fournisseurs, Mobile Money, Caisse du gérant, Dépenses du jour, Charges du mois (avec les imprévus),
 Carte, prix et stocks, Promotions, Rapports, Soirées passées (vrai bar seulement), Paramètres.
 
 Sur ordinateur, **Rapports** et **Paramètres** ont leur bouton dans le menu de gauche : la page Menu ne les répète pas.

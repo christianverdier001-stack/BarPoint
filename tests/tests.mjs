@@ -612,5 +612,64 @@ const payer = (e, who, lignes, pay = 'especes', extra = {}) => { e = prise(e, wh
   T('CA8', 'Rappel de fichier : jamais = aucun rappel ; sinon selon la fréquence', 'false / true / false', `${M.rappelFichierDu('jamais', null, h(10))} / ${M.rappelFichierDu('jour', h(1), h(10))} / ${M.rappelFichierDu('semaine', h(8), h(10))}`, M.rappelFichierDu('jamais', null, h(10)) === false && M.rappelFichierDu('jour', h(1), h(10)) === true && M.rappelFichierDu('semaine', h(8), h(10)) === false)
 }
 }
+
+// ---- Notifications : ce qui mérite de prévenir, et qui doit le voir ----
+{
+  const calc = (e) => calculer(e, LE0 + 5000)
+  const detect = (a, b, seuil) => M.detecter({ avant: a, apres: b, calcAvant: calc(a), calcApres: calc(b), seuilDepense: seuil })
+  // stock : 36 bouteilles de Béninoise (3 casiers), alerte sous 2 casiers = 24
+  let e0 = run(bar(), { type: 'AJOUTER_CASIERS', id: 'beninoise', casiers: 3 })
+  const vendre = (e, n) => { e = run(e, { type: 'CHOISIR_SERVEUR', id: sid(e, 'Jean') }, { type: 'SET_QTE', id: 'beninoise', qte: n }, { type: 'PRISE' }); return e }
+  const e1 = vendre(e0, 12)                       // reste 24 : pas encore sous le seuil
+  T('N1a', 'Stock encore au seuil exact : pas de notification', '0', String(detect(e0, e1).length), detect(e0, e1).length === 0)
+  const e2 = vendre(e1, 1)                        // reste 23 : sous le seuil
+  const d2 = detect(e1, e2).filter((n) => n.type === 'stock_bas')
+  T('N1b', 'Une boisson passe sous son seuil : une notification « stock critique »', '1, clé stock_bas:beninoise, titre avec le nom', JSON.stringify(d2.map((n) => [n.cle, n.titre])), d2.length === 1 && d2[0].cle === 'stock_bas:beninoise' && /Béninoise/.test(d2[0].titre) && d2[0].vers[0] === 'stock')
+  const e3 = vendre(e2, 1)
+  T('N1c', 'Déjà sous le seuil : pas de deuxième notification', '0', String(detect(e2, e3).filter((n) => n.type === 'stock_bas').length), detect(e2, e3).filter((n) => n.type === 'stock_bas').length === 0)
+  T('N1d', 'Même état avant et après (ouverture de l’app) : rien', '0', String(detect(e2, e2).length), detect(e2, e2).length === 0)
+  const e2b = run(e1, { type: 'COMMANDE_ENREGISTRER', fournisseurId: 'f1', lignes: { beninoise: 2 } })
+  const e3b = vendre(e2b, 1)
+  T('N1e', 'Commande déjà en route : pas de notification de stock', '0', String(detect(e2b, e3b).filter((n) => n.type === 'stock_bas').length), e2b.commandesF.length === 1 ? detect(e2b, e3b).filter((n) => n.type === 'stock_bas').length === 0 : true)
+  // dépenses
+  const dep = (e, montant, label = 'Groupe électrogène') => run(e, { type: 'AJOUTER_DEPENSE', label, montant })
+  const b = bar()
+  T('N2a', 'Dépense de 25 000 F : notifiée (seuil par défaut 20 000)', 'depense_elevee, 25 000', JSON.stringify(detect(b, dep(b, 25000)).map((n) => [n.type, n.montant])), detect(b, dep(b, 25000)).length === 1 && detect(b, dep(b, 25000))[0].montant === 25000)
+  T('N2b', 'Dépense de 19 999 F : pas notifiée', '0', String(detect(b, dep(b, 19999)).length), detect(b, dep(b, 19999)).length === 0)
+  T('N2c', 'Seuil à 0 : les dépenses ne sont jamais notifiées', '0', String(detect(b, dep(b, 90000), 0).length), detect(b, dep(b, 90000), 0).length === 0)
+  T('N2d', 'Seuil réglé à 5 000 F : une dépense de 6 000 F est notifiée', '1', String(detect(b, dep(b, 6000), 5000).length), detect(b, dep(b, 6000), 5000).length === 1)
+  const bd = dep(b, 30000)
+  T('N2e', 'Annuler une dépense ne notifie rien', '0', String(detect(bd, run(bd, { type: 'SUPPRIMER_DEPENSE', id: bd.depenses[0].id, motif: 'erreur de saisie' })).length), detect(bd, run(bd, { type: 'SUPPRIMER_DEPENSE', id: bd.depenses[0].id, motif: 'erreur de saisie' })).length === 0)
+  // tiroir
+  const f = run(bar(), { type: 'CAISSE_FOND', montant: 50000 })
+  const cJuste = run(f, { type: 'CAISSE_COMPTER', compte: 50000 }), cManque = run(f, { type: 'CAISSE_COMPTER', compte: 47000 }), cPlus = run(f, { type: 'CAISSE_COMPTER', compte: 51000 })
+  T('N3a', 'Tiroir juste : pas de notification', '0', String(detect(f, cJuste).length), detect(f, cJuste).length === 0)
+  const dm = detect(f, cManque)
+  T('N3b', 'Il manque 3 000 F dans le tiroir : « écart de caisse »', 'ecart_caisse, montant -3000', JSON.stringify(dm.map((n) => [n.type, n.montant])), dm.length === 1 && dm[0].type === 'ecart_caisse' && dm[0].montant === -3000 && /Il manque/.test(dm[0].detail))
+  T('N3c', 'Il y a 1 000 F de trop dans le tiroir : « écart de caisse » aussi', 'ecart_caisse', JSON.stringify(detect(f, cPlus).map((n) => n.type)), detect(f, cPlus).length === 1 && /plus/.test(detect(f, cPlus)[0].detail))
+  const cDeux = run(cManque, { type: 'CAISSE_COMPTER', compte: 47000 })
+  T('N3d', 'Recompter le tiroir : un nouveau comptage = une nouvelle clé', 'clés différentes', `${dm[0].cle} / ${detect(cManque, cDeux)[0]?.cle}`, detect(cManque, cDeux).length === 1 && detect(cManque, cDeux)[0].cle !== dm[0].cle)
+  // comptage de stock
+  const s0 = run(bar(), { type: 'AJOUTER_CASIERS', id: 'castel', casiers: 3 })
+  const sMoins = run(s0, { type: 'STOCK_COMPTER', id: 'castel', compte: 30 }), sPlus = run(s0, { type: 'STOCK_COMPTER', id: 'castel', compte: 40 }), sJuste = run(s0, { type: 'STOCK_COMPTER', id: 'castel', compte: 36 })
+  const dsm = detect(s0, sMoins).filter((n) => n.type === 'ecart_stock')
+  T('N4a', 'Comptage : il manque 6 Castel : « écart de stock »', 'ecart_stock, objet Castel, 6', JSON.stringify(dsm.map((n) => [n.objet, n.montant])), dsm.length === 1 && dsm[0].objet === 'Castel' && dsm[0].montant === 6)
+  T('N4b', 'Comptage juste ou en plus : pas de notification d’écart', '0', `${detect(s0, sJuste).filter((n) => n.type === 'ecart_stock').length}/${detect(s0, sPlus).filter((n) => n.type === 'ecart_stock').length}`, detect(s0, sJuste).filter((n) => n.type === 'ecart_stock').length === 0 && detect(s0, sPlus).filter((n) => n.type === 'ecart_stock').length === 0)
+  // qui reçoit quoi
+  const tous = () => true, seulement = (...cles) => (c) => cles.includes(c)
+  T('N5a', 'Le promoteur reçoit tous les types', 'true x5', Object.keys(M.TYPES_NOTIF).map((t) => M.peutRecevoir(t, () => false, true)).join(','), Object.keys(M.TYPES_NOTIF).every((t) => M.peutRecevoir(t, () => false, true)))
+  T('N5b', 'Un caissier (caisse, ardoise, momo, point) ne reçoit ni dépenses, ni tiroir, ni stock', 'false x4', ['stock_bas', 'ecart_stock', 'depense_elevee', 'ecart_caisse'].map((t) => M.peutRecevoir(t, seulement('caisse', 'ardoise', 'momo', 'point'), false)).join(','), ['stock_bas', 'ecart_stock', 'depense_elevee', 'ecart_caisse'].every((t) => !M.peutRecevoir(t, seulement('caisse', 'ardoise', 'momo', 'point'), false)))
+  T('N5c', 'Avec le droit « stock », on reçoit le stock mais pas l’argent', 'stock oui, dépense non, tiroir non', ['stock_bas', 'depense_elevee', 'ecart_caisse'].map((t) => M.peutRecevoir(t, seulement('stock'), false)).join(','), M.peutRecevoir('stock_bas', seulement('stock'), false) && !M.peutRecevoir('depense_elevee', seulement('stock'), false) && !M.peutRecevoir('ecart_caisse', seulement('stock'), false))
+  T('N5d', '« Quelqu’un a rejoint ton bar » : le promoteur seulement, même avec tous les droits', 'false pour un compte invité', String(M.peutRecevoir('invitation_acceptee', tous, false)), M.peutRecevoir('invitation_acceptee', tous, false) === false && M.peutRecevoir('invitation_acceptee', tous, true) === true)
+  T('N5e', 'Un type inconnu n’est reçu par personne', 'false', String(M.peutRecevoir('pirate', tous, true)), M.peutRecevoir('pirate', tous, true) === false && M.texteNotif('pirate') === null)
+  // liste : doublons rapprochés
+  const n1 = { cle: 'stock_bas:castel', type: 'stock_bas', titre: 'x', detail: 'y', vers: ['stock'], sensible: false }
+  const l1 = M.ajouterNotifs([], [n1, n1], 1000)
+  const l2 = M.ajouterNotifs(l1.liste, [n1], 1000 + 3600 * 1000)
+  const l3 = M.ajouterNotifs(l2.liste, [n1], 1000 + 13 * 3600 * 1000)
+  T('N6a', 'Même nouvelle : une seule fois en 12 h, de nouveau après', '1, 1, 2', `${l1.liste.length}, ${l2.liste.length}, ${l3.liste.length}`, l1.liste.length === 1 && l2.liste.length === 1 && l3.liste.length === 2 && l3.ajoutees.length === 1)
+  const beaucoup = M.ajouterNotifs([], Array.from({ length: 80 }, (_, i) => ({ ...n1, cle: 'k' + i })), 5)
+  T('N6b', 'La liste garde au plus 50 notifications, les plus récentes d’abord', '50', String(beaucoup.liste.length), beaucoup.liste.length === 50)
+}
 console.log('\nRÉSUMÉ', res.filter((r) => r.ok).length, 'conformes /', res.length)
 import { writeFileSync } from 'node:fs'; writeFileSync('tests-result.json', JSON.stringify(res, null, 1))

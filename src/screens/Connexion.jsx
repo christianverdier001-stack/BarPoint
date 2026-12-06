@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useStore } from '../store.jsx'
 import { client } from '../donnees/clientSupabase.js'
+import { signaler } from '../donnees/push.js'
 import { messageAuth } from '../auth.js'
 import Braises from '../components/Braises.jsx'
 import { Bouton, LogoHorizontal } from '../components/ui.jsx'
@@ -75,6 +76,12 @@ export default function Connexion({ mode: modeDepart = 'connexion', allerA, onRe
       if (r.error) { setErreur(/confirm/i.test(r.error.message || '') ? 'Compte créé. Ouvre le message reçu par e-mail pour le confirmer, puis reviens ici avec le même code.' : messageAuth(r.error)); return }
       const a = await client.rpc('accepter_invitation', { p_code: codeInv })
       if (a.error) { setErreur(messageAuth(a.error)); return }
+      // prévient le promoteur (notification push) : sans conséquence si ça n'aboutit pas
+      try {
+        const moi = await client.from('adhesion').select('nom').eq('etablissement_id', a.data).maybeSingle()
+        const uid = (await client.auth.getSession()).data.session?.user?.id || ''
+        signaler(a.data, { type: 'invitation_acceptee', cle: `invitation:${a.data}:${uid}`, objet: moi.data?.nom || '', montant: 0 })
+      } catch { /* rien */ }
       const b = await client.from('etablissement').select('nom').eq('id', a.data).maybeSingle()
       setMdp(''); onTermine(null); nuage.choisirBar({ etablissementId: a.data, nom: b.data?.nom || '' })
     } catch (e) { setErreur(messageAuth(e)) } finally { setOccupe(false) }

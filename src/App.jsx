@@ -27,6 +27,7 @@ import { client } from './donnees/clientSupabase.js'
 import { effacerSortie, estSorti, marquerSortie } from './deconnexion.js'
 import { ecranAutorise } from './droitsEcrans.js'
 import Comptes from './screens/Comptes.jsx'
+import Notifications from './screens/Notifications.jsx'
 import InstallerApp from './components/InstallerApp.jsx'
 import MiseAJour from './components/MiseAJour.jsx'
 import Offre from './screens/Offre.jsx'
@@ -46,7 +47,7 @@ const ONGLETS = [
 const PARENT = { serveur: 'equipe', depenses: 'point' }
 // Paramètres et ses pages : Paramètres reste allumé dans le menu de gauche
 const PARAMETRES = ['reglages', 'sauvegarde', 'compte']
-const SOUS_MENU = ['comptes', 'menu', 'produits', 'promotions', 'rapports', 'reglages', 'caissegerant', 'momo', 'fournisseurs', 'personnel', 'ardoise', 'sauvegarde', 'historique', 'compte', 'charges']
+const SOUS_MENU = ['notifications', 'comptes', 'menu', 'produits', 'promotions', 'rapports', 'reglages', 'caissegerant', 'momo', 'fournisseurs', 'personnel', 'ardoise', 'sauvegarde', 'historique', 'compte', 'charges']
 
 function ItemNav({ id, nom, Icone, actif, calc, allerA, lateral = false }) {
   const pastille = (cls, n) => <span className={`absolute -right-3 -top-2 flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-xs font-bold ${cls}`}>{n}</span>
@@ -85,7 +86,7 @@ function MarqueBar({ etat, allerA, hauteur }) {
 }
 
 export default function App() {
-  const { etat, calc, dispatch, nuage } = useStore()
+  const { etat, calc, dispatch, nuage, notifications } = useStore()
   const large = useEcranPC()
   const [nav, setNav] = useState({ ecran: 'accueil', id: null, retour: null })
   const { peut, promoteur } = useDroits()
@@ -117,6 +118,14 @@ export default function App() {
   const modeConnexion = connexion ?? (portail ? 'connexion' : null)
   // retour : impossible si la connexion est obligatoire ; après une déconnexion, on revient à la page d'accueil
   const retourConnexion = sorti ? () => { setConnexion(null); setSortiVu(false) } : portail || connexion === 'nouveau-mdp' ? null : () => setConnexion(null)
+  // Toucher une notification du téléphone : on arrive sur l'écran concerné (adresse /?aller=stock, ou message du service worker si l'app était ouverte)
+  useEffect(() => {
+    const ouvrir = (vers) => { const v = (Array.isArray(vers) ? vers : String(vers || '').split('.')).filter(Boolean); if (v.length) allerA(...v) }
+    try { const q = new URLSearchParams(window.location.search).get('aller'); if (q) { ouvrir(q); window.history.replaceState(null, '', window.location.pathname) } } catch { /* rien */ }
+    const msg = (e) => { if (e.data?.type === 'OUVRIR') ouvrir(e.data.vers) }
+    navigator.serviceWorker?.addEventListener?.('message', msg)
+    return () => navigator.serviceWorker?.removeEventListener?.('message', msg)
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const ecran = nav.ecran
   const onglet = PARENT[ecran] || ecran
 
@@ -160,7 +169,7 @@ export default function App() {
                   <IconeSortie />
                 </button>
               )}
-              <BoutonMenu ouvert={ecran === 'menu'} onClick={() => allerA(ecran === 'menu' ? 'accueil' : 'menu')} />
+              <BoutonMenu point={notifications.nonLues} ouvert={ecran === 'menu'} onClick={() => allerA(ecran === 'menu' ? 'accueil' : 'menu')} />
             </div>
           </div>
           <div className="mt-0.5 flex items-center gap-2 text-base text-white/55">
@@ -205,6 +214,7 @@ export default function App() {
           {ecran === 'reglages' && <Reglages allerA={allerA} />}
           {ecran === 'historique' && <Historique allerA={allerA} />}
           {ecran === 'comptes' && <Comptes allerA={allerA} />}
+          {ecran === 'notifications' && <Notifications allerA={allerA} />}
           {ecran === 'compte' && <Compte allerA={allerA} onConnexion={ouvrirConnexion} />}
         </main>
 
@@ -212,6 +222,22 @@ export default function App() {
           {onglets.map(({ id, nom, Icone }) => <ItemNav key={id} id={id} nom={nom} Icone={Icone} actif={onglet === id} calc={calc} allerA={allerA} />)}
         </nav>}
         </div>
+
+        {!sorti && !accueil && notifications.recentes[0] && (() => {
+          const x = notifications.recentes[0]
+          return (
+            <div className="absolute inset-x-3 top-3 z-[75]" data-testid="bandeau-notif">
+              <div key={x.id} className="apparait relative flex items-center gap-3 overflow-hidden rounded-2xl border border-braise/50 bg-[#1b1a18] p-3.5 pl-4 shadow-2xl">
+                <span aria-hidden="true" className="absolute inset-y-0 left-0 w-1.5 bg-braise" />
+                <button className="min-w-0 flex-1 text-left" onClick={() => { notifications.marquerLue(x.id); notifications.fermerBandeau(x.id); allerA(...(x.vers?.length ? x.vers : ['notifications'])) }}>
+                  <div className="truncate text-xl font-bold leading-snug">{x.titre}</div>
+                  <div className="truncate text-lg text-white/70">{x.detail}</div>
+                </button>
+                <button aria-label="Fermer" onClick={() => notifications.fermerBandeau(x.id)} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/10 text-lg text-white/70 active:scale-90">✕</button>
+              </div>
+            </div>
+          )
+        })()}
 
         {etat.toast && (
           <div className="pointer-events-none absolute inset-x-4 top-20 z-[70] flex justify-center">

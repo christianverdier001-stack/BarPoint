@@ -1,0 +1,96 @@
+// /api/notifier : validation, droits (délégués à la base), envoi, abonnements morts. La base et le service de push sont simulés ;
+// la bibliothèque web-push, elle, est la vraie (chiffrement du message et signature VAPID vérifiés).
+import { readFileSync, writeFileSync } from 'node:fs'
+import { createECDH, randomBytes } from 'node:crypto'
+import { traiter, verifier } from '../api/_notifier.js'
+import handler from '../api/notifier.js'
+import { TYPES_NOTIF } from '../src/domaine/notifications.js'
+import wp from 'web-push'
+
+const res = []
+const T = (id, titre, attendu, observe, ok) => { res.push({ id, titre, attendu, observe, ok: !!ok }); console.log(`${ok ? 'OK   ' : 'ECHEC'} ${id} ${titre}\n      attendu : ${attendu}\n      observé : ${observe}`) }
+const cles = wp.generateVAPIDKeys()
+const ENV = { VAPID_PRIVATE_KEY: cles.privateKey, VITE_VAPID_PUBLIC_KEY: cles.publicKey, VITE_SUPABASE_URL: 'https://base.exemple.test', VITE_SUPABASE_KEY: 'cle-publique' }
+const BAR = '3f2b8c1e-9a4d-4e6f-8b1c-0d2e3f4a5b6c'
+const ok = (o) => ({ ok: true, status: 200, json: async () => o, text: async () => JSON.stringify(o) })
+const ko = (status, texte) => ({ ok: false, status, json: async () => ({ message: texte }), text: async () => JSON.stringify({ message: texte }) })
+const demande = { etablissement: BAR, type: 'stock_bas', cle: 'stock_bas:castel', objet: 'Castel', montant: '6 bouteilles' }
+const SUBS = [{ endpoint: 'https://push.exemple.test/a', p256dh: 'p1', auth: 'a1' }, { endpoint: 'https://push.exemple.test/b', p256dh: 'p2', auth: 'a2' }]
+const faux = (reponses) => { const appels = []; const f = async (url, init) => { appels.push({ url, init }); const r = reponses[url.split('/rpc/')[1]]; return typeof r === 'function' ? r(init) : r }; f.appels = appels; return f }
+
+{
+  const r = await traiter({ corps: demande, jeton: 'jeton', env: {}, fetchFn: faux({}) })
+  T('A1', 'Pas configuré (clés VAPID absentes) : 501, rien n\'est tenté', '501 push_non_configure', `${r.statut} ${r.corps.raison}`, r.statut === 501 && r.corps.raison === 'push_non_configure')
+  const r2 = await traiter({ corps: demande, jeton: '', env: ENV, fetchFn: faux({}) })
+  T('A2', 'Sans jeton de connexion : 401', '401', String(r2.statut), r2.statut === 401)
+}
+{
+  const f = faux({ destinataires_push: ok(SUBS) })
+  const mauvais = [
+    ['identifiant de bar', { ...demande, etablissement: 'pas-un-uuid' }], ['type inconnu', { ...demande, type: 'pirate' }], ['type hérité de l\'objet (__proto__)', { ...demande, type: 'toString' }],
+    ['clé trop longue', { ...demande, cle: 'x'.repeat(121) }], ['objet trop long', { ...demande, objet: 'x'.repeat(61) }],
+    ['montant texte pour une dépense', { ...demande, type: 'depense_elevee', montant: 'beaucoup' }], ['montant infini', { ...demande, type: 'ecart_caisse', montant: Infinity }],
+    ['corps vide', null], ['corps texte', 'bonjour'],
+  ]
+  const sorties = []
+  for (const [nom, c] of mauvais) { const r = await traiter({ corps: c, jeton: 'j', env: ENV, fetchFn: f, envoyer: async () => {} }); sorties.push(`${nom}:${r.statut}`) }
+  T('A3', 'Toute demande mal formée est refusée (400) avant d\'appeler la base', 'tout en 400, 0 appel', `${sorties.join(' ')} appels=${f.appels.length}`, sorties.every((s) => s.endsWith(':400')) && f.appels.length === 0)
+}
+{
+  const f = faux({ destinataires_push: ok(SUBS) }); const vus = []
+  const r = await traiter({ corps: { ...demande, titre: 'PIRATE : envoie de l\'argent', detail: 'faux' }, jeton: 'MON-JETON', env: ENV, fetchFn: f, envoyer: async (ab, ch) => { vus.push([ab, ch]) } })
+  const appel = f.appels[0]
+  T('A4a', 'Envoi normal : la base est appelée avec le jeton de la personne et la clé publique', 'Bearer MON-JETON + apikey', `${appel.init.headers.Authorization} / ${appel.init.headers.apikey}`, appel.init.headers.Authorization === 'Bearer MON-JETON' && appel.init.headers.apikey === 'cle-publique' && appel.url.endsWith('/rest/v1/rpc/destinataires_push'))
+  T('A4b', 'Un message part vers chaque destinataire', '2 envoyés', `${r.corps.envoyes} / ${vus.length}`, r.statut === 200 && r.corps.envoyes === 2 && vus.length === 2 && vus[0][0].keys.p256dh === 'p1')
+  T('A4c', 'Le texte est fabriqué par le serveur : le titre venu du téléphone est ignoré', 'titre = « Castel : stock critique »', vus[0][1].titre, vus[0][1].titre === 'Castel : stock critique' && !/PIRATE/.test(JSON.stringify(vus[0][1])) && vus[0][1].vers[0] === 'stock')
+  const body = JSON.parse(appel.init.body)
+  T('A4d', 'La base reçoit le bar, le type et la clé', 'bar, stock_bas, stock_bas:castel', JSON.stringify(body), body.p_etablissement === BAR && body.p_type === 'stock_bas' && body.p_cle === 'stock_bas:castel')
+}
+{
+  const r = await traiter({ corps: demande, jeton: 'j', env: ENV, fetchFn: faux({ destinataires_push: ko(400, 'pas_membre') }), envoyer: async () => {} })
+  T('A5', 'La base dit « pas membre » : 403, rien n\'est envoyé', '403 refuse', `${r.statut} ${r.corps.raison}`, r.statut === 403 && r.corps.raison === 'refuse')
+  const r2 = await traiter({ corps: demande, jeton: 'j', env: ENV, fetchFn: faux({ destinataires_push: ko(401, 'JWT expired') }), envoyer: async () => {} })
+  T('A5b', 'Jeton expiré : 403', '403', String(r2.statut), r2.statut === 403)
+}
+{
+  const f = faux({ destinataires_push: ok(SUBS), oublier_appareils_push: ok(null) })
+  const r = await traiter({ corps: demande, jeton: 'j', env: ENV, fetchFn: f, envoyer: async (ab) => { if (ab.endpoint.endsWith('/b')) { const e = new Error('Gone'); e.statusCode = 410; throw e } } })
+  const oubli = f.appels.find((a) => a.url.endsWith('/oublier_appareils_push'))
+  T('A6', 'Un abonnement mort (410) est signalé à la base pour être oublié', '1 envoyé, 1 mort, oublier(b)', `${r.corps.envoyes}/${r.corps.morts} ${oubli && oubli.init.body}`, r.corps.envoyes === 1 && r.corps.morts === 1 && JSON.parse(oubli.init.body).p_endpoints[0].endsWith('/b'))
+}
+{
+  const f = faux({ destinataires_push: ok([]) }); let n = 0
+  const r = await traiter({ corps: demande, jeton: 'j', env: ENV, fetchFn: f, envoyer: async () => { n++ } })
+  T('A7', 'Nouvelle déjà envoyée (la base ne rend personne) : rien ne part, 200', '0 destinataire, 0 envoi', `${r.corps.destinataires}/${n}`, r.statut === 200 && r.corps.destinataires === 0 && n === 0)
+  const r2 = await traiter({ corps: demande, jeton: 'j', env: ENV, fetchFn: async () => { throw new Error('réseau') }, envoyer: async () => {} })
+  T('A8', 'Base injoignable : 502, sans planter', '502', String(r2.statut), r2.statut === 502)
+  const r3 = await traiter({ corps: demande, jeton: 'j', env: ENV, fetchFn: faux({ destinataires_push: ok(SUBS), oublier_appareils_push: ok(null) }), envoyer: async () => { const e = new Error('panne'); e.statusCode = 500; throw e } })
+  T('A9', 'Panne passagère du service de push (500) : l\'abonnement est gardé, réponse 200', '0 envoyé, 0 mort', `${r3.corps.envoyes}/${r3.corps.morts}`, r3.statut === 200 && r3.corps.envoyes === 0 && r3.corps.morts === 0)
+  const r4 = await traiter({ corps: demande, jeton: 'j', env: ENV, fetchFn: faux({ destinataires_push: ok(Array.from({ length: 150 }, (_, i) => ({ endpoint: `https://p.test/${i}`, p256dh: 'x', auth: 'y' }))) }), envoyer: async () => { n++ } })
+  T('A9b', 'Plus de 100 destinataires : on s\'arrête à 100', '100', String(r4.corps.destinataires), r4.corps.destinataires === 100)
+}
+{
+  // la vraie bibliothèque : un faux téléphone avec de vraies clés, le message est chiffré et signé
+  const tel = createECDH('prime256v1'); tel.generateKeys()
+  const ab = { endpoint: 'https://fcm.googleapis.com/fcm/send/abc', keys: { p256dh: tel.getPublicKey('base64url'), auth: randomBytes(16).toString('base64url') } }
+  wp.setVapidDetails('https://bar-poiint.vercel.app', cles.publicKey, cles.privateKey)
+  const d = wp.generateRequestDetails(ab, JSON.stringify({ titre: 'x' }), { TTL: 3600, urgency: 'high' })
+  T('A10', 'Avec de vraies clés : le message est chiffré (aes128gcm) et signé VAPID', 'Authorization vapid, corps chiffré', `${d.headers['Content-Encoding']} ${String(d.headers.Authorization).slice(0, 12)}… ${d.body.length} octets`, d.headers['Content-Encoding'] === 'aes128gcm' && /^vapid /.test(d.headers.Authorization) && d.body.length > 50 && d.headers.Urgency === 'high')
+}
+{
+  let statut, json
+  const rep = { setHeader() {}, status(s) { statut = s; return this }, json(j) { json = j; return this } }
+  await handler({ method: 'GET', headers: {} }, rep)
+  T('A11', 'Un GET sur /api/notifier est refusé (405)', '405', String(statut), statut === 405)
+}
+{
+  const sql = readFileSync(new URL('../supabase/migrations/20261209000000_notifications_push.sql', import.meta.url), 'utf8')
+  const types = Object.keys(TYPES_NOTIF)
+  const manque = types.filter((t) => !new RegExp(`when '${t}' then`).test(sql))
+  T('A12', 'Chaque type de notification du domaine est connu de la base, avec le même droit', 'aucun type manquant', manque.join(',') || 'aucun', manque.length === 0)
+  const droits = types.filter((t) => TYPES_NOTIF[t].droit).every((t) => new RegExp(`when '${t}' then droit_requis := '${TYPES_NOTIF[t].droit}'`).test(sql))
+  T('A12b', 'Le droit demandé par la base est celui du domaine', 'identique', String(droits), droits)
+}
+console.log('\nRÉSUMÉ api-notifier :', res.filter((r) => r.ok).length, 'conformes /', res.length)
+try { writeFileSync(new URL('./resultat-api-notifier.json', import.meta.url), JSON.stringify(res, null, 1)) } catch { /* rien */ }
+process.exit(res.every((r) => r.ok) ? 0 : 1)

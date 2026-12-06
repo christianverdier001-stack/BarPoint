@@ -1,0 +1,67 @@
+# Notifications
+
+Deux niveaux, qui marchent ensemble.
+
+1. **Dans l'app** (rien à configurer) : un bandeau en haut de l'écran pendant 7 secondes, un point rouge sur le bouton Menu, et la liste dans **Menu > Notifications** (50 dernières, gardées sur l'appareil).
+2. **Sur le téléphone, app fermée** (push) : même message, affiché par le téléphone. Il faut configurer deux clés une seule fois (plus bas) et activer le bouton sur chaque téléphone.
+
+## Ce qui prévient, et qui le reçoit
+
+| Événement | Quand | Droit nécessaire pour le recevoir |
+|---|---|---|
+| Stock critique | une boisson passe sous son seuil, et aucune commande n'est déjà en route | Stock |
+| Écart de stock | un comptage trouve moins de bouteilles que prévu | Stock |
+| Dépense élevée | une dépense non annulée atteint le seuil (20 000 FCFA au départ, réglable dans Menu > Notifications, « Jamais » possible) | Bénéfice, rapports et dépenses |
+| Écart de caisse | le tiroir est compté et le total ne tombe pas juste | Caisse du gérant (tiroir) |
+| Invitation acceptée | quelqu'un rejoint le bar avec son code | promoteur seulement |
+
+Le promoteur reçoit tout. Les droits sont les mêmes que pour les écrans : sans le droit, on ne voit ni la notification dans la liste, ni le push.
+Le seuil de dépense est le même pour tout le bar (réglage gardé dans le journal, il faut le droit Paramètres pour le changer).
+
+## Règles de bon sens
+
+- Une notification naît d'un **changement** (avant / après), jamais de l'état tout seul. Un bar qui s'ouvre avec un stock déjà bas ne sonne pas : c'est déjà dans « À traiter » sur l'accueil.
+- À l'ouverture et après une longue absence (plus de 15 minutes), l'app se remet à jour sans rien déclencher.
+- La même nouvelle (même clé) n'apparaît qu'une fois par période de 12 heures, dans la liste comme sur le téléphone.
+- Un produit qui remonte au-dessus de son seuil puis redescend sonne à nouveau, mais seulement si c'est plus de 12 heures après la précédente alerte.
+
+## Comment le push marche
+
+1. Sur Menu > Notifications, **Activer** : le téléphone s'abonne auprès du service de push de son navigateur. L'abonnement est enregistré dans la base (`appareil_push`), lié au bar et à la personne.
+2. Un téléphone **où l'app est ouverte** voit l'événement (c'est lui qui calcule avant / après). Il appelle `/api/notifier` avec son jeton de connexion.
+3. `/api/notifier` demande à la base **qui doit recevoir** (`destinataires_push`, avec le jeton de la personne : la base vérifie qu'elle est membre, applique les droits et réserve la clé pour éviter les doublons). L'appareil qui a détecté n'est pas notifié lui-même.
+4. La fonction envoie avec `web-push`, signé avec la clé privée VAPID. Les abonnements morts (404 / 410) sont oubliés.
+5. Toucher la notification ouvre l'app sur le bon écran (`/?aller=stock`, etc.).
+
+Aucune clé « service_role » n'est utilisée. Si le réseau coupe, l'appareil garde jusqu'à 20 signalements (6 h) et les renvoie au retour du réseau.
+
+## Mise en place (une fois)
+
+1. Générer une paire de clés VAPID :
+   ```
+   node -e "console.log(require('web-push').generateVAPIDKeys())"
+   ```
+2. Dans Vercel > Settings > Environment Variables :
+   - `VITE_VAPID_PUBLIC_KEY` : la clé publique (utilisée à la construction, donc **redéployer** après l'avoir ajoutée)
+   - `VAPID_PRIVATE_KEY` : la clé privée. **Jamais dans git, jamais dans un message.**
+   - `VAPID_SUJET` (facultatif) : `mailto:ton-adresse` ou l'adresse du site
+3. Redéployer. La migration `20261209000000_notifications_push.sql` s'applique toute seule au push sur `main`.
+4. Sur chaque téléphone : ouvrir BarPoint, Menu > Notifications > **Activer**, accepter, puis **Envoyer un test**.
+
+Sans ces clés, la carte Notifications le dit simplement et le reste fonctionne.
+
+## Limites à connaître
+
+- **iPhone** : le push ne marche que si BarPoint est installé sur l'écran d'accueil (iOS 16.4 ou plus).
+- Seul un appareil où **l'app est ouverte** détecte les événements. Si personne n'a l'app ouverte, il n'y a personne pour voir le stock passer sous le seuil. Dès que quelqu'un l'ouvre, il voit déjà l'état à jour (accueil « À traiter »).
+- La notification « invitation acceptée » part de l'appareil de la personne invitée, donc uniquement en push (le promoteur n'a pas l'app ouverte à ce moment-là).
+- Le serveur ne fait pas confiance au texte : il ne reçoit qu'un type, une clé et un nom court, et fabrique le message lui-même.
+- Chrome sur Android peut retarder les push si le téléphone est en économie d'énergie poussée.
+
+## Tests
+
+- `./tests/lancer.sh` : détection et droits (blocs N1 à N6)
+- `TESTS="base-notifications" ./tests/lancer-base.sh` : tables, fonctions, droits et doublons sur PostgreSQL
+- `node tests/api-notifier.mjs` : la fonction `/api/notifier` (refus, droits, envoi, abonnements morts)
+- `./tests/lancer-ui.sh` : bandeau, point, liste, seuil, liens (`ui-notifications`)
+- Non testable ici : l'envoi réel jusqu'au téléphone. À vérifier sur un vrai téléphone après la mise en place.
