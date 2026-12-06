@@ -28,8 +28,11 @@ export const useStore = () => useContext(Ctx)
 export function useDroits() {
   const { nuage } = useContext(Ctx)
   const a = nuage.actif ? nuage.acces : null
-  const invite = !!a && a.role === 'utilisateur'
-  const droits = invite ? a.droits : null
+  // Premier chargement d'un bar en ligne, sans droits gardés sur ce téléphone : on ne sait pas encore qui on est.
+  // Dans le doute on ne montre rien de sensible (quelques instants), puis la base répond.
+  const inconnu = nuage.actif && !a && nuage.lecture?.phase === 'demarrage'
+  const invite = (!!a && a.role === 'utilisateur') || inconnu
+  const droits = invite ? (a?.droits || []) : null
   return {
     invite,
     promoteur: !invite,

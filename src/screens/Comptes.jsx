@@ -13,7 +13,7 @@ const chiffres = (t) => String(t || '').replace(/\D/g, '')
 // numéro pour WhatsApp : indicatif du Bénin devant si la personne l'a tapé sans
 const numeroWhatsApp = (t) => { const d = chiffres(t); return !d ? '' : d.startsWith('229') ? d : `229${d}` }
 const messageInvitation = ({ nom, bar, code }) =>
-  `Bonjour ${nom}, tu es invité(e) à utiliser BarPoint pour le bar « ${bar} ».\n\n1) Ouvre ${window.location.origin}\n2) Touche « Se connecter », puis « J'ai un code d'invitation »\n3) Écris ce code : ${formaterCode(code)}\n\nLe code est valable 7 jours.`
+  `Bonjour ${nom}, tu es invité(e) à utiliser BarPoint pour le bar « ${bar} ».\n\n1) Ouvre ${window.location.origin}\n2) Touche « Se connecter », puis « J'ai un code d'invitation »\n3) Écris ce code : ${formaterCode(code)}\n4) Choisis ton e-mail et ton mot de passe (note-les, ils serviront à te reconnecter)\n\nLe code est valable 7 jours et ne sert qu'une fois. Ne le partage avec personne.`
 const lienWhatsApp = (tel, texte) => `https://wa.me/${numeroWhatsApp(tel)}?text=${encodeURIComponent(texte)}`
 const erreurLisible = (e) => raisonLisible(String(e?.message || e || ''))
 
@@ -47,7 +47,7 @@ function InvitationPrete({ nom, bar, code, tel, onFermer }) {
   const copier = async () => { try { await navigator.clipboard.writeText(texte); setCopie(true) } catch { setCopie(false) } }
   return (
     <>
-      <p className="text-lg text-white/75">Invitation prête pour <b>{nom}</b>. Envoie-lui ce code : il crée son compte avec son propre mot de passe et arrive dans ton bar avec les droits que tu as choisis.</p>
+      <p className="text-lg text-white/75">Invitation prête pour <b>{nom}</b>. Envoie-lui ce code : il choisit son e-mail et son mot de passe, puis arrive dans ton bar avec les droits que tu as choisis.</p>
       <div className="my-4 rounded-2xl border border-braise/40 bg-braise/10 p-4 text-center">
         <div className="text-base font-bold uppercase tracking-widest text-braise">Code d'invitation</div>
         <div className="chiffres mt-1 text-[26px] font-bold tracking-[0.12em]" data-testid="code-invitation">{formaterCode(code)}</div>
@@ -66,7 +66,6 @@ function NouveauCompte({ eid, bar, onFermer, onCree }) {
   const [libelle, setLibelle] = useState('')
   const [droits, setDroits] = useState(ROLES_UTILISATEUR[1].droits)
   const [perso, setPerso] = useState(false)
-  const [email, setEmail] = useState('')
   const [tel, setTel] = useState('')
   const [occupe, setOccupe] = useState(false)
   const [erreur, setErreur] = useState(null)
@@ -77,7 +76,7 @@ function NouveauCompte({ eid, bar, onFermer, onCree }) {
   const creer = async () => {
     setOccupe(true); setErreur(null)
     try {
-      const r = await client.rpc('inviter', { p_etablissement: eid, p_nom: nom.trim(), p_libelle: libelleFinal, p_droits: droits, p_email: email.trim(), p_telephone: tel.trim() })
+      const r = await client.rpc('inviter', { p_etablissement: eid, p_nom: nom.trim(), p_libelle: libelleFinal, p_droits: droits, p_email: '', p_telephone: tel.trim() })
       if (r.error) { setErreur(erreurLisible(r.error)); return }
       setCode(r.data); onCree()
     } catch (e) { setErreur(erreurLisible(e)) } finally { setOccupe(false) }
@@ -96,7 +95,6 @@ function NouveauCompte({ eid, bar, onFermer, onCree }) {
             <p className="mt-1 text-base text-white/50">Les droits d'accès par défaut de ce rôle sont appliqués. Tu peux les changer ci-dessous.</p>
           </div>
           {role === 'Autre' && <Champ id="cu-libelle" label="Nom du rôle" placeholder="Ex : Comptable" value={libelle} onChange={(e) => setLibelle(e.target.value)} />}
-          <Champ id="cu-email" label="E-mail (facultatif)" type="email" inputMode="email" autoComplete="off" placeholder="vous@exemple.com" value={email} onChange={(e) => setEmail(e.target.value)} aide="S'il est écrit, seule cette adresse pourra utiliser l'invitation." />
           <Champ id="cu-tel" label="Téléphone WhatsApp (facultatif)" type="tel" inputMode="tel" autoComplete="off" placeholder="01 97 20 19 09" value={tel} onChange={(e) => setTel(e.target.value)} aide="Pour envoyer l'invitation directement. Bénin : 10 chiffres, avec le 01 devant." />
           <div className="mb-3 rounded-2xl border border-white/10 bg-white/[0.04] p-3">
             <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3">
