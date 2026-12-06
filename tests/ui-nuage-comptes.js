@@ -123,6 +123,13 @@ const attendre = async (f, ms = 20000, pas = 250) => { const t0 = Date.now(); fo
   T('K5e Rétabli : le compte relit le journal', (retour.data || []).length > 0)
   T('K5f Aucune erreur de script côté promoteur', p.erreurs.length === 0, p.erreurs.join(' | '))
 
+  // ---------- Le bouton menu ouvre, puis referme ----------
+  { const m = p.getByRole('button', { name: 'Menu', exact: true })
+    await m.click(); await p.waitForTimeout(300)
+    const ouvert = /Tout BarPoint/i.test(await txt(p)) || (await m.getAttribute('aria-expanded')) === 'true'
+    await m.click(); await p.waitForTimeout(300)
+    T('K7 Le bouton menu ouvre le menu, puis le referme au deuxième toucher (retour accueil)', ouvert && (await m.getAttribute('aria-expanded')) === 'false' && /Bonjour|Bonsoir/.test(await txt(p))) }
+
   // ---------- Bouton « Se déconnecter » à gauche du bouton menu ----------
   await p.reload(); await p.waitForTimeout(1500)
   const sortie = p.getByRole('button', { name: 'Se déconnecter', exact: true })

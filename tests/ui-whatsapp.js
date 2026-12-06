@@ -11,7 +11,7 @@ const T = (nom, ok, info = '') => { res.push(ok); console.log(`${ok ? 'OK   ' : 
     await p.goto(URL_APP, { waitUntil: 'networkidle' })
     const pas = p.getByRole('button', { name: /^(Passer|Essayer la démo)$/ }).first(); if (await pas.count()) { await pas.click(); await p.waitForTimeout(300) }
     await p.evaluate(() => { window.__ouvert = []; window.open = (u, t, f) => { window.__ouvert.push([u, t, f]); return null } })
-    const versMenu = async () => { if (w >= 1024) await p.getByRole('navigation', { name: 'Menu latéral' }).getByRole('button', { name: 'Menu' }).click(); else await p.getByLabel('Menu', { exact: true }).first().click(); await p.waitForTimeout(300) }
+    const versMenu = async () => { if (w >= 1024) await p.getByRole('navigation', { name: 'Menu latéral' }).getByRole('button', { name: 'Menu' }).click(); else { const bm = p.getByLabel('Menu', { exact: true }).first(); if ((await bm.getAttribute('aria-expanded')) !== 'true') await bm.click() } await p.waitForTimeout(300) }
     const jeVeux = () => p.getByRole('button', { name: /^Je veux ça$/ }).count()
 
     T(`${nom} : en démo, le bouton « Je veux ça » est là`, (await jeVeux()) === 1)

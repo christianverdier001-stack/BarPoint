@@ -63,3 +63,4 @@ Seul le promoteur (celui qui a créé le bar en ligne) voit la carte « Comptes 
 ## En-tête du téléphone, quand on est connecté
 De droite à gauche : le bouton du menu (carré arrondi dont la moitié gauche est pleine), puis juste à sa gauche le bouton « Se déconnecter » (flèche qui sort d'une porte). Il demande confirmation, et prévient s'il reste des actions pas encore envoyées. Il n'existe pas en démo ni pour un bar gardé sur le téléphone sans compte.
 Dans Compte et synchronisation, le bouton de retour au bar du téléphone donne maintenant le nom de ce bar (ou « la démo » s'il n'y a pas de vrai bar sur le téléphone).
+Le bouton menu bascule : un premier toucher ouvre le menu, un deuxième le referme et revient à l'accueil.

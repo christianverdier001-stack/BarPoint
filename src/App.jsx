@@ -159,7 +159,7 @@ export default function App() {
                   <IconeSortie />
                 </button>
               )}
-              <button aria-label="Menu" onClick={() => allerA('menu')} className={`flex h-10 w-10 items-center justify-center rounded-xl border active:scale-95 ${SOUS_MENU.includes(ecran) && nav.retour !== 'point' ? 'border-braise bg-braise/25 text-braise' : 'border-braise/45 bg-braise/10 text-braise'}`}>
+              <button aria-label="Menu" aria-expanded={ecran === 'menu'} onClick={() => allerA(ecran === 'menu' ? 'accueil' : 'menu')} className={`flex h-10 w-10 items-center justify-center rounded-xl border active:scale-95 ${SOUS_MENU.includes(ecran) && nav.retour !== 'point' ? 'border-braise bg-braise/25 text-braise' : 'border-braise/45 bg-braise/10 text-braise'}`}>
                 <IconePanneau />
               </button>
             </div>
