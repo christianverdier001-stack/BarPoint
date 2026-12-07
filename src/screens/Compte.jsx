@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { useStore } from '../store.jsx'
+import { useStore, useDroits } from '../store.jsx'
 import { client } from '../donnees/clientSupabase.js'
 import { raisonLisible } from '../donnees/depotSupabase.js'
 import { messageAuth } from '../auth.js'
@@ -39,6 +39,7 @@ const Champ = ({ id, label, ...p }) => (
 
 export default function Compte({ allerA, onConnexion }) {
   const { etat, nuage } = useStore()
+  const { titre } = useDroits()
   const { disponible, actif, bar, session, lecture, sync } = nuage
   const [occupe, setOccupe] = useState(false)
   // Le bar gardé dans la mémoire du téléphone (pas en ligne), d'avant les comptes. On ne le propose que s'il contient vraiment quelque chose.
@@ -52,6 +53,12 @@ export default function Compte({ allerA, onConnexion }) {
   const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`
   const contenuLocal = local ? [local.prises && pluriel(local.prises, 'prise'), local.soirees && pluriel(local.soirees, 'soirée gardée'), local.depenses && pluriel(local.depenses, 'dépense')].filter(Boolean).join(', ') : ''
   const dateLocal = local?.derniere ? new Date(local.derniere).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }) : null
+  const [reseau, setReseau] = useState(() => (typeof navigator === 'undefined' || navigator.onLine !== false))
+  useEffect(() => {
+    const f = () => setReseau(navigator.onLine !== false)
+    window.addEventListener('online', f); window.addEventListener('offline', f)
+    return () => { window.removeEventListener('online', f); window.removeEventListener('offline', f) }
+  }, [])
   const [erreur, setErreur] = useState(null)
   const [bars, setBars] = useState(null)
   const [nomNouveau, setNomNouveau] = useState('')
@@ -62,7 +69,9 @@ export default function Compte({ allerA, onConnexion }) {
     if (!client || !connecte) return
     const a = await client.from('adhesion').select('role, libelle, actif, etablissement_id, etablissement(id, nom, type)')
     if (a.error) { setErreur(messageAuth(a.error)); return }
-    setBars((a.data || []).filter((x) => x.etablissement).map((x) => ({ id: x.etablissement.id, nom: x.etablissement.nom, role: x.role, libelle: x.libelle })))
+    const uniques = new Map()
+    for (const x of (a.data || []).filter((y) => y.etablissement)) { if (!uniques.has(x.etablissement.id) || x.role === 'gerant') uniques.set(x.etablissement.id, { id: x.etablissement.id, nom: x.etablissement.nom, role: x.role, libelle: x.libelle }) }
+    setBars([...uniques.values()])
   }, [connecte])
   useEffect(() => { lireBars() }, [lireBars])
 
@@ -85,10 +94,12 @@ export default function Compte({ allerA, onConnexion }) {
     } catch (e) { setErreur(messageAuth(e)) } finally { setOccupe(false) }
   }
   const resumeNuage = resume(nuage)
+  const horsReseau = actif && (!reseau || sync.horsLigne || (lecture.phase === 'copie' && lecture.erreur !== 'non_connecte'))
   // Un compte = un bar = un abonnement. On ne propose de créer un bar qu'à un compte qui n'en a aucun (la base refuse de toute façon un deuxième).
   const peutCreer = bars !== null && bars.length === 0
-  // La liste ne sert que s'il y a un choix à faire : plusieurs bars, ou un seul qui n'est pas celui ouvert ici.
-  const listeBars = bars !== null && bars.length > 0 && !(bars.length === 1 && actif && bar?.etablissementId === bars[0].id)
+  // Un compte avec un seul bar n'a jamais de choix à faire : ce bar s'ouvre tout seul à la connexion. La liste n'existe que pour le cas rare
+  // d'un compte qui est dans plusieurs bars (le sien et celui où on l'a invité).
+  const listeBars = bars !== null && bars.length > 1
 
   return (
     <div className="flex-1 overflow-y-auto px-4 pb-6 pt-1 sans-barre col-etroite">
@@ -100,12 +111,17 @@ export default function Compte({ allerA, onConnexion }) {
           <div className="text-lg text-white/60">Bar ouvert sur ce téléphone</div>
           <div className="mb-2 text-2xl font-bold">{bar.nom || etat.nomBar}</div>
           {resumeNuage && <div className="mb-2"><Pastille nuage={nuage} /></div>}
+          {horsReseau && (
+            <div className="mb-3 rounded-xl border border-braise/40 bg-braise/10 p-3 text-lg" data-testid="avis-hors-ligne" role="status">
+              <div className="mb-1 font-bold text-braise">Pas de connexion internet</div>
+              <p className="text-white/80">Continue à travailler : ce que tu notes reste dans le téléphone{sync.nbEnAttente ? ` (${sync.nbEnAttente} à envoyer)` : ''}. Dès que le réseau revient, ça part tout seul dans la base, tu n’as rien à faire. Tu peux aussi toucher « Synchroniser maintenant ».</p>
+            </div>
+          )}
           <ul className="mb-3 flex flex-col gap-1 text-lg text-white/75">
             <li>À envoyer à la base : <b data-testid="nb-attente">{sync.nbEnAttente}</b></li>
             {sync.derniere && <li>Dernier envoi confirmé à {heure(sync.derniere)}</li>}
             {lecture.le && <li>Bar relu depuis la base à {heure(lecture.le)}</li>}
-            {lecture.phase === 'copie' && lecture.erreur && lecture.erreur !== 'non_connecte' && <li className="text-braise">La base ne répond pas : tu travailles sur la copie du téléphone.</li>}
-            {lecture.phase === 'refuse' && <li className="text-[#ff7b7b]">{lecture.erreur === 'lecture_reservee_au_gerant' ? 'Seul le gérant peut ouvrir ce bar pour l’instant.' : 'Ce bar n’appartient pas au compte connecté. Choisis ton bar dans « Mes bars » plus bas.'}</li>}
+            {lecture.phase === 'refuse' && <li className="text-[#ff7b7b]">{lecture.erreur === 'lecture_reservee_au_gerant' ? 'Seul le gérant peut ouvrir ce bar pour l’instant.' : 'Ce bar n’appartient pas au compte connecté. Déconnecte-toi puis reconnecte-toi : ton bar s’ouvrira.'}</li>}
             {sync.connexionRequise && <li className="text-[#ff7b7b]">Ta connexion a expiré. Connecte-toi : rien n’est perdu, tout part ensuite.</li>}
             {!sync.stockageOk && <li className="text-[#ff7b7b]">Le téléphone n’a plus de place : ne ferme pas l’app avant que « à envoyer » soit à 0.</li>}
           </ul>
@@ -125,7 +141,9 @@ export default function Compte({ allerA, onConnexion }) {
         <div className="mb-2 text-xl font-bold">Compte</div>
         {connecte ? (
           <>
-            <p className="mb-3 text-lg text-white/75">Connecté : <b data-testid="email-connecte">{session.user?.email}</b></p>
+            <p className="mb-1 text-lg text-white/75">Connecté : <b data-testid="email-connecte">{session.user?.email}</b></p>
+            {titre && <p className="mb-3 text-lg text-white/75">Ton titre : <b data-testid="titre-compte">{titre}</b></p>}
+            {!titre && <div className="mb-2" />}
             <Bouton variante="fantome" disabled={occupe} onClick={() => (sync.nbEnAttente ? setConfirmer('sortir') : sortir())}>Me déconnecter</Bouton>
           </>
         ) : (
@@ -143,7 +161,7 @@ export default function Compte({ allerA, onConnexion }) {
             <>
               {listeBars && (
                 <>
-                  <div className="mb-2 text-xl font-bold">Mes bars</div>
+                  <div className="mb-2 text-xl font-bold">Changer de bar</div>
                   <div className="mb-3 flex flex-col gap-2">
                     {bars.map((b) => {
                       const ouvert = actif && bar?.etablissementId === b.id

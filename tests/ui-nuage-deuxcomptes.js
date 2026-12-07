@@ -65,8 +65,11 @@ const attendre = async (f, ms = 20000, pas = 250) => { const t0 = Date.now(); fo
 
   // ---------- A se déconnecte, B se connecte : on arrive dans le bar de B ----------
   await sortir()
+  // le téléphone garde en plus un ancien bar avec des données (avant les comptes) : ça ne doit pas empêcher d'ouvrir directement le bar du compte
+  await p.evaluate((g) => localStorage.setItem('barpoint-sauvegarde', g), require('fs').readFileSync(require('path').join(__dirname, 'seed-navigateur.json'), 'utf8'))
+  await p.reload(); await p.waitForTimeout(1500)
   await entrer(emailB)
-  T('D2 Le compte B se connecte sur le même téléphone : c\'est SON bar qui s\'ouvre', await attendre(async () => (await nomBar()).includes(nomB), 25000), await nomBar())
+  T('D2 Le compte B se connecte sur le même téléphone : c\'est SON bar qui s\'ouvre (même si le téléphone garde un ancien bar avec des données)', await attendre(async () => (await nomBar()).includes(nomB), 25000), await nomBar())
   await attendre(async () => /Synchronisé/.test(await pastille()), 20000)
   T('D3 … et il n\'est pas « Bar inaccessible »', !/inaccessible/i.test(await pastille()), await pastille())
   T('D3b … ni le bar de A, ni son nom, nulle part à l\'écran', !(await txt()).includes(nomA))
@@ -77,7 +80,8 @@ const attendre = async (f, ms = 20000, pas = 250) => { const t0 = Date.now(); fo
   T('D4 A revient : il retrouve son bar (pas celui de B)', await attendre(async () => (await nomBar()).includes(nomA), 25000), await nomBar())
   await attendre(async () => /Synchronisé/.test(await pastille()), 20000)
   await ouvrirCompte(); await p.waitForTimeout(1500)
-  T('D4b A n\'a qu\'un bar, déjà ouvert : ni liste « Mes bars », ni formulaire pour créer un autre bar (un compte = un bar)', !/Mes bars|Créer ce bar|Ajouter un autre bar/.test(await txt()) && (await p.locator('#compte-nouveau').count()) === 0, (await txt()).replace(/\n+/g, ' | ').slice(0, 300))
+  T('D4b A n\'a qu\'un bar, déjà ouvert : ni « Mes bars » ni « Changer de bar », ni formulaire pour en créer un autre (un compte = un bar)', !/Mes bars|Changer de bar|Créer ce bar|Ajouter un autre bar/.test(await txt()) && (await p.locator('#compte-nouveau').count()) === 0 && (await p.getByTestId('bloc-bars').count()) === 0, (await txt()).replace(/\n+/g, ' | ').slice(0, 300))
+  T('D4c … son titre est écrit sous son adresse e-mail : « Ton titre : Promoteur »', (await p.getByTestId('titre-compte').innerText().catch(() => '')) === 'Promoteur')
 
   // ---------- C a DEUX bars : on ne devine pas, on laisse choisir ----------
   await sortir()
@@ -90,8 +94,8 @@ const attendre = async (f, ms = 20000, pas = 250) => { const t0 = Date.now(); fo
   await attendre(async () => /Synchronisé/.test(await pastille()), 20000)
   await ouvrirCompte()
   const bt = p.getByTestId('bloc-bars')
-  T('D7 Même avec un bar ouvert, « Mes bars » est là et marque le bar ouvert', (await bt.count()) === 1 && /ouvert ici/.test(await bt.innerText()) && (await bt.getByRole('button', { name: new RegExp(nomC2) }).isDisabled()))
-  T('D7b C a son bar ET est invité ailleurs : « Mes bars » les liste, mais rien pour en créer un autre (un compte = un bar)', (await p.locator('#compte-nouveau').count()) === 0 && !/Créer ce bar|Ajouter un autre bar/.test(await bt.innerText()))
+  T('D7 C est dans deux bars : « Changer de bar » les liste et marque celui qui est ouvert, sans le mot « Mes bars »', (await bt.count()) === 1 && /Changer de bar/.test(await bt.innerText()) && !/Mes bars/.test(await txt()) && /ouvert ici/.test(await bt.innerText()) && (await bt.getByRole('button', { name: new RegExp(nomC2) }).isDisabled()), (await bt.count() ? await bt.innerText() : 'pas de bloc').replace(/\n+/g, ' | '))
+  T('D7b C a son bar ET est invité ailleurs : la liste les montre, mais rien pour en créer un autre (un compte = un bar)', (await p.locator('#compte-nouveau').count()) === 0 && !/Créer ce bar|Ajouter un autre bar/.test(await bt.innerText()))
   await bt.getByRole('button', { name: new RegExp(nomC1) }).click()
   T('D8 On peut passer à l\'autre bar sans se déconnecter', await attendre(async () => (await nomBar()).includes(nomC1), 25000), await nomBar())
 

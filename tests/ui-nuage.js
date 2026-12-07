@@ -82,8 +82,15 @@ const attendre = async (f, ms = 20000, pas = 250) => { const t0 = Date.now(); fo
   await onglet(p, 'Équipe')
   T('C4d Page rechargée pendant la coupure : Kossi est toujours là (copie + file gardées dans le téléphone)', /Kossi/.test(await txt(p)) && /Fatou/.test(await txt(p)))
   T('C4e … et la pastille montre ce qui attend', /à envoyer|Hors ligne/.test(await pastille(p)), await pastille(p))
-  // retour du réseau
+  // l'écran « Compte et synchronisation » explique la situation, en mots simples
+  await p.getByTestId('pastille-synchro').first().click(); await p.waitForTimeout(500)
+  const avis = p.getByTestId('avis-hors-ligne')
+  const tavis = (await avis.count()) ? await avis.innerText() : ''
+  T('C4e2 Hors ligne : « Compte et synchronisation » le dit, rassure (ça reste dans le téléphone) et promet l\'envoi automatique', /Pas de connexion internet/.test(tavis) && /reste dans le téléphone/.test(tavis) && /tout seul/.test(tavis) && /\d+ à envoyer/.test(tavis), tavis.replace(/\n+/g, ' / '))
+  // retour du réseau : sans toucher à rien
   await rend(p); await p.evaluate(() => window.dispatchEvent(new Event('online')))
+  T('C4f0 Réseau revenu : l\'avis disparaît tout seul et « À envoyer » retombe à 0, sans toucher « Synchroniser »', await attendre(async () => (await p.getByTestId('avis-hors-ligne').count()) === 0 && (await p.getByTestId('nb-attente').innerText().catch(() => 'x')) === '0', 30000), tavis ? await p.getByTestId('nb-attente').innerText().catch(() => '?') : '')
+  await onglet(p, 'Équipe')
   T('C4f Réseau revenu : tout part, la pastille repasse à « Synchronisé »', await attendre(async () => /Synchronisé/.test(await pastille(p)), 30000), await pastille(p))
   T('C4g La base a les 2 serveurs, sans doublon', (await ops('AJOUTER_SERVEUR')).length === 2, String((await ops('AJOUTER_SERVEUR')).length))
 
@@ -154,6 +161,11 @@ const attendre = async (f, ms = 20000, pas = 250) => { const t0 = Date.now(); fo
 
   // ---------- C11 : bar gardé sur le téléphone + compte connecté (sans bar en ligne choisi) : « Me déconnecter » ramène aussi à la page d'accueil ----------
   // (l'app en ligne ne permet plus de créer un bar sans compte : on pose un ancien bar du téléphone, comme chez quelqu'un qui l'avait déjà)
+  // un compte qui n'a aucun bar en ligne (un compte avec un seul bar l'ouvre tout seul à la connexion, c'est testé ailleurs)
+  const email3 = `test-barpoint-ui-c${suffixe}@gmail.com`
+  const sansBar = createClient(`https://${HOTE}`, process.env.SUPABASE_KEY, { auth: { persistSession: false } })
+  const r3 = await sansBar.auth.signUp({ email: email3, password: mdp })
+  if (r3.error || !r3.data.session) throw new Error('compte sans bar non créé : ' + (r3.error?.message || 'pas de session'))
   const D = await nouveau(); const d = D.page
   const graine = require('fs').readFileSync(__dirname + '/seed-navigateur.json', 'utf8')
   await d.addInitScript((g) => { try { if (!localStorage.getItem('barpoint-sauvegarde') && !sessionStorage.getItem('seeded')) { localStorage.setItem('barpoint-sauvegarde', g); sessionStorage.setItem('seeded', '1') } } catch { /* rien */ } }, graine)
@@ -162,7 +174,7 @@ const attendre = async (f, ms = 20000, pas = 250) => { const t0 = Date.now(); fo
   await d.getByText('Paramètres', { exact: true }).first().click(); await d.waitForTimeout(300)
   await d.getByText('Compte et synchronisation').first().click(); await d.waitForTimeout(300)
   await clic(d, 'Se connecter ou créer un compte')
-  await d.locator('#compte-email').fill(email); await d.locator('#compte-mdp').fill(mdp); await clic(d, 'Continuer')
+  await d.locator('#compte-email').fill(email3); await d.locator('#compte-mdp').fill(mdp); await clic(d, 'Continuer')
   T('C11a Compte connecté, bar du téléphone gardé (sans bar en ligne)', await attendre(async () => (await d.getByTestId('email-connecte').count()) === 1, 20000))
   await clic(d, 'Me déconnecter')
   T('C11b « Me déconnecter » : la page d\'accueil s\'affiche aussi dans ce cas', await attendre(async () => (await d.getByTestId('landing').count()) === 1, 10000))

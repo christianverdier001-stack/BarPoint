@@ -26,7 +26,7 @@ const Champ = ({ id, label, droite, ...p }) => (
 )
 
 export default function Connexion({ mode: modeDepart = 'connexion', allerA, onRetour = null, onTermine, onSansCompte = null }) {
-  const { etat, nuage } = useStore()
+  const { nuage } = useStore()
   const [mode, setMode] = useState(modeDepart)
   const [nom, setNom] = useState('')
   const [codeInv, setCodeInv] = useState('')
@@ -52,8 +52,9 @@ export default function Connexion({ mode: modeDepart = 'connexion', allerA, onRe
         if (!a.error && bars.length === 1 && bars[0].etablissement.id !== nuage.bar.etablissementId) nuage.choisirBar({ etablissementId: bars[0].etablissement.id, nom: bars[0].etablissement.nom })
         onTermine(null); return
       }
-      // un seul bar en ligne et rien d'important sur ce téléphone : on l'ouvre direct. Sinon l'écran Compte laisse choisir.
-      if (!etat.reel && bars.length === 1) { onTermine(null); nuage.choisirBar({ etablissementId: bars[0].etablissement.id, nom: bars[0].etablissement.nom }); return }
+      // un seul bar en ligne : on l'ouvre direct, quoi qu'il y ait d'autre sur ce téléphone (un ancien bar sans compte reste proposé dans Compte).
+      // Plusieurs bars (rare) ou aucun : l'écran Compte laisse choisir ou créer.
+      if (bars.length === 1) { onTermine(null); nuage.choisirBar({ etablissementId: bars[0].etablissement.id, nom: bars[0].etablissement.nom }); return }
       onTermine('compte')
     } catch (e) { setErreur(messageAuth(e)) } finally { setOccupe(false) }
   }
