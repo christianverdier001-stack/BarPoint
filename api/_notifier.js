@@ -93,7 +93,7 @@ async function traiterTest({ corps, jeton, env, fetchFn, envoyer }) {
   }
   const liste = (await r.json().catch(() => [])).filter((d) => d && typeof d.endpoint === 'string').slice(0, MAX_DESTINATAIRES)
   if (!liste.length) return { statut: 200, corps: { ok: true, destinataires: 0, envoyes: 0, morts: 0 } }
-  const charge = { titre: 'Test BarPoint', detail: 'Ce message vient du serveur : les notifications marchent sur ce téléphone.', vers: [], cle: `test-${Date.now()}`, type: 'test' }
+  const charge = { titre: 'Test BarPoint', detail: 'Si tu vois ce message, les notifications fonctionnent parfaitement !', vers: [], cle: `test-${Date.now()}`, type: 'test' }
   const envoi = envoyer || ((ab, ch) => envoyerVraiment(ab, ch, env))
   const morts = []
   let envoyes = 0
