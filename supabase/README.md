@@ -14,6 +14,7 @@ Les fichiers de `migrations/` se jouent dans l'ordre de leur nom. Ils créent le
 | `20261210000000_notifications_push_paiements.sql` | remplace `destinataires_push` pour connaître deux types de plus (`remise_serveur`, `paiement_momo`). Aucune table touchée |
 | `20261211000000_notifications_push_paiement_serveur.sql` | remplace `destinataires_push` : type `paiement_serveur` (droit caisse). Aucune table touchée |
 | `20261212000000_notifications_push_retour_boisson.sql` | remplace `destinataires_push` : type `retour_boisson` (droit caisse). Aucune table touchée |
+| `20261213000000_notifications_push_meme_compte.sql` | remplace `destinataires_push` (paramètre facultatif `p_exclure`) : un 2e téléphone du même compte reçoit aussi. Aucune table touchée |
 
 Ne jamais modifier une migration déjà jouée : en ajouter une nouvelle.
 

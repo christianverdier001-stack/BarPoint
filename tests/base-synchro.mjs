@@ -167,4 +167,23 @@ const cinqOps = () => { let e = M.etatVide('Synchro'); const ops = []; for (cons
   T('S11', 'Même opération ajoutée deux fois : une seule dans la file, une seule dans la base', '1 puis 1', `${n} puis ${await compte(bar)}`, n === 1 && (await compte(bar)) === 1)
 }
 
+// ---------- S12 : requête partie SANS compte (session perdue) : « permission denied for table operation » ----------
+{
+  const bar = await creerBar('S12'); let mode = 'visiteur'; const [o1, o2] = cinqOps(); const f0 = nouvelleFile(bar)
+  const f = nouvelleFile(bar, { envoyerSur: (op) => (mode === 'visiteur' ? Promise.resolve({ statut: 'refusee', raison: 'permission denied for table operation', code: '42501', texte: 'x' }) : f0.depot.envoyer(op)) })
+  f.sync.ajouter(o1); f.sync.ajouter(o2); await calme(f.sync)
+  const e1 = f.sync.etat()
+  mode = 'ok'; await f.sync.reprendre(); await calme(f.sync)
+  T('S12', 'Requête envoyée sans compte connecté (« permission denied for table operation ») : rien n\u2019est jeté, on demande de se reconnecter, puis tout part dans l\u2019ordre', 'connexion requise, 2 en attente, 0 refus, puis 2 lignes', `connexion requise=${e1.connexionRequise} en attente=${e1.nbEnAttente} refus=${e1.refus.length} ; ensuite en attente=${f.sync.etat().nbEnAttente} base=${await compte(bar)}`, e1.connexionRequise && e1.nbEnAttente === 2 && e1.refus.length === 0 && f.sync.etat().nbEnAttente === 0 && (await compte(bar)) === 2)
+}
+
+// ---------- S13 : un vrai refus de droit (code de la base) reste un refus ----------
+{
+  const bar = await creerBar('S13'); const [o1, o2] = cinqOps(); const f0 = nouvelleFile(bar)
+  const f = nouvelleFile(bar, { envoyerSur: (op) => (op.id === o1.id ? Promise.resolve({ statut: 'refusee', raison: 'droit_manquant', code: '42501', texte: 'Tu n\u2019as pas le droit' }) : f0.depot.envoyer(op)) })
+  f.sync.ajouter(o1); f.sync.ajouter(o2); await calme(f.sync)
+  const e = f.sync.etat()
+  T('S13', 'Un vrai refus de droit (« droit_manquant ») sort de la file avec sa raison, la suivante part (pas confondu avec « pas connecté »)', '1 refus, connexion non requise, la suivante enregistrée', `refus=${e.refus.map((r) => r.raison)} connexion requise=${e.connexionRequise} base=${await compte(bar)}`, e.refus.length === 1 && e.refus[0].raison === 'droit_manquant' && !e.connexionRequise && (await compte(bar)) === 1)
+}
+
 process.exit(bilan('base-synchro') ? 0 : 1)

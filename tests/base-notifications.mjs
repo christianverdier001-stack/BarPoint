@@ -12,6 +12,7 @@ const ep = (nom) => `https://push.exemple.test/${nom}-${'x'.repeat(30)}`
 const cle = 'k'.repeat(24), auth = 'a'.repeat(16)
 const inscrire = (uid, eid, nom) => req(uid, 'select public.enregistrer_appareil_push($1, $2, $3, $4)', [eid, ep(nom), cle, auth])
 const dest = (uid, eid, type, k) => req(uid, 'select endpoint from public.destinataires_push($1, $2, $3)', [eid, type, k])
+const destx = (uid, eid, type, k, exclure) => req(uid, 'select endpoint from public.destinataires_push($1, $2, $3, $4)', [eid, type, k, exclure])
 const noms = (r) => (r.rows || []).map((x) => x.endpoint.split('/').pop().split('-')[0]).sort().join(',')
 
 // ---------- Abonnements ----------
@@ -59,6 +60,15 @@ const noms = (r) => (r.rows || []).map((x) => x.endpoint.split('/').pop().split(
   const pa2 = await dest(C, bar, 'paiement_serveur', 'paiement:2')
   const rb = await dest(P, bar, 'retour_boisson', 'retour:1')
   T('W2i', 'Une boisson rendue, signalée par le promoteur : le gérant et le caissier (droit caisse)', 'C,G', noms(rb), noms(rb) === 'C,G')
+  // plusieurs téléphones avec le MÊME compte
+  await req(P, 'select public.enregistrer_appareil_push($1, $2, $3, $4)', [bar, ep('P2'), cle, auth]) // 2e téléphone du promoteur
+  const m1 = await destx(P, bar, 'remise_serveur', 'meme:1', ep('P'))
+  T('W2j', 'Le promoteur (téléphone P) signale en donnant son adresse : son AUTRE téléphone (P2), le gérant et le caissier reçoivent, pas P', 'C,G,P2', noms(m1), noms(m1) === 'C,G,P2')
+  const m2 = await dest(P, bar, 'remise_serveur', 'meme:2')
+  T('W2k', 'Ancienne version de l\u2019app (sans adresse) : on écarte tout le compte du promoteur, comme avant', 'C,G', noms(m2), noms(m2) === 'C,G')
+  const m3 = await destx(P, bar, 'depense_elevee', 'meme:3', ep('P2'))
+  T('W2l', 'Dépense élevée signalée depuis P2 : P reçoit (même compte, autre téléphone), le gérant aussi, pas le caissier ni P2', 'G,P', noms(m3), noms(m3) === 'G,P')
+  await admin('delete from public.appareil_push where endpoint = $1', [ep('P2')]) // le 2e téléphone ne sert qu\'à ces trois essais
   T('W2h', 'Prise encaissée, signalée par le caissier : le gérant et le promoteur, pas lui-même', 'G,P', noms(pa2), noms(pa2) === 'G,P')
 }
 

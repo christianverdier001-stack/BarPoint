@@ -69,3 +69,11 @@ Sans ces clés, la carte Notifications le dit simplement et le reste fonctionne.
 - `node tests/api-notifier.mjs` : la fonction `/api/notifier` (refus, droits, envoi, abonnements morts)
 - `./tests/lancer-ui.sh` : bandeau, point, liste, seuil, liens (`ui-notifications`)
 - Non testable ici : l'envoi réel jusqu'au téléphone. À vérifier sur un vrai téléphone après la mise en place.
+
+## Plusieurs téléphones, un seul compte
+
+Le téléphone qui fait le geste donne l'adresse de son push : la notification n'est pas renvoyée à LUI, mais bien aux autres téléphones du même compte. Une version plus ancienne de l'app (sans adresse) écarte encore tout le compte de la personne.
+
+## Session perdue
+
+Une requête envoyée sans compte connecté reçoit « permission denied for table operation » de la base. Ce n'est pas un refus de droit : l'action reste dans la file, l'app dit « Reconnecte-toi », et tout part dans l'ordre après la reconnexion. « Me déconnecter » ne coupe que ce téléphone, pas les autres appareils du même compte.

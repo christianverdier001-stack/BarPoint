@@ -8,7 +8,9 @@ const MENU = ['Ardoise', 'Personnel', 'Fournisseurs', 'Mobile Money', 'Caisse du
 ;(async () => {
   const b = await chromium.launch({ ignoreDefaultArgs: ['--hide-scrollbars'], proxy: process.env.HTTPS_PROXY ? { server: process.env.HTTPS_PROXY, bypass: 'localhost,127.0.0.1' } : undefined })
   const ouvrir = async (w, h, tel = false) => {
-    const ctx = await b.newContext({ viewport: { width: w, height: h }, isMobile: tel, hasTouch: tel }); const p = await ctx.newPage()
+    const ctx = await b.newContext({ viewport: { width: w, height: h }, isMobile: tel, hasTouch: tel })
+    // L'horloge est figée à midi : la démo a un « happy hour » 17 h à 19 h (Béninoise à 500 au lieu de 700), le total attendu ne doit pas dépendre de l'heure à laquelle on lance le test
+    await ctx.clock.setFixedTime(new Date(2026, 11, 7, 12, 0, 0)); const p = await ctx.newPage()
     p.erreurs = []; p.on('pageerror', (e) => p.erreurs.push(e.message))
     await p.goto(URL_APP, { waitUntil: 'networkidle' })
     const pas = p.getByRole('button', { name: /^(Passer|Essayer la démo)$/ }).first(); if (await pas.count()) { await pas.click(); await p.waitForTimeout(250) }
