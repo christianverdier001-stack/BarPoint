@@ -92,21 +92,9 @@ async function envoyerUn(corps) {
   } catch { return 'reessayer' }
 }
 
-// L'adresse de push de CE téléphone (pour ne pas lui renvoyer ce qu'il vient de faire lui-même, sans priver les autres téléphones du même compte)
-async function monAdresse() {
-  try {
-    if (!pushSupporte()) return null
-    const reg = await Promise.race([navigator.serviceWorker.getRegistration(), new Promise((r) => setTimeout(() => r(null), 2000))])
-    const sub = reg ? await reg.pushManager.getSubscription() : null
-    return sub?.endpoint || null
-  } catch { return null }
-}
-
 export async function signaler(eid, n) {
   if (!pushConfigure || !eid) return
   const corps = { etablissement: eid, type: n.type, cle: n.cle, objet: n.objet || '', montant: n.montant ?? 0 }
-  const moi = await monAdresse()
-  if (moi) corps.appareil = moi
   if ((await envoyerUn(corps)) === 'reessayer') ecrireFile([...lireFile(), { corps, le: Date.now() }].slice(-20))
 }
 

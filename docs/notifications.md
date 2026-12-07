@@ -72,12 +72,12 @@ Sans ces clés, la carte Notifications le dit simplement et le reste fonctionne.
 
 ## Plusieurs téléphones, un seul compte
 
-Le téléphone qui fait le geste donne l'adresse de son push : la notification n'est pas renvoyée à LUI, mais bien aux autres téléphones du même compte. Une version plus ancienne de l'app (sans adresse) écarte encore tout le compte de la personne.
+Tous les téléphones inscrits qui ont le droit de voir la nouvelle la reçoivent, **y compris celui qui a fait le geste** (migration `20261216000000`) : un bar avec un seul téléphone doit voir l'alerte sur l'écran verrouillé et dans le centre de notification, pas seulement dans l'app. Le paramètre `p_exclure` de `destinataires_push` est gardé pour la compatibilité mais ignoré. Une même nouvelle n'est envoyée qu'une fois en 12 h (clé de dédoublonnage), même si deux téléphones la signalent.
 
 ## Session perdue
 
 Une requête envoyée sans compte connecté reçoit « permission denied for table operation » de la base. Ce n'est pas un refus de droit : l'action reste dans la file, l'app dit « Reconnecte-toi », et tout part dans l'ordre après la reconnexion. « Me déconnecter » ne coupe que ce téléphone, pas les autres appareils du même compte.
 
-## Qui reçoit une alerte, et qui ne la reçoit pas
+## Qui reçoit une alerte
 
-Le téléphone qui fait le geste (un encaissement, une dépense...) ne reçoit **pas** de notification système pour son propre geste : il voit déjà le résultat à l'écran, et il affiche juste son bandeau dans l'app. Les alertes système vont aux **autres téléphones du bar** (selon leurs droits) et aux **autres appareils du même compte**. Pour vérifier avec un seul téléphone, utiliser « Envoyer un test » (qui, lui, part vers tous les téléphones du compte). Pour vérifier une vraie alerte, il faut deux téléphones : faire le geste sur l'un, regarder l'autre (app fermée ou écran verrouillé).
+Chaque téléphone inscrit dont le compte a le droit de voir la nouvelle (le promoteur voit tout), celui qui a fait le geste compris. Pour vérifier avec un seul téléphone : faire un encaissement, puis regarder l'écran verrouillé. « Envoyer un test » passe aussi par le serveur.

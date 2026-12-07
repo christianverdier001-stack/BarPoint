@@ -38,7 +38,7 @@ function Push({ eid, allerA }) {
   else if (e.abonne) corps = (
     <>
       <p className="mb-3 flex items-center gap-2 text-lg font-semibold text-argent" data-testid="push-actif"><span className="flex h-7 w-7 items-center justify-center rounded-full bg-argent/15">✓</span> Activées sur ce téléphone</p>
-      <p className="mb-3 text-base text-white/60">Tu es prévenu(e) même quand BarPoint est fermé. Le téléphone qui fait un geste n’est pas prévenu de son propre geste : ce sont les autres téléphones du bar (et tes autres appareils) qui reçoivent l’alerte.</p>
+      <p className="mb-3 text-base text-white/60">Tu es prévenu(e) même quand BarPoint est fermé.</p>
       <div className="flex gap-2">
         <Bouton variante="neutre" disabled={occupe} onClick={() => agir(async () => { const c = await testerPush(eid); setOk(`Test envoyé par le serveur à ${c.envoyes} téléphone${c.envoyes > 1 ? 's' : ''} de ton compte. Une notification doit apparaître dans quelques secondes, aussi sur l’écran verrouillé.`) })} data-testid="push-tester">Envoyer un test</Bouton>
         <Bouton variante="fantome" disabled={occupe} onClick={() => agir(() => desactiverPush(eid))}>Désactiver</Bouton>

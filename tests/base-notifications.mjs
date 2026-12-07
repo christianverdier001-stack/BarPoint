@@ -44,32 +44,32 @@ const noms = (r) => (r.rows || []).map((x) => x.endpoint.split('/').pop().split(
 // ---------- Qui reçoit quoi ----------
 {
   const stock = await dest(C, bar, 'stock_bas', 'stock_bas:castel')
-  T('W2a', 'Le caissier signale un stock critique : le promoteur et le gérant (droit stock) sont prévenus, pas lui-même', 'G,P', noms(stock), noms(stock) === 'G,P')
+  T('W2a', 'Le caissier signale un stock critique : le promoteur et le gérant (droit stock) sont prévenus, pas le caissier (il n\'a pas le droit stock)', 'G,P', noms(stock), noms(stock) === 'G,P')
   const dep = await dest(G, bar, 'depense_elevee', 'depense:1')
-  T('W2b', 'Le gérant signale une dépense élevée : seul le promoteur (le caissier n\'a pas le droit bénéfice)', 'P', noms(dep), noms(dep) === 'P')
+  T('W2b', 'Le gérant signale une dépense élevée : le gérant lui-même (droit bénéfice) et le promoteur, pas le caissier', 'G,P', noms(dep), noms(dep) === 'G,P')
   const tir = await dest(P, bar, 'ecart_caisse', 'ecart_caisse:1')
-  T('W2c', 'Le promoteur signale un écart de caisse : le gérant (droit tiroir), pas le caissier', 'G', noms(tir), noms(tir) === 'G')
+  T('W2c', 'Le promoteur signale un écart de caisse : le gérant (droit tiroir) ET le promoteur lui-même, pas le caissier', 'G,P', noms(tir), noms(tir) === 'G,P')
   const inv = await dest(C, bar, 'invitation_acceptee', 'invitation:1')
   T('W2d', 'Invitation acceptée : le promoteur seulement, même si le gérant a beaucoup de droits', 'P', noms(inv), noms(inv) === 'P')
   const ecs = await dest(P, bar, 'ecart_stock', 'ecart_stock:1')
-  T('W2e', 'Écart de stock : le gérant (droit stock), pas le caissier', 'G', noms(ecs), noms(ecs) === 'G')
+  T('W2e', 'Écart de stock : le gérant (droit stock) et le promoteur, pas le caissier', 'G,P', noms(ecs), noms(ecs) === 'G,P')
   const rem = await dest(P, bar, 'remise_serveur', 'remise:1')
-  T('W2f', 'Remise d\'un serveur signalée par le promoteur : le gérant et le caissier (droit caisse)', 'C,G', noms(rem), noms(rem) === 'C,G')
+  T('W2f', 'Remise d\'un serveur signalée par le promoteur : le gérant, le caissier (droit caisse) ET le promoteur lui-même', 'C,G,P', noms(rem), noms(rem) === 'C,G,P')
   const pa1 = await dest(P, bar, 'paiement_serveur', 'paiement:1')
-  T('W2g', 'Prise encaissée, signalée par le promoteur : le gérant et le caissier (droit caisse)', 'C,G', noms(pa1), noms(pa1) === 'C,G')
+  T('W2g', 'Prise encaissée, signalée par le promoteur : le gérant, le caissier (droit caisse) ET le promoteur lui-même', 'C,G,P', noms(pa1), noms(pa1) === 'C,G,P')
   const pa2 = await dest(C, bar, 'paiement_serveur', 'paiement:2')
   const rb = await dest(P, bar, 'retour_boisson', 'retour:1')
-  T('W2i', 'Une boisson rendue, signalée par le promoteur : le gérant et le caissier (droit caisse)', 'C,G', noms(rb), noms(rb) === 'C,G')
-  // plusieurs téléphones avec le MÊME compte
+  T('W2i', 'Une boisson rendue, signalée par le promoteur : le gérant, le caissier (droit caisse) ET le promoteur lui-même', 'C,G,P', noms(rb), noms(rb) === 'C,G,P')
+  // plusieurs téléphones avec le MÊME compte : tous reçoivent, y compris celui qui a fait le geste
   await req(P, 'select public.enregistrer_appareil_push($1, $2, $3, $4)', [bar, ep('P2'), cle, auth]) // 2e téléphone du promoteur
-  const m1 = await destx(P, bar, 'remise_serveur', 'meme:1', ep('P'))
-  T('W2j', 'Le promoteur (téléphone P) signale en donnant son adresse : son AUTRE téléphone (P2), le gérant et le caissier reçoivent, pas P', 'C,G,P2', noms(m1), noms(m1) === 'C,G,P2')
-  const m2 = await dest(P, bar, 'remise_serveur', 'meme:2')
-  T('W2k', 'Ancienne version de l\u2019app (sans adresse) : on écarte tout le compte du promoteur, comme avant', 'C,G', noms(m2), noms(m2) === 'C,G')
-  const m3 = await destx(P, bar, 'depense_elevee', 'meme:3', ep('P2'))
-  T('W2l', 'Dépense élevée signalée depuis P2 : P reçoit (même compte, autre téléphone), le gérant aussi, pas le caissier ni P2', 'G,P', noms(m3), noms(m3) === 'G,P')
+  const m1 = await dest(P, bar, 'remise_serveur', 'meme:1')
+  T('W2j', 'Le promoteur signale depuis son téléphone : ses DEUX téléphones (P et P2), le gérant et le caissier reçoivent', 'C,G,P,P2', noms(m1), noms(m1) === 'C,G,P,P2')
+  const m3 = await dest(P, bar, 'depense_elevee', 'meme:3')
+  T('W2l', 'Dépense élevée : les deux téléphones du promoteur et celui du gérant, pas le caissier', 'G,P,P2', noms(m3), noms(m3) === 'G,P,P2')
+  const avecAncien = await destx(P, bar, 'remise_serveur', 'meme:4', ep('P'))
+  T('W2k', 'Une ancienne version de l\u2019app qui donne encore son adresse (p_exclure) : ignorée, personne n\u2019est écarté', 'C,G,P,P2', noms(avecAncien), noms(avecAncien) === 'C,G,P,P2')
   await admin('delete from public.appareil_push where endpoint = $1', [ep('P2')]) // le 2e téléphone ne sert qu\'à ces trois essais
-  T('W2h', 'Prise encaissée, signalée par le caissier : le gérant et le promoteur, pas lui-même', 'G,P', noms(pa2), noms(pa2) === 'G,P')
+  T('W2h', 'Prise encaissée, signalée par le caissier : le gérant, le promoteur ET le caissier lui-même', 'C,G,P', noms(pa2), noms(pa2) === 'C,G,P')
 }
 
 // ---------- Pas de doublon ----------

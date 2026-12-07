@@ -84,22 +84,18 @@ const faux = (reponses) => { const appels = []; const f = async (url, init) => {
   T('A11', 'Un GET sur /api/notifier est refusé (405)', '405', String(statut), statut === 405)
 }
 {
-  // l'adresse du téléphone qui signale est transmise à la base (pour n'écarter QUE lui), et vérifiée
+  // le téléphone qui signale reçoit aussi : l'API ne demande plus à la base de l'écarter, et ignore l'ancien champ « appareil »
   const f = faux({ destinataires_push: ok([]) })
-  await traiter({ corps: { ...demande, appareil: 'https://push.exemple.test/moi' }, jeton: 'j', env: ENV, fetchFn: f, envoyer: async () => {} })
+  const r = await traiter({ corps: { ...demande, appareil: 'https://push.exemple.test/moi' }, jeton: 'j', env: ENV, fetchFn: f, envoyer: async () => {} })
   const corpsBase = JSON.parse(f.appels[0].init.body)
-  T('A13', 'L\u2019adresse du téléphone qui signale est passée à la base (p_exclure)', 'p_exclure = https://push.exemple.test/moi', String(corpsBase.p_exclure), corpsBase.p_exclure === 'https://push.exemple.test/moi')
+  T('A13', 'Une ancienne app qui envoie encore son adresse : acceptée, mais rien n\u2019est écarté (pas de p_exclure vers la base)', '200, pas de p_exclure', `${r.statut}, ${'p_exclure' in corpsBase}`, r.statut === 200 && !('p_exclure' in corpsBase))
   const g = faux({ destinataires_push: ok([]) })
   await traiter({ corps: demande, jeton: 'j', env: ENV, fetchFn: g, envoyer: async () => {} })
-  T('A13b', 'Sans adresse (ancienne version de l\u2019app) : rien de plus n\u2019est envoyé à la base', 'pas de p_exclure', String('p_exclure' in JSON.parse(g.appels[0].init.body)), !('p_exclure' in JSON.parse(g.appels[0].init.body)))
-  const mauvaises = [123, 'http://pas-https.test/x', 'x'.repeat(1001), { a: 1 }]
-  const codes = []
-  for (const m of mauvaises) { const r = await traiter({ corps: { ...demande, appareil: m }, jeton: 'j', env: ENV, fetchFn: faux({}), envoyer: async () => {} }); codes.push(r.statut) }
-  T('A13c', 'Une adresse de téléphone qui n\u2019en est pas une (nombre, http, trop longue, objet) : 400', '400 x4', codes.join(' '), codes.every((c) => c === 400))
+  T('A13b', 'Sans adresse : même appel à la base', 'pas de p_exclure', String('p_exclure' in JSON.parse(g.appels[0].init.body)), !('p_exclure' in JSON.parse(g.appels[0].init.body)))
 }
 {
   // la définition en vigueur de destinataires_push : celle de la DERNIÈRE migration qui la redéfinit
-  const sql = readFileSync(new URL('../supabase/migrations/20261213000000_notifications_push_meme_compte.sql', import.meta.url), 'utf8')
+  const sql = readFileSync(new URL('../supabase/migrations/20261216000000_notifications_push_aussi_expediteur.sql', import.meta.url), 'utf8')
   const types = Object.keys(TYPES_NOTIF)
   const manque = types.filter((t) => !new RegExp(`when '${t}' then`).test(sql))
   T('A12', 'Chaque type de notification du domaine est connu de la base, avec le même droit', 'aucun type manquant', manque.join(',') || 'aucun', manque.length === 0)
