@@ -253,36 +253,32 @@ export default function App() {
         )}
 
         {etat.succes && (
-          <button
-            onClick={() => dispatch({ type: 'FERMER_SUCCES' })}
-            className="absolute inset-0 z-[65] flex flex-col items-center justify-center gap-3 px-6 text-center"
-            style={{ background: 'radial-gradient(70% 50% at 50% 40%, #1fb457, #0b4d24 75%, #07210f)' }}
-          >
-            <div className="relative flex h-28 w-28 items-center justify-center">
-              <span className="onde absolute inset-0 rounded-full bg-white/40" />
-              <span className="onde absolute inset-0 rounded-full bg-white/30" style={{ animationDelay: '0.45s' }} />
-              <div className="pop relative flex h-28 w-28 items-center justify-center rounded-full bg-white shadow-[0_0_60px_rgba(255,255,255,0.5)]">
-                <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="#16a34a" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round">
-                  <path className="trace" d="M5 12.5l4.5 4.5L19 7.5" />
-                </svg>
+          <div className="pointer-events-none absolute inset-x-3 bottom-[104px] z-[65]" data-testid="succes-encaisse">
+            <button
+              key={etat.succes.id}
+              onClick={() => dispatch({ type: 'FERMER_SUCCES' })}
+              aria-label="Fermer"
+              className="apparait pointer-events-auto flex w-full items-center gap-3.5 rounded-3xl p-3.5 pr-5 text-left shadow-[0_18px_50px_rgba(0,0,0,0.55)] ring-1 ring-white/20"
+              style={{ background: 'linear-gradient(135deg, #1fb457, #0b4d24 90%)' }}
+            >
+              <div className="relative flex h-14 w-14 shrink-0 items-center justify-center">
+                <div className="pop relative flex h-14 w-14 items-center justify-center rounded-full bg-white shadow-[0_0_24px_rgba(255,255,255,0.45)]">
+                  <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#16a34a" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round">
+                    <path className="trace" d="M5 12.5l4.5 4.5L19 7.5" />
+                  </svg>
+                </div>
               </div>
-            </div>
-            <div className="entre text-3xl font-bold text-white">Encaissé !</div>
-            <div className="entre chiffres text-[29px] font-bold leading-none text-white" style={{ animationDelay: '0.08s' }}>
-              {fcfa(etat.succes.total)}
-            </div>
-            <div className="entre text-2xl font-bold text-white/90" style={{ animationDelay: '0.16s' }}>
-              {etat.succes.serveur} · {etat.succes.paiement}
-            </div>
-            {etat.succes.retourne && (
-              <div className="entre rounded-xl bg-black/25 px-4 py-2 text-lg font-semibold text-white" style={{ animationDelay: '0.2s' }}>
-                Retourné au stock : {etat.succes.retourne}
+              <div className="min-w-0 flex-1">
+                <div className="flex items-baseline justify-between gap-2">
+                  <span className="text-xl font-bold text-white">Encaissé !</span>
+                  <span className="chiffres text-2xl font-bold leading-none text-white">{fcfa(etat.succes.total)}</span>
+                </div>
+                <div className="truncate text-lg font-semibold text-white/90">{etat.succes.serveur} · {etat.succes.paiement}</div>
+                {etat.succes.retourne && <div className="text-base font-semibold text-white/85">Retourné au stock : {etat.succes.retourne}</div>}
+                <div className="text-base text-white/70">Aujourd'hui : {fcfa(calc.totalVendu)}</div>
               </div>
-            )}
-            <div className="entre mt-2 rounded-full bg-black/25 px-5 py-2 text-xl font-bold text-white" style={{ animationDelay: '0.24s' }}>
-              Aujourd'hui : {fcfa(calc.totalVendu)}
-            </div>
-          </button>
+            </button>
+          </div>
         )}
 
         {confirmSortie && (

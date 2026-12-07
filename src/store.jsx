@@ -239,7 +239,7 @@ export function StoreProvider({ children }) {
 
   useEffect(() => {
     if (!etat.succes) return
-    const t = setTimeout(() => dispatch({ type: 'FERMER_SUCCES' }), 1700)
+    const t = setTimeout(() => dispatch({ type: 'FERMER_SUCCES' }), 2400)
     return () => clearTimeout(t)
   }, [etat.succes, dispatch])
 
