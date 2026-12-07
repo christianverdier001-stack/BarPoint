@@ -123,6 +123,7 @@ T('A1b', 'La base contient exactement ces opérations', '6 lignes', `${brut} lig
 
 // ---------- Un long journal : plus de 1000 lignes (limite de Supabase) ----------
 {
+  const A = await creerUtilisateur('gros')   // un compte = un bar : le gros bar a son propre compte
   const bar2 = await M.creerDepotSupabase({ client: clientSimule(A), etablissementId: 'x' }).creerEtablissement('Gros bar', '')
   const ins = await req(A, "insert into public.operation (id, etablissement_id, type, charge, saisi_le) select gen_random_uuid(), $1, 'AJOUTER_CASIERS', jsonb_build_object('id', 'beninoise', 'casiers', 1, 'heure', '21:00'), now() from generate_series(1, 2350)", [bar2])
   const c = clientSimule(A)

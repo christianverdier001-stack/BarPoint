@@ -12,18 +12,25 @@ const utilisateur = async (email) => { const id = randomUUID(); await admin('ins
   const nom = (await admin("select nom from public.etablissement where cree_par = $1", [u])).rows[0].nom
   T('H1b', 'Les espaces autour du nom sont retirés', '« Chez Maman »', `« ${nom} »`, nom === 'Chez Maman')
 }
-// ---- H2 : cinq bars au plus par compte ----
+// ---- H2 : un compte = un bar (= un abonnement) ----
 {
   const u = await utilisateur(`h2-${randomUUID().slice(0, 6)}@exemple.test`), autre = await utilisateur(`h2b-${randomUUID().slice(0, 6)}@exemple.test`)
-  const r = []; for (let i = 1; i <= 6; i++) r.push(code(await req(u, 'select public.creer_etablissement($1, $2)', [`Bar ${i}`, ''])))
-  T('H2', 'Un compte peut créer 5 bars, le 6e est refusé', '5 acceptés puis « trop_de_bars »', r.map((x) => x.slice(0, 22)).join(' | '), r.slice(0, 5).every((x) => x === 'accepté') && /trop_de_bars/.test(r[5]))
+  const r = []; for (let i = 1; i <= 3; i++) r.push(code(await req(u, 'select public.creer_etablissement($1, $2)', [`Bar ${i}`, ''])))
+  T('H2', 'Un compte crée UN bar ; le 2e et le 3e sont refusés', 'accepté puis « un_seul_bar » ×2', r.map((x) => x.slice(0, 22)).join(' | '), r[0] === 'accepté' && /un_seul_bar/.test(r[1]) && /un_seul_bar/.test(r[2]))
   const ok = code(await req(autre, 'select public.creer_etablissement($1, $2)', ['Autre bar', '']))
   T('H2b', 'La limite est par compte : un autre compte n’est pas gêné', 'accepté', ok, ok === 'accepté')
   // créations simultanées : la limite tient même en parallèle
   const v = await utilisateur(`h2c-${randomUUID().slice(0, 6)}@exemple.test`)
-  const rr = await Promise.all(Array.from({ length: 8 }, (_, i) => req(v, 'select public.creer_etablissement($1, $2)', [`Course ${i}`, ''])))
+  await Promise.all(Array.from({ length: 8 }, (_, i) => req(v, 'select public.creer_etablissement($1, $2)', [`Course ${i}`, ''])))
   const nb = Number((await admin("select count(*) n from public.adhesion where utilisateur = $1 and role = 'gerant'", [v])).rows[0].n)
-  T('H2c', '8 créations en même temps : 5 bars au plus', '5', String(nb), nb === 5)
+  T('H2c', '8 créations en même temps : 1 seul bar', '1', String(nb), nb === 1)
+  // un compte qui était déjà dans plusieurs bars (avant cette règle) les garde : on ne supprime rien, on n'en ajoute simplement plus
+  const w = await utilisateur(`h2d-${randomUUID().slice(0, 6)}@exemple.test`)
+  await creerBar(w, 'Ancien un'); await creerBar(w, 'Ancien deux')
+  const avant = Number((await admin("select count(*) n from public.adhesion where utilisateur = $1 and role = 'gerant'", [w])).rows[0].n)
+  const refus = code(await req(w, 'select public.creer_etablissement($1, $2)', ['Troisième', '']))
+  const apres = Number((await admin("select count(*) n from public.adhesion where utilisateur = $1 and role = 'gerant'", [w])).rows[0].n)
+  T('H2d', 'Un compte qui avait déjà 2 bars les garde, mais ne peut plus en créer', '2 puis refus, 2', `${avant}, ${refus.slice(0, 20)}, ${apres}`, avant === 2 && /un_seul_bar/.test(refus) && apres === 2)
 }
 // ---- H3 : la fonction de nettoyage n'est pas offerte à l'API ----
 {

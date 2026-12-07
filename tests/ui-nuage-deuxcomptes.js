@@ -9,7 +9,7 @@ const res = []
 const T = (nom, ok, info = '') => { res.push({ nom, ok }); console.log(`${ok ? 'OK   ' : 'ECHEC'} ${nom}${info ? ' : ' + info : ''}`) }
 const s = Date.now().toString(36)
 const mdp = `Tst-${s}-Zx9`
-const emailA = `test-barpoint-2c-a-${s}@gmail.com`, emailB = `test-barpoint-2c-b-${s}@gmail.com`, emailC = `test-barpoint-2c-c-${s}@gmail.com`
+const emailA = `test-barpoint-2c-a-${s}@gmail.com`, emailB = `test-barpoint-2c-b-${s}@gmail.com`, emailC = `test-barpoint-2c-c-${s}@gmail.com`, emailX = `test-barpoint-2c-x-${s}@gmail.com`
 const nomA = `Bar A ${s}`, nomB = `Bar B ${s}`, nomC1 = `Bar C un ${s}`, nomC2 = `Bar C deux ${s}`
 const attendre = async (f, ms = 20000, pas = 250) => { const t0 = Date.now(); for (;;) { try { const v = await f(); if (v) return v } catch { /* on réessaie */ } if (Date.now() - t0 > ms) return false; await new Promise((r) => setTimeout(r, pas)) } }
 
@@ -42,7 +42,17 @@ const attendre = async (f, ms = 20000, pas = 250) => { const t0 = Date.now(); fo
     return ids
   }
   const [idB] = await prepare(emailB, [nomB])
-  await prepare(emailC, [nomC1, nomC2])
+  // C : promoteur de SON bar (un compte = un bar) et invité caissier dans le bar d'un autre compte (X) : deux bars à choisir
+  await prepare(emailC, [nomC1])
+  const [idC2] = await prepare(emailX, [nomC2])
+  {
+    const x = cree(); await x.auth.signInWithPassword({ email: emailX, password: mdp })
+    const inv = await x.rpc('inviter', { p_etablissement: idC2, p_nom: 'C', p_libelle: 'Caissier', p_droits: ['caisse'], p_email: '', p_telephone: '' })
+    if (inv.error) throw new Error('invitation : ' + inv.error.message)
+    const c = cree(); await c.auth.signInWithPassword({ email: emailC, password: mdp })
+    const ac = await c.rpc('accepter_invitation', { p_code: inv.data?.code || inv.data })
+    if (ac.error) throw new Error('acceptation : ' + ac.error.message)
+  }
 
   // ---------- Le compte A crée son bar sur ce téléphone ----------
   await p.goto(URL_APP); await p.waitForTimeout(700)
@@ -67,7 +77,7 @@ const attendre = async (f, ms = 20000, pas = 250) => { const t0 = Date.now(); fo
   T('D4 A revient : il retrouve son bar (pas celui de B)', await attendre(async () => (await nomBar()).includes(nomA), 25000), await nomBar())
   await attendre(async () => /Synchronisé/.test(await pastille()), 20000)
   await ouvrirCompte(); await p.waitForTimeout(1500)
-  T('D4b A n\'a qu\'un bar, déjà ouvert : pas de liste « Mes bars », et créer un autre bar est rangé (fermé) derrière « Ajouter un autre bar »', !/Mes bars/.test(await txt()) && (await p.getByTestId('bloc-autre-bar').count()) === 1 && !(await p.getByTestId('bloc-autre-bar').evaluate((e) => e.open)) && !(await p.locator('#compte-nouveau').isVisible()), (await txt()).replace(/\n+/g, ' | ').slice(0, 300))
+  T('D4b A n\'a qu\'un bar, déjà ouvert : ni liste « Mes bars », ni formulaire pour créer un autre bar (un compte = un bar)', !/Mes bars|Créer ce bar|Ajouter un autre bar/.test(await txt()) && (await p.locator('#compte-nouveau').count()) === 0, (await txt()).replace(/\n+/g, ' | ').slice(0, 300))
 
   // ---------- C a DEUX bars : on ne devine pas, on laisse choisir ----------
   await sortir()
@@ -81,10 +91,7 @@ const attendre = async (f, ms = 20000, pas = 250) => { const t0 = Date.now(); fo
   await ouvrirCompte()
   const bt = p.getByTestId('bloc-bars')
   T('D7 Même avec un bar ouvert, « Mes bars » est là et marque le bar ouvert', (await bt.count()) === 1 && /ouvert ici/.test(await bt.innerText()) && (await bt.getByRole('button', { name: new RegExp(nomC2) }).isDisabled()))
-  const autre = p.getByTestId('bloc-autre-bar')
-  T('D7b C est promoteur : créer un autre bar existe, mais rangé derrière « Ajouter un autre bar »', (await autre.count()) === 1 && !(await autre.evaluate((e) => e.open)) && !(await p.locator('#compte-nouveau').isVisible()))
-  await autre.locator('summary').click(); await p.waitForTimeout(300)
-  T('D7c … un clic dessus ouvre le formulaire, et il dit que le nouveau bar part vide', (await p.locator('#compte-nouveau').isVisible()) && /part vide/.test(await autre.innerText()))
+  T('D7b C a son bar ET est invité ailleurs : « Mes bars » les liste, mais rien pour en créer un autre (un compte = un bar)', (await p.locator('#compte-nouveau').count()) === 0 && !/Créer ce bar|Ajouter un autre bar/.test(await bt.innerText()))
   await bt.getByRole('button', { name: new RegExp(nomC1) }).click()
   T('D8 On peut passer à l\'autre bar sans se déconnecter', await attendre(async () => (await nomBar()).includes(nomC1), 25000), await nomBar())
 

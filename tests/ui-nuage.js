@@ -177,9 +177,8 @@ const attendre = async (f, ms = 20000, pas = 250) => { const t0 = Date.now(); fo
   // ---------- C8 : les règles durcies de la base, sur le vrai projet ----------
   const court = await verif.rpc('creer_etablissement', { p_nom: 'A', p_type: '' })
   T('C8a Le vrai projet refuse un nom de bar d’une lettre', /nom_invalide/.test(court.error?.message || ''), court.error?.message)
-  let dernier = null; let crees = 0
-  for (let i = 0; i < 6; i++) { const r = await verif.rpc('creer_etablissement', { p_nom: `Limite ${i}`, p_type: '' }); if (r.error) { dernier = r.error.message; break } crees++ }
-  T('C8b Le vrai projet limite à 5 bars par compte (1 déjà créé + 4 acceptés, puis refus)', crees === 4 && /trop_de_bars/.test(dernier || ''), `acceptés=${crees} refus=${dernier}`)
+  const deux = await verif.rpc('creer_etablissement', { p_nom: 'Deuxième bar', p_type: '' })
+  T('C8b Le vrai projet : un compte = un bar (le compte a déjà le sien, un 2e est refusé)', /un_seul_bar/.test(deux.error?.message || ''), deux.error?.message || 'accepté !')
 
   const erreurs = [...A.page.erreurs, ...B.page.erreurs]
   T('C7 Aucune erreur JavaScript dans l’app', erreurs.length === 0, erreurs.slice(0, 2).join(' | '))

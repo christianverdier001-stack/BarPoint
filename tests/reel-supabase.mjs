@@ -104,14 +104,15 @@ if (X) {
 }
 
 // 7. Plus de 1 000 lignes : la lecture page par page, contre la vraie limite du serveur
-const barB = await depotG0.creerEtablissement(`test-barpoint-gros-${suffixe}`, 'Test')
+const GB = await inscrire('gros')   // un compte = un bar : le gros bar a son propre compte
+const barB = await M.creerDepotSupabase({ client: GB.c, etablissementId: 'x' }).creerEtablissement(`test-barpoint-gros-${suffixe}`, 'Test')
 const modeles = envoyees.filter((o) => !['CLOTURER', 'NOUVELLE_JOURNEE', 'CORRECTION_OUVRIR', 'CORRECTION_FERMER'].includes(o.type)).slice(0, 10)
 const lot = Array.from({ length: 1150 }, (_, i) => { const m = modeles[i % modeles.length]; return { id: randomUUID(), etablissement_id: barB, type: m.type, charge: m.charge, saisi_le: new Date(Date.UTC(2026, 11, 4, 20, 0, 0) + i * 1000).toISOString() } })
-const ins = await G.c.from('operation').insert(lot)
-const telB = M.creerDepotSupabase({ client: G.c, etablissementId: barB })
+const ins = await GB.c.from('operation').insert(lot)
+const telB = M.creerDepotSupabase({ client: GB.c, etablissementId: barB })
 let gros = null; try { gros = await telB.charger() } catch (e) { gros = { erreur: e.message } }
 T('R13', '1 150 opérations relues page par page, aucune perdue', '1 150 opérations, 2 pages', ins.error ? `insertion refusée : ${ins.error.message}` : gros.erreur ? gros.erreur : `${gros.nbOperations} opérations, ${gros.pages} pages`, !ins.error && gros.nbOperations === 1150 && gros.pages === 2)
 
-console.log(`\nÀ supprimer à la main dans Supabase (Authentication, Users) : ${[G?.email, X?.email].filter(Boolean).join(', ')}`)
+console.log(`\nÀ supprimer à la main dans Supabase (Authentication, Users) : ${[G?.email, X?.email, GB?.email].filter(Boolean).join(', ')}`)
 console.log(`Bars de test créés : ${barId}, ${barB}`)
 process.exit(bilan('reel-supabase') ? 0 : 1)

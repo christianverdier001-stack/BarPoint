@@ -85,8 +85,8 @@ export default function Compte({ allerA, onConnexion }) {
     } catch (e) { setErreur(messageAuth(e)) } finally { setOccupe(false) }
   }
   const resumeNuage = resume(nuage)
-  // Créer un bar : seulement pour celui qui n'en a aucun, ou qui est déjà promoteur. Un caissier ou un gérant adjoint invité n'a rien à créer.
-  const peutCreer = bars !== null && (bars.length === 0 || bars.some((b) => b.role === 'gerant'))
+  // Un compte = un bar = un abonnement. On ne propose de créer un bar qu'à un compte qui n'en a aucun (la base refuse de toute façon un deuxième).
+  const peutCreer = bars !== null && bars.length === 0
   // La liste ne sert que s'il y a un choix à faire : plusieurs bars, ou un seul qui n'est pas celui ouvert ici.
   const listeBars = bars !== null && bars.length > 0 && !(bars.length === 1 && actif && bar?.etablissementId === bars[0].id)
 
@@ -156,22 +156,13 @@ export default function Compte({ allerA, onConnexion }) {
                   </div>
                 </>
               )}
-              {peutCreer && (() => {
-                const formulaire = (
-                  <>
-                    <Champ id="compte-nouveau" label={bars.length === 0 ? 'Créer ton bar' : 'Nom du nouveau bar'} placeholder="Nom du bar" value={nomNouveau} onChange={(e) => setNomNouveau(e.target.value)} />
-                    <Bouton disabled={occupe || nomNouveau.trim().length < 2} onClick={creerBar}>Créer ce bar en ligne</Bouton>
-                    {bars.length > 0 && <p className="mt-3 text-base text-white/50">C’est un autre bar, séparé du tien : il part vide, avec son propre stock et ses propres ventes. Ton bar actuel n’est pas copié dedans.</p>}
-                  </>
-                )
-                // Le premier bar se crée tout de suite. Quand on en a déjà un, c'est rare (un deuxième établissement) : on le range derrière un clic.
-                return bars.length === 0 ? formulaire : (
-                  <details data-testid="bloc-autre-bar">
-                    <summary className="cursor-pointer text-lg font-bold text-white/70">Ajouter un autre bar</summary>
-                    <div className="mt-3">{formulaire}</div>
-                  </details>
-                )
-              })()}
+              {peutCreer && (
+                <>
+                  <Champ id="compte-nouveau" label="Créer ton bar" placeholder="Nom du bar" value={nomNouveau} onChange={(e) => setNomNouveau(e.target.value)} />
+                  <Bouton disabled={occupe || nomNouveau.trim().length < 2} onClick={creerBar}>Créer ce bar en ligne</Bouton>
+                  <p className="mt-3 text-base text-white/50">Un compte = un bar. Le bar déjà noté sur ce téléphone n’est pas copié en ligne.</p>
+                </>
+              )}
             </>
           )}
         </section>

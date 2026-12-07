@@ -22,7 +22,7 @@ export const RAISONS = {
   non_authentifie: 'Tu n’es pas connecté.',
   soiree_cloturee: 'La soirée est clôturée : elle ne bouge plus. Pour la corriger, ouvre une correction.',
   deja_cloturee: 'La soirée est déjà clôturée.',
-  trop_de_bars: 'Tu as déjà 5 bars en ligne : c’est la limite par compte.',
+  un_seul_bar: 'Ce compte a déjà son bar. Un compte = un bar. Pour un autre bar, il faut un autre compte (et un autre abonnement).',
   nom_invalide: 'Le nom du bar doit faire entre 2 et 80 caractères.',
   type_invalide: 'Le type du bar est trop long.',
   correction_impossible: 'Il n’y a pas de soirée clôturée à corriger.',
