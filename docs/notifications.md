@@ -2,7 +2,7 @@
 
 Deux niveaux, qui marchent ensemble.
 
-1. **Dans l'app** (rien à configurer) : un bandeau en haut de l'écran pendant 7 secondes, un point rouge sur le bouton Menu, et la liste dans **Menu > Notifications** (50 dernières, gardées sur l'appareil).
+1. **Dans l'app** (rien à configurer) : un bandeau en haut de l'écran pendant 7 secondes. Pas de liste ni de point rouge : **Menu > Notifications** ne sert qu'à voir quand on est prévenu et à régler le seuil de dépense.
 2. **Sur le téléphone, app fermée** (push) : même message, affiché par le téléphone. Il faut configurer deux clés une seule fois (plus bas) et activer le bouton sur chaque téléphone.
 
 ## Ce qui prévient, et qui le reçoit

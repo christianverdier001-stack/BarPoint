@@ -169,7 +169,7 @@ export default function App() {
                   <IconeSortie />
                 </button>
               )}
-              <BoutonMenu point={notifications.nonLues} ouvert={ecran === 'menu'} onClick={() => allerA(ecran === 'menu' ? 'accueil' : 'menu')} />
+              <BoutonMenu ouvert={ecran === 'menu'} onClick={() => allerA(ecran === 'menu' ? 'accueil' : 'menu')} />
             </div>
           </div>
           <div className="mt-0.5 flex items-center gap-2 text-base text-white/55">

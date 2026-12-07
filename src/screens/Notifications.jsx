@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useStore, useDroits } from '../store.jsx'
 import { SEUIL_DEPENSE_DEFAUT } from '../domaine/index.js'
-import { Retour, Bouton, Section, Fleche } from '../components/ui.jsx'
+import { Retour, Bouton, Section } from '../components/ui.jsx'
 import { activerPush, desactiverPush, etatPush, testerPush } from '../donnees/push.js'
 import { fcfa } from '../utils'
 
@@ -9,13 +9,6 @@ import { fcfa } from '../utils'
 // Chaque compte ne voit que ce que ses droits permettent : un caissier ne voit pas les dépenses ni le tiroir.
 
 const PALIERS = [0, 5000, 10000, 20000, 30000, 50000, 100000]
-const quand = (le) => {
-  const m = Math.round((Date.now() - le) / 60000)
-  if (m < 1) return 'à l’instant'
-  if (m < 60) return `il y a ${m} min`
-  const d = new Date(le), h = d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
-  return new Date().toDateString() === d.toDateString() ? `aujourd’hui ${h}` : `${d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })} ${h}`
-}
 const RAISONS = {
   non_supporte: 'Ce navigateur ne sait pas recevoir de notifications quand BarPoint est fermé.',
   non_configure: 'Les notifications sur téléphone fermé ne sont pas encore branchées sur ce site.',
@@ -62,12 +55,11 @@ function Push({ eid, allerA }) {
 }
 
 export default function Notifications({ allerA }) {
-  const { etat, dispatch, nuage, notifications: n } = useStore()
+  const { etat, dispatch, nuage } = useStore()
   const { peut, promoteur } = useDroits()
   const seuil = etat.reglages.seuilDepense ?? SEUIL_DEPENSE_DEFAUT
   const i = Math.max(0, PALIERS.findIndex((p) => p >= seuil))
   const regler = (k) => dispatch({ type: 'REGLAGE', cle: 'seuilDepense', valeur: PALIERS[Math.min(PALIERS.length - 1, Math.max(0, k))] })
-  const aller = (x) => { n.marquerLue(x.id); allerA(...(x.vers?.length ? x.vers : ['accueil'])) }
   const regles = [
     peut('stock') && ['Stock critique', 'Une boisson passe sous son seuil d’alerte.'],
     peut('stock') && ['Écart de stock', 'Un comptage donne moins que le stock noté.'],
@@ -86,7 +78,7 @@ export default function Notifications({ allerA }) {
       </div>
 
       {etat.reel && nuage.actif && nuage.session ? <Push eid={nuage.bar.etablissementId} allerA={allerA} /> : (
-        <div className="carte p-4 text-lg text-white/70" data-testid="push-hors-ligne">Pour être prévenu(e) même quand BarPoint est fermé, ouvre un bar en ligne avec ton compte. En attendant, les alertes s’affichent ici et en haut de l’écran.</div>
+        <div className="carte p-4 text-lg text-white/70" data-testid="push-hors-ligne">Pour être prévenu(e) même quand BarPoint est fermé, ouvre un bar en ligne avec ton compte. En attendant, les alertes s’affichent en haut de l’écran.</div>
       )}
 
       <Section titre="Quand te prévient-on ?">
@@ -106,33 +98,6 @@ export default function Notifications({ allerA }) {
             </div>
           )}
         </div>
-      </Section>
-
-      <Section titre={n.nonLues ? `Reçues (${n.nonLues} non lue${n.nonLues > 1 ? 's' : ''})` : 'Reçues'}>
-        {n.liste.length === 0 ? (
-          <div className="carte p-4 text-lg text-white/60" data-testid="notifs-vide">Aucune notification pour l’instant.</div>
-        ) : (
-          <>
-            <div className="flex flex-col gap-2" data-testid="liste-notifs">
-              {n.liste.map((x) => (
-                <button key={x.id} onClick={() => aller(x)} className={`cliquable group relative flex items-center gap-3 overflow-hidden rounded-2xl border p-3.5 pl-4 text-left ${x.sensible ? 'border-braise/40 bg-braise/[0.08]' : 'border-white/10 bg-white/[0.04]'}`}>
-                  <span aria-hidden="true" className={`absolute inset-y-0 left-0 w-1 ${x.lue ? 'bg-white/20' : 'bg-braise'}`} />
-                  <div className="min-w-0 flex-1">
-                    <div className={`text-xl leading-snug ${x.lue ? 'font-semibold text-white/80' : 'font-bold'}`}>{x.titre}</div>
-                    <div className="text-lg text-white/65">{x.detail}</div>
-                    <div className="mt-0.5 text-sm text-white/45">{quand(x.le)}</div>
-                  </div>
-                  {!x.lue && <span className="h-3 w-3 shrink-0 rounded-full bg-braise" aria-label="Non lue" />}
-                  <Fleche />
-                </button>
-              ))}
-            </div>
-            <div className="mt-3 flex gap-2">
-              {n.nonLues > 0 && <Bouton variante="neutre" onClick={n.marquerLues}>Tout marquer comme lu</Bouton>}
-              <Bouton variante="fantome" onClick={n.effacer}>Vider la liste</Bouton>
-            </div>
-          </>
-        )}
       </Section>
     </div>
   )
