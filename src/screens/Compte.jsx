@@ -66,7 +66,7 @@ export default function Compte({ allerA, onConnexion }) {
     )
   }
 
-  const sortir = async () => { setOccupe(true); marquerSortie(); try { await client.auth.signOut() } finally { setOccupe(false); setConfirmer(null) } }
+  const sortir = async () => { setOccupe(true); marquerSortie(); try { await client.auth.signOut({ scope: 'local' }) } finally { setOccupe(false); setConfirmer(null) } }
   const creerBar = async () => {
     setOccupe(true); setErreur(null)
     try {

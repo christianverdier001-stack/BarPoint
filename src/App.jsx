@@ -99,7 +99,7 @@ export default function App() {
   // déconnexion voulue (clic sur « Me déconnecter ») : la page d'accueil revient, puis l'écran de connexion tant qu'on n'est pas reconnecté
   const [sortiVu, setSortiVu] = useState(false)
   const [confirmSortie, setConfirmSortie] = useState(false)
-  const deconnecter = async () => { marquerSortie(); setConfirmSortie(false); try { await client.auth.signOut() } catch { /* la session reste, l'écran Compte le dira */ } }
+  const deconnecter = async () => { marquerSortie(); setConfirmSortie(false); try { await client.auth.signOut({ scope: 'local' }) } catch { /* la session reste, l'écran Compte le dira */ } }
   // l'écran de connexion : null (fermé) | 'connexion' | 'creer' | 'nouveau-mdp' (après le lien reçu par e-mail)
   const [connexion, setConnexion] = useState(() => (typeof window !== 'undefined' && /type=recovery/.test(window.location.hash) ? 'nouveau-mdp' : null))
   const sorti = nuage.disponible && nuage.session === null && estSorti()

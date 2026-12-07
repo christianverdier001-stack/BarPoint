@@ -97,6 +97,9 @@ export function creerDepotSupabase({ client, etablissementId }) {
     async envoyer(ligne) {
       let r
       try {
+        // Pas de compte connecté (session perdue, déconnexion depuis un autre téléphone) : on n'envoie pas en visiteur, on attend la reconnexion.
+        const session = client.auth?.getSession ? (await client.auth.getSession())?.data?.session : true
+        if (!session) return { statut: 'refusee', raison: 'non_authentifie', code: 'PGRST301', texte: raisonLisible('non_authentifie') }
         r = await client.from('operation').insert({ id: ligne.id, etablissement_id: etablissementId, type: ligne.type, charge: ligne.charge, saisi_le: ligne.saisi_le })
       } catch (e) {
         return { statut: 'injoignable', raison: String(e?.message || e) }

@@ -28,7 +28,7 @@ export default function ChoixBar() {
   }, [eligible, courant]) // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!eligible || !bars) return null
-  const sortir = async () => { setOccupe(true); marquerSortie(); try { await client.auth.signOut() } finally { setOccupe(false) } }
+  const sortir = async () => { setOccupe(true); marquerSortie(); try { await client.auth.signOut({ scope: 'local' }) } finally { setOccupe(false) } }
   return (
     <div className="absolute inset-0 z-[63] overflow-y-auto bg-[#0a0a0b]" data-testid="choix-bar" role="dialog" aria-label="Choisir un bar">
       <div className="mx-auto flex min-h-full w-full max-w-md flex-col justify-center px-5 py-16">

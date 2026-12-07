@@ -25,7 +25,12 @@ export function verifier(corps) {
   if (genre === 'nombre') { if (typeof montant !== 'number' || !Number.isFinite(montant) || Math.abs(montant) > 1e9) return { erreur: 'montant_invalide' } }
   else if (genre === 'texte') { if (montant == null) montant = ''; if (typeof montant !== 'string' || montant.length > 40) return { erreur: 'montant_invalide' } }
   else montant = 0
-  return { etablissement: c.etablissement, type: c.type, cle: c.cle, objet, montant }
+  let appareil = null
+  if (c.appareil != null) {
+    if (typeof c.appareil !== 'string' || c.appareil.length > 1000 || !/^https:\/\//.test(c.appareil)) return { erreur: 'appareil_invalide' }
+    appareil = c.appareil
+  }
+  return { etablissement: c.etablissement, type: c.type, cle: c.cle, objet, montant, appareil }
 }
 
 // Envoi réel : web-push, chargé seulement ici (les tests donnent leur propre « envoyer »)
@@ -49,7 +54,7 @@ export async function traiter({ corps, jeton, env, fetchFn = fetch, envoyer }) {
   })
 
   let r
-  try { r = await appel('destinataires_push', { p_etablissement: v.etablissement, p_type: v.type, p_cle: v.cle }) } catch { return { statut: 502, corps: { ok: false, raison: 'base_injoignable' } } }
+  try { r = await appel('destinataires_push', { p_etablissement: v.etablissement, p_type: v.type, p_cle: v.cle, ...(v.appareil ? { p_exclure: v.appareil } : {}) }) } catch { return { statut: 502, corps: { ok: false, raison: 'base_injoignable' } } }
   if (!r.ok) {
     const t = await r.text().catch(() => '')
     if (r.status === 401 || r.status === 403 || /pas_membre|non_authentifie|permission denied/.test(t)) return { statut: 403, corps: { ok: false, raison: 'refuse' } }

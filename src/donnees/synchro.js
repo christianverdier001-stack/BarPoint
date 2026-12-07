@@ -21,7 +21,8 @@ export const DELAI_MAX = 60000
 // 08 connexion, 40 conflit de transaction, 53 ressources, 54 limite, 55 verrou, 57 arrêt/délai dépassé, 58 système, XX interne, PGRST000-003 connexion.
 export const transitoire = (code) => !code || /^(08|40|53|54|55|57|58|XX)/.test(String(code)) || /^PGRST00[0-3]$/.test(String(code))
 // Connexion expirée ou absente : à réparer en se reconnectant, pas en jetant l'opération.
-export const connexionPerdue = (r) => r.code === 'PGRST301' || r.code === 'PGRST302' || /jwt|non_authentifie|not authenticated/i.test(String(r.raison || ''))
+export const connexionPerdue = (r) => r.code === 'PGRST301' || r.code === 'PGRST302' || /jwt|non_authentifie|not authenticated|permission denied for (table|schema|sequence|function)/i.test(String(r.raison || ''))
+// (« permission denied for table operation » : la requête est partie SANS compte connecté, la base la traite en visiteur. Ce n'est jamais un vrai refus de droit : ceux-là ont un code de la base, comme droit_manquant.)
 
 export function creerSynchro({ envoyer, stockage, cle, surChangement = () => {}, planifier = (fn, ms) => setTimeout(fn, ms), annuler = (t) => clearTimeout(t) }) {
   if (typeof envoyer !== 'function' || !cle) throw new Error('creerSynchro : envoyer et cle sont obligatoires')
