@@ -45,7 +45,9 @@ export const RAISONS = {
   bar_sans_soiree: 'Ce bar n’est pas prêt côté base.',
   immuable: 'Les opérations enregistrées ne se modifient pas et ne s’effacent pas.',
 }
-export const raisonLisible = (raison) => RAISONS[raison] || `La base a refusé : ${raison}`
+// « permission denied for table … » : la requête est partie sans compte connecté (ancienne version de l'app : l'action a été jetée). Un message de bar, pas de base de données.
+const SANS_COMPTE = 'Envoyée alors que l’app n’était plus connectée à ton compte : cette action n’est pas arrivée dans la base. Refais-la.'
+export const raisonLisible = (raison) => RAISONS[raison] || (/permission denied for/i.test(String(raison)) ? SANS_COMPTE : `La base a refusé : ${raison}`)
 
 export function creerDepotSupabase({ client, etablissementId }) {
   if (!client || !etablissementId) throw new Error('creerDepotSupabase : client et etablissementId sont obligatoires')

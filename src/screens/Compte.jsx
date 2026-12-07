@@ -97,11 +97,12 @@ export default function Compte({ allerA, onConnexion }) {
           </ul>
           {sync.refus.length > 0 && (
             <div className="mb-3 rounded-xl border border-alerte/50 bg-alerte/10 p-3 text-lg">
-              <div className="mb-1 font-bold text-[#ff7b7b]">La base a refusé {sync.refus.length} action{sync.refus.length > 1 ? 's' : ''} :</div>
-              {sync.refus.slice(-5).map((r) => <div key={r.id} className="text-white/80">• {r.texte || raisonLisible(r.raison)}</div>)}
+              <div className="mb-1 font-bold text-[#ff7b7b]">{sync.refus.length} action{sync.refus.length > 1 ? 's' : ''} non enregistrée{sync.refus.length > 1 ? 's' : ''} :</div>
+              {sync.refus.slice(-5).map((r) => <div key={r.id} className="text-white/80">• {raisonLisible(r.raison)}</div>)}
             </div>
           )}
           <Bouton variante="neutre" disabled={occupe} onClick={() => { nuage.recaler() }}>Synchroniser maintenant</Bouton>
+          {sync.refus.length > 0 && <p className="mt-2 text-base text-white/60">« Synchroniser » ne les renvoie pas : une action refusée ne se rejoue pas. Refais-les si besoin, puis efface cette liste.</p>}
           {sync.refus.length > 0 && <Bouton variante="fantome" className="mt-2" onClick={() => nuage.effacerRefus()}>J’ai lu, effacer les refus</Bouton>}
           {nomLocal && (
             <Bouton variante="fantome" className="mt-2" onClick={() => setConfirmer('local')}>{`Ouvrir « ${nomLocal} », le bar gardé sur ce téléphone (sans compte)`}</Bouton>

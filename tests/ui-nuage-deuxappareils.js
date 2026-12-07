@@ -69,7 +69,7 @@ const attendre = async (f, ms = 20000, pas = 250) => { const t0 = Date.now(); fo
   await p2.waitForTimeout(2500)
   await ouvrirCompte(p2)
   const t5 = await txt(p2)
-  T('E5 Envoyé en visiteur : la base répond « permission denied », mais l\'action reste EN ATTENTE (1), jamais jetée', /À envoyer à la base : 1/.test(t5) && !/La base a refusé/.test(t5), t5.replace(/\n+/g, ' / ').slice(0, 400))
+  T('E5 Envoyé en visiteur : la base répond « permission denied », mais l\'action reste EN ATTENTE (1), jamais jetée', /À envoyer à la base : 1/.test(t5) && !/non enregistrée/.test(t5), t5.replace(/\n+/g, ' / ').slice(0, 400))
   T('E5b … et l\'app dit de se reconnecter, pas « Action refusée »', /Reconnecte-toi/.test(await pastille(p2)), await pastille(p2))
   await p2.unroute(`**://${HOTE}/rest/v1/operation*`)
   await p2.evaluate(() => window.dispatchEvent(new Event('online')))
@@ -82,11 +82,26 @@ const attendre = async (f, ms = 20000, pas = 250) => { const t0 = Date.now(); fo
   await p2.waitForTimeout(2500)
   await ouvrirCompte(p2)
   const t7 = await txt(p2)
-  T('E7 Plus de compte connecté : l\'action de « Kossi » attend (1), rien n\'est refusé ni jeté', /À envoyer à la base : 1/.test(t7) && !/La base a refusé/.test(t7), t7.replace(/\n+/g, ' / ').slice(0, 300))
+  T('E7 Plus de compte connecté : l\'action de « Kossi » attend (1), rien n\'est refusé ni jeté', /À envoyer à la base : 1/.test(t7) && !/non enregistrée/.test(t7), t7.replace(/\n+/g, ' / ').slice(0, 300))
   T('E7b … rien n\'est parti en visiteur : Kossi n\'est pas dans la base', !(await dansLaBase('Kossi')))
   await clic(p2, 'Se connecter ou créer un compte')
   await p2.locator('#compte-email').fill(email); await p2.locator('#compte-mdp').fill(mdp); await clic(p2, 'Continuer')
   T('E8 Reconnecté : l\'action de « Kossi » part toute seule', await attendre(() => dansLaBase('Kossi'), 25000))
+
+
+  // ---------- Les 4 refus laissés par l'ancienne version (ce que le téléphone du promoteur affichait) ----------
+  await p2.evaluate((id) => {
+    const refus = Array.from({ length: 4 }, (_, i) => ({ id: 'ancien' + i, type: 'ENCAISSER_COMMANDE', raison: 'permission denied for table operation', texte: 'La base a refusé : permission denied for table operation', code: '42501', le: Date.now() }))
+    localStorage.setItem('barpoint-file-' + id, JSON.stringify({ v: 1, file: [], refus }))
+  }, barId)
+  await p2.reload(); await p2.waitForTimeout(2500)
+  await attendre(async () => /Action refusée/.test(await pastille(p2)), 15000)
+  await ouvrirCompte(p2)
+  const t9 = await txt(p2)
+  T('E8b Les 4 anciens refus : le message est clair (« Refais-la »), plus de « permission denied for table operation »', /4 actions non enregistrées/.test(t9) && /Refais-la/.test(t9) && !/permission denied/.test(t9), t9.replace(/\n+/g, ' / ').slice(0, 300))
+  T('E8c … et « Synchroniser » ne les renvoie pas : le texte l\'explique', /ne les renvoie pas/.test(t9))
+  await clic(p2, 'J’ai lu, effacer les refus')
+  T('E8d « J\'ai lu, effacer les refus » : la pastille repasse à « Synchronisé »', await attendre(async () => /Synchronisé/.test(await pastille(p2)), 15000), await pastille(p2))
 
   // ---------- Se déconnecter sur le téléphone 1 ne coupe pas le téléphone 2 ----------
   await ouvrirCompte(p1)

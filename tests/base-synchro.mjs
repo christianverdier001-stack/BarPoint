@@ -186,4 +186,10 @@ const cinqOps = () => { let e = M.etatVide('Synchro'); const ops = []; for (cons
   T('S13', 'Un vrai refus de droit (« droit_manquant ») sort de la file avec sa raison, la suivante part (pas confondu avec « pas connecté »)', '1 refus, connexion non requise, la suivante enregistrée', `refus=${e.refus.map((r) => r.raison)} connexion requise=${e.connexionRequise} base=${await compte(bar)}`, e.refus.length === 1 && e.refus[0].raison === 'droit_manquant' && !e.connexionRequise && (await compte(bar)) === 1)
 }
 
+// ---------- S14 : le message d'un refus « sans compte » parle comme un bar, pas comme une base de données ----------
+{
+  const m = M.raisonLisible('permission denied for table operation'), v = M.raisonLisible('droit_manquant'), a = M.raisonLisible('truc_inconnu')
+  T('S14', 'Refus « permission denied for table operation » : message clair (action à refaire) ; un vrai refus garde son message ; un inconnu reste lisible', 'clair / droit / générique', `${m.slice(0, 40)}… / ${v.slice(0, 25)}… / ${a}`, /Refais-la/.test(m) && !/permission denied/.test(m) && /pas le droit/.test(v) && a === 'La base a refusé : truc_inconnu')
+}
+
 process.exit(bilan('base-synchro') ? 0 : 1)
