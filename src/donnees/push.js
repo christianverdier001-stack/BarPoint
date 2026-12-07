@@ -59,10 +59,20 @@ export async function desactiverPush(eid) {
   try { localStorage.removeItem(marque(eid)) } catch { /* rien */ }
 }
 
-// Une notification de test, affichée par ce téléphone lui-même : sert à vérifier que le système les montre bien.
-export async function testerPush() {
-  const reg = await attendreSW()
-  await reg.showNotification('Notifications activées', { body: 'BarPoint pourra te prévenir sur ce téléphone, même fermé.', icon: '/icon-192.png', badge: '/favicon-32.png', tag: 'test-barpoint', data: { vers: [] } })
+// Un vrai test : le serveur envoie un message à tes téléphones inscrits (celui-ci compris), par le même chemin que les vraies alertes.
+// Si ça arrive, tout marche (inscription dans la base, serveur, service de push, téléphone). Sinon on dit à quel endroit ça coince.
+export async function testerPush(eid) {
+  const { data } = await client.auth.getSession()
+  const jeton = data.session?.access_token
+  if (!jeton) throw new Error('non_connecte')
+  let r
+  try { r = await fetch('/api/notifier', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${jeton}` }, body: JSON.stringify({ etablissement: eid, type: 'test' }) }) } catch { throw new Error('reseau') }
+  if (r.status === 501) throw new Error('non_configure')
+  if (!r.ok) throw new Error('serveur')
+  const c = await r.json().catch(() => ({}))
+  if (!c.destinataires) throw new Error('pas_inscrit')
+  if (!c.envoyes) throw new Error('envoi_echoue')
+  return c
 }
 
 // ---- Prévenir les autres téléphones ----

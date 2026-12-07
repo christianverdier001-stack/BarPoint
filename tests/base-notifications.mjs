@@ -125,5 +125,19 @@ const noms = (r) => (r.rows || []).map((x) => x.endpoint.split('/').pop().split(
   const fk = await admin("select count(*) n from pg_constraint where conrelid = 'public.appareil_push'::regclass and contype = 'f' and confdeltype = 'c'")
   T('W5e', 'Les abonnements disparaissent avec le bar ou le compte (le nettoyage des données de test continue de marcher)', '2 liens en cascade', fk.rows[0].n, fk.rows[0].n === '2')
 }
+// ---------- Test de bout en bout : seulement MES téléphones de ce bar ----------
+{
+  const dt = (uid, eid) => req(uid, 'select endpoint from public.destinataires_test($1)', [eid])
+  await inscrire(G, bar, 'G'); await inscrire(G, bar, 'G2')
+  const mien = await dt(G, bar)
+  T('W6a', 'Le test rend tous MES téléphones inscrits (ici les 2 du gérant G et G2), et aucun autre (ni le promoteur ni le caissier)', 'G,G2', noms(mien), noms(mien) === 'G,G2')
+  const autrui = await dt(X, barX)
+  T('W6b', 'Quelqu\'un qui n\'a inscrit aucun téléphone : liste vide', 'vide', noms(autrui) || 'vide', !autrui.error && (autrui.rows || []).length === 0)
+  const etranger = await dt(X, bar)
+  T('W6c', 'Pas membre du bar : refusé', 'pas_membre', code(etranger), etranger.error?.message === 'pas_membre')
+  const sans = await req(null, 'select endpoint from public.destinataires_test($1)', [bar])
+  T('W6d', 'Sans compte : refusé', 'refusé', code(sans), !!sans.error)
+  await req(G, 'select public.retirer_appareil_push($1, $2)', [ep('G'), bar]); await req(G, 'select public.retirer_appareil_push($1, $2)', [ep('G2'), bar])
+}
 await pool.end()
 process.exit(bilan('notifications') ? 0 : 1)

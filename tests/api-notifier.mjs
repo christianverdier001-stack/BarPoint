@@ -106,6 +106,24 @@ const faux = (reponses) => { const appels = []; const f = async (url, init) => {
   const droits = types.filter((t) => TYPES_NOTIF[t].droit).every((t) => new RegExp(`when '${t}' then droit_requis := '${TYPES_NOTIF[t].droit}'`).test(sql))
   T('A12b', 'Le droit demandé par la base est celui du domaine', 'identique', String(droits), droits)
 }
+// ---------- Le test de bout en bout (« Envoyer un test ») : seulement vers les téléphones de la personne qui le demande ----------
+{
+  const test = { etablissement: BAR, type: 'test' }
+  const recus = []
+  const f = faux({ destinataires_test: ok(SUBS) })
+  const r = await traiter({ corps: test, jeton: 'j', env: ENV, fetchFn: f, envoyer: async (ab, ch) => { recus.push({ ab, ch }) } })
+  T('A14', 'Test : la base est interrogée par destinataires_test (jamais destinataires_push), chaque téléphone reçoit « Test BarPoint »', '200, 2 destinataires, 2 envoyés, texte de test', `${r.statut} ${r.corps.destinataires}/${r.corps.envoyes} ${recus[0]?.ch?.titre}`, r.statut === 200 && r.corps.destinataires === 2 && r.corps.envoyes === 2 && recus.every((x) => x.ch.titre === 'Test BarPoint') && f.appels.every((a) => /destinataires_test/.test(a.url)))
+  const r0 = await traiter({ corps: test, jeton: 'j', env: ENV, fetchFn: faux({ destinataires_test: ok([]) }), envoyer: async () => { throw new Error('ne devrait pas partir') } })
+  T('A14b', 'Test sans aucun téléphone inscrit : 200 avec 0 destinataire (l\u2019app dit « pas inscrit »)', '0 / 0', `${r0.corps.destinataires} / ${r0.corps.envoyes}`, r0.statut === 200 && r0.corps.destinataires === 0 && r0.corps.envoyes === 0)
+  const re = await traiter({ corps: test, jeton: 'j', env: ENV, fetchFn: faux({ destinataires_test: ok(SUBS) }), envoyer: async () => { throw Object.assign(new Error('boom'), { statusCode: 500 }) } })
+  T('A14c', 'Test : le service de push refuse l\u2019envoi : 2 destinataires, 0 envoyé (l\u2019app dit « envoi échoué »)', '2 / 0', `${re.corps.destinataires} / ${re.corps.envoyes}`, re.statut === 200 && re.corps.destinataires === 2 && re.corps.envoyes === 0)
+  const rm = await traiter({ corps: test, jeton: 'j', env: ENV, fetchFn: faux({ destinataires_test: ok([SUBS[0]]), oublier_appareils_push: ok(null) }), envoyer: async () => { throw Object.assign(new Error('gone'), { statusCode: 410 }) } })
+  T('A14d', 'Test : un abonnement mort (410) est compté et oublié', '1 mort', String(rm.corps.morts), rm.corps.morts === 1)
+  const rj = await traiter({ corps: test, jeton: '', env: ENV, fetchFn: faux({}) })
+  const rx = await traiter({ corps: test, jeton: 'j', env: ENV, fetchFn: faux({ destinataires_test: ko(403, 'pas_membre') }) })
+  const rb = await traiter({ corps: { etablissement: 'pas-un-uuid', type: 'test' }, jeton: 'j', env: ENV, fetchFn: faux({}) })
+  T('A14e', 'Test : sans jeton 401, pas membre du bar 403, identifiant de bar faux 400', '401 403 400', `${rj.statut} ${rx.statut} ${rb.statut}`, rj.statut === 401 && rx.statut === 403 && rb.statut === 400)
+}
 console.log('\nRÉSUMÉ api-notifier :', res.filter((r) => r.ok).length, 'conformes /', res.length)
 try { writeFileSync(new URL('./resultat-api-notifier.json', import.meta.url), JSON.stringify(res, null, 1)) } catch { /* rien */ }
 process.exit(res.every((r) => r.ok) ? 0 : 1)

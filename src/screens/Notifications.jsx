@@ -13,6 +13,11 @@ const RAISONS = {
   non_supporte: 'Ce navigateur ne sait pas recevoir de notifications quand BarPoint est fermé.',
   non_configure: 'Les notifications sur téléphone fermé ne sont pas encore branchées sur ce site.',
   refuse: 'Tu as refusé les notifications. Pour les autoriser : réglages du navigateur, puis « Notifications » pour ce site.',
+  non_connecte: 'Tu n’es plus connecté. Reconnecte-toi, puis réessaie.',
+  reseau: 'Pas de connexion internet : le test passe par le serveur, réessaie quand le réseau est revenu.',
+  serveur: 'Le serveur n’a pas répondu comme prévu. Réessaie dans un instant.',
+  pas_inscrit: 'Ce téléphone n’est pas enregistré auprès du serveur : il ne recevra rien quand BarPoint est fermé. Touche « Désactiver », puis « Activer les notifications ».',
+  envoi_echoue: 'Le serveur a bien ce téléphone, mais l’envoi a échoué (service de notifications du téléphone). Touche « Désactiver », puis « Activer les notifications », et refais un test.',
   ignore: 'Tu n’as pas répondu à la demande. Touche « Activer » pour réessayer.',
   sw_indisponible: 'L’application n’est pas encore prête à recevoir des notifications. Ferme-la, rouvre-la avec du réseau, puis réessaie.',
 }
@@ -21,10 +26,11 @@ function Push({ eid, allerA }) {
   const [e, setE] = useState(null)
   const [occupe, setOccupe] = useState(false)
   const [msg, setMsg] = useState(null)
+  const [ok, setOk] = useState(null)
   const relire = useCallback(() => etatPush(eid).then(setE), [eid])
   useEffect(() => { relire() }, [relire])
   if (!e) return null
-  const agir = async (f) => { setOccupe(true); setMsg(null); try { await f() } catch (x) { setMsg(RAISONS[x.message] || 'Ça n’a pas marché. Vérifie ta connexion et réessaie.') } finally { setOccupe(false); relire() } }
+  const agir = async (f) => { setOccupe(true); setMsg(null); setOk(null); try { await f() } catch (x) { setMsg(RAISONS[x.message] || 'Ça n’a pas marché. Vérifie ta connexion et réessaie.') } finally { setOccupe(false); relire() } }
   let corps
   if (!e.supporte) corps = <p className="text-lg text-white/70">{RAISONS.non_supporte} <span className="text-white/50">Sur iPhone : ouvre BarPoint depuis l’écran d’accueil (iOS 16.4 ou plus), après l’avoir ajouté avec « Sur l’écran d’accueil ».</span></p>
   else if (!e.configure) corps = <p className="text-lg text-white/70">{RAISONS.non_configure}</p>
@@ -32,9 +38,9 @@ function Push({ eid, allerA }) {
   else if (e.abonne) corps = (
     <>
       <p className="mb-3 flex items-center gap-2 text-lg font-semibold text-argent" data-testid="push-actif"><span className="flex h-7 w-7 items-center justify-center rounded-full bg-argent/15">✓</span> Activées sur ce téléphone</p>
-      <p className="mb-3 text-base text-white/60">Tu es prévenu(e) même quand BarPoint est fermé.</p>
+      <p className="mb-3 text-base text-white/60">Tu es prévenu(e) même quand BarPoint est fermé. Le téléphone qui fait un geste n’est pas prévenu de son propre geste : ce sont les autres téléphones du bar (et tes autres appareils) qui reçoivent l’alerte.</p>
       <div className="flex gap-2">
-        <Bouton variante="neutre" disabled={occupe} onClick={() => agir(testerPush)}>Envoyer un test</Bouton>
+        <Bouton variante="neutre" disabled={occupe} onClick={() => agir(async () => { const c = await testerPush(eid); setOk(`Test envoyé par le serveur à ${c.envoyes} téléphone${c.envoyes > 1 ? 's' : ''} de ton compte. Une notification doit apparaître dans quelques secondes, aussi sur l’écran verrouillé.`) })} data-testid="push-tester">Envoyer un test</Bouton>
         <Bouton variante="fantome" disabled={occupe} onClick={() => agir(() => desactiverPush(eid))}>Désactiver</Bouton>
       </div>
     </>
@@ -49,6 +55,7 @@ function Push({ eid, allerA }) {
     <div className="carte p-4" data-testid="carte-push">
       <div className="mb-2 text-xl font-bold">Sur ce téléphone</div>
       {corps}
+      {ok && <p className="mt-3 text-base font-semibold text-argent" role="status" data-testid="push-test-ok">{ok}</p>}
       {msg && <p className="mt-3 text-base font-semibold text-[#ff9a9a]" role="alert">{msg}</p>}
     </div>
   )

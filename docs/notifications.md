@@ -50,7 +50,7 @@ Aucune clé « service_role » n'est utilisée. Si le réseau coupe, l'appareil 
    - `VAPID_PRIVATE_KEY` : la clé privée. **Jamais dans git, jamais dans un message.**
    - `VAPID_SUJET` (facultatif) : `mailto:ton-adresse` ou l'adresse du site
 3. Redéployer. La migration `20261209000000_notifications_push.sql` s'applique toute seule au push sur `main`.
-4. Sur chaque téléphone : ouvrir BarPoint, Menu > Notifications > **Activer**, accepter, puis **Envoyer un test**.
+4. Sur chaque téléphone : ouvrir BarPoint, Menu > Notifications > **Activer**, accepter, puis **Envoyer un test**. Le test passe par le serveur (fonction `destinataires_test`, migration `20261215000000`), vers TOUS les téléphones du compte, celui-ci compris : s'il arrive, tout le chemin marche. Sinon l'écran dit où ça coince : téléphone non enregistré dans la base, ou envoi refusé par le service de notifications du téléphone.
 
 Sans ces clés, la carte Notifications le dit simplement et le reste fonctionne.
 
@@ -77,3 +77,7 @@ Le téléphone qui fait le geste donne l'adresse de son push : la notification n
 ## Session perdue
 
 Une requête envoyée sans compte connecté reçoit « permission denied for table operation » de la base. Ce n'est pas un refus de droit : l'action reste dans la file, l'app dit « Reconnecte-toi », et tout part dans l'ordre après la reconnexion. « Me déconnecter » ne coupe que ce téléphone, pas les autres appareils du même compte.
+
+## Qui reçoit une alerte, et qui ne la reçoit pas
+
+Le téléphone qui fait le geste (un encaissement, une dépense...) ne reçoit **pas** de notification système pour son propre geste : il voit déjà le résultat à l'écran, et il affiche juste son bandeau dans l'app. Les alertes système vont aux **autres téléphones du bar** (selon leurs droits) et aux **autres appareils du même compte**. Pour vérifier avec un seul téléphone, utiliser « Envoyer un test » (qui, lui, part vers tous les téléphones du compte). Pour vérifier une vraie alerte, il faut deux téléphones : faire le geste sur l'un, regarder l'autre (app fermée ou écran verrouillé).
