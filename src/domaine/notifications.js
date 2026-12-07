@@ -17,6 +17,7 @@ export const TYPES_NOTIF = {
   invitation_acceptee: { droit: null, sensible: true },
   remise_serveur: { droit: 'caisse', sensible: true },
   paiement_serveur: { droit: 'caisse', sensible: true },
+  retour_boisson: { droit: 'caisse', sensible: true },
 }
 export const SEUIL_DEPENSE_DEFAUT = 20000
 
@@ -44,6 +45,11 @@ export function texteNotif(type, objet = '', montant = 0) {
       const especes = !moyen || /^esp/i.test(moyen)
       const suite = especes ? 'Espèces remises au caissier.' : `${moyen}. À vérifier dans Mobile Money.`
       return { titre: `${nom || 'Un serveur'} a payé ${fcfa(montant)}`, detail: table ? `${table} · ${suite}` : suite, vers: [especes ? 'equipe' : 'momo'] }
+    }
+    case 'retour_boisson': {
+      // objet : « serveur|boissons rendues|table » ; montant : la valeur rendue, retirée de l'addition
+      const [nom, boissons = '', table = ''] = String(objet || '').split('|')
+      return { titre: `${nom || 'Un serveur'} : le client rend ${boissons || 'des boissons'}`, detail: `${table ? `${table} · ` : ''}${fcfa(montant)} en moins sur l’addition. Retour au stock.`, vers: ['caisse'] }
     }
     default: return null
   }
@@ -107,6 +113,21 @@ export function detecter({ avant, apres, calcAvant, calcApres, seuilDepense = SE
     const nom = (nomDe.get(g.serveurId) || g.serveur || '').replace(/\|/g, ' ')
     const table = [...g.tables].join(', ').replace(/\|/g, ' ').slice(0, 20)
     sorties.push(fait('paiement_serveur', `paiement:${g.premier}`, `${nom}|${g.moyen}|${table}`.slice(0, 60), g.total))
+  }
+
+  // 7) un client rend une boisson qu'il n'a pas bue (à l'encaissement ou avant) : chaque retour noté sur une prise
+  const retoursVus = new Set((avant.journal || []).flatMap((c) => (c.retours || []).map((r) => r.id)))
+  const nomProduit = new Map((apres.produits || []).map((p) => [p.id, p.nom]))
+  for (const c of apres.journal || []) {
+    for (const r of c.retours || []) {
+      if (retoursVus.has(r.id) || !(r.valeur > 0)) continue
+      const nom = (nomDe.get(c.serveurId) || c.serveur || '').replace(/\|/g, ' ').slice(0, 14)
+      const table = (c.table || '').replace(/\|/g, ' ').slice(0, 10)
+      let boissons = Object.entries(r.lignes || {}).map(([pid, n]) => `${n} ${(nomProduit.get(pid) || 'boisson').replace(/\|/g, ' ')}`).join(', ')
+      const place = 60 - nom.length - table.length - 2
+      if (boissons.length > place) boissons = `${boissons.slice(0, Math.max(1, place - 1))}…`
+      sorties.push(fait('retour_boisson', `retour:${r.id}`, `${nom}|${boissons}|${table}`, r.valeur))
+    }
   }
   return sorties
 }

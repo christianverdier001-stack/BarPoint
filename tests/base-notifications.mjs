@@ -57,6 +57,8 @@ const noms = (r) => (r.rows || []).map((x) => x.endpoint.split('/').pop().split(
   const pa1 = await dest(P, bar, 'paiement_serveur', 'paiement:1')
   T('W2g', 'Prise encaissée, signalée par le promoteur : le gérant et le caissier (droit caisse)', 'C,G', noms(pa1), noms(pa1) === 'C,G')
   const pa2 = await dest(C, bar, 'paiement_serveur', 'paiement:2')
+  const rb = await dest(P, bar, 'retour_boisson', 'retour:1')
+  T('W2i', 'Une boisson rendue, signalée par le promoteur : le gérant et le caissier (droit caisse)', 'C,G', noms(rb), noms(rb) === 'C,G')
   T('W2h', 'Prise encaissée, signalée par le caissier : le gérant et le promoteur, pas lui-même', 'G,P', noms(pa2), noms(pa2) === 'G,P')
 }
 

@@ -14,6 +14,7 @@ Deux niveaux, qui marchent ensemble.
 | Dépense élevée | une dépense non annulée atteint le seuil (20 000 FCFA au départ, réglable dans Menu > Notifications, « Jamais » possible) | Bénéfice, rapports et dépenses |
 | Écart de caisse | le tiroir est compté et le total ne tombe pas juste | Caisse du gérant (tiroir) |
 | Un serveur a payé | tu encaisses la prise d'un serveur en espèces ou en MoMo (« Encaisser »). C'est le moment où il te remet l'argent. Pas pour l'ardoise. Une table payée d'un coup = une seule notification | Caisse |
+| Boisson rendue | un client rend une boisson qu'il n'a pas bue (au moment de payer, ou avant : « Retour de boissons »). Annuler toute une prise par erreur ne prévient pas | Caisse |
 | Remise d'un serveur | un serveur remet le reste de son argent (bouton « A payé », hors annulation) | Caisse |
 | Invitation acceptée | quelqu'un rejoint le bar avec son code | promoteur seulement |
 

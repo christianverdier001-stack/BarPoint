@@ -85,7 +85,7 @@ const faux = (reponses) => { const appels = []; const f = async (url, init) => {
 }
 {
   // la définition en vigueur de destinataires_push : celle de la DERNIÈRE migration qui la redéfinit
-  const sql = readFileSync(new URL('../supabase/migrations/20261211000000_notifications_push_paiement_serveur.sql', import.meta.url), 'utf8')
+  const sql = readFileSync(new URL('../supabase/migrations/20261212000000_notifications_push_retour_boisson.sql', import.meta.url), 'utf8')
   const types = Object.keys(TYPES_NOTIF)
   const manque = types.filter((t) => !new RegExp(`when '${t}' then`).test(sql))
   T('A12', 'Chaque type de notification du domaine est connu de la base, avec le même droit', 'aucun type manquant', manque.join(',') || 'aucun', manque.length === 0)
