@@ -28,6 +28,7 @@ import { effacerSortie, estSorti, marquerSortie } from './deconnexion.js'
 import { ecranAutorise } from './droitsEcrans.js'
 import Comptes from './screens/Comptes.jsx'
 import Notifications from './screens/Notifications.jsx'
+import ChoixBar from './screens/ChoixBar.jsx'
 import InstallerApp from './components/InstallerApp.jsx'
 import MiseAJour from './components/MiseAJour.jsx'
 import Offre from './screens/Offre.jsx'
@@ -293,6 +294,7 @@ export default function App() {
         {etat.offre && <Offre />}
         {accueil && <Landing allerA={allerA} onConnexion={ouvrirConnexion} sortie={!etat.intro && sorti && (etat.reel || nuage.actif)} onQuitter={() => setSortiVu(true)} onSansCompte={sansCompte} />}
         {modeConnexion && <Connexion key={modeConnexion} mode={modeConnexion} allerA={allerA} onRetour={retourConnexion} onSansCompte={sorti ? sansCompte : null} onTermine={(vers) => { setConnexion(null); if (vers) allerA(vers) }} />}
+        <ChoixBar />
         <InstallerApp />
         <MiseAJour masque={accueil || !!modeConnexion} />
       </div>

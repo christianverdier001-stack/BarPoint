@@ -91,7 +91,7 @@ export default function Compte({ allerA, onConnexion }) {
             {sync.derniere && <li>Dernier envoi confirmé à {heure(sync.derniere)}</li>}
             {lecture.le && <li>Bar relu depuis la base à {heure(lecture.le)}</li>}
             {lecture.phase === 'copie' && lecture.erreur && lecture.erreur !== 'non_connecte' && <li className="text-braise">La base ne répond pas : tu travailles sur la copie du téléphone.</li>}
-            {lecture.phase === 'refuse' && <li className="text-[#ff7b7b]">{lecture.erreur === 'lecture_reservee_au_gerant' ? 'Seul le gérant peut ouvrir ce bar pour l’instant.' : 'Ce bar est introuvable avec ce compte.'}</li>}
+            {lecture.phase === 'refuse' && <li className="text-[#ff7b7b]">{lecture.erreur === 'lecture_reservee_au_gerant' ? 'Seul le gérant peut ouvrir ce bar pour l’instant.' : 'Ce bar n’appartient pas au compte connecté. Choisis ton bar dans « Mes bars » plus bas.'}</li>}
             {sync.connexionRequise && <li className="text-[#ff7b7b]">Ta connexion a expiré. Connecte-toi : rien n’est perdu, tout part ensuite.</li>}
             {!sync.stockageOk && <li className="text-[#ff7b7b]">Le téléphone n’a plus de place : ne ferme pas l’app avant que « à envoyer » soit à 0.</li>}
           </ul>
@@ -125,16 +125,19 @@ export default function Compte({ allerA, onConnexion }) {
         {erreur && <p role="alert" className="mt-3 text-lg font-semibold text-[#ff7b7b]">{erreur}</p>}
       </section>
 
-      {connecte && !actif && (
+      {connecte && (
         <section className="carte mb-4 !p-4" data-testid="bloc-bars">
           <div className="mb-2 text-xl font-bold">Mes bars</div>
           {bars === null ? <p className="text-lg text-white/60">Lecture…</p> : bars.length === 0 ? <p className="mb-3 text-lg text-white/70">Tu n’as pas encore de bar en ligne.</p> : (
             <div className="mb-3 flex flex-col gap-2">
-              {bars.map((b) => (
-                <button key={b.id} onClick={() => nuage.choisirBar({ etablissementId: b.id, nom: b.nom })} className="btn-verre flex min-h-[52px] items-center justify-between rounded-2xl px-4 text-left text-xl font-bold active:scale-[0.98]">
-                  <span className="truncate">{b.nom}</span><span className="shrink-0 text-base font-semibold text-white/55">{b.role === 'gerant' ? 'promoteur' : b.libelle || 'utilisateur'} ›</span>
-                </button>
-              ))}
+              {bars.map((b) => {
+                const ouvert = actif && bar?.etablissementId === b.id
+                return (
+                  <button key={b.id} disabled={ouvert} onClick={() => nuage.choisirBar({ etablissementId: b.id, nom: b.nom })} className="btn-verre flex min-h-[52px] items-center justify-between rounded-2xl px-4 text-left text-xl font-bold active:scale-[0.98] disabled:opacity-70">
+                    <span className="truncate">{b.nom}</span><span className="shrink-0 text-base font-semibold text-white/55">{ouvert ? 'ouvert ici' : `${b.role === 'gerant' ? 'promoteur' : b.libelle || 'utilisateur'} ›`}</span>
+                  </button>
+                )
+              })}
             </div>
           )}
           <Champ id="compte-nouveau" label="Créer un nouveau bar" placeholder="Nom du bar" value={nomNouveau} onChange={(e) => setNomNouveau(e.target.value)} />

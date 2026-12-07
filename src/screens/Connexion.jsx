@@ -44,10 +44,15 @@ export default function Connexion({ mode: modeDepart = 'connexion', allerA, onRe
       const r = await client.auth.signInWithPassword({ email: email.trim(), password: mdp })
       if (r.error) { setErreur(messageAuth(r.error)); return }
       setMdp('')
-      // un seul bar en ligne et rien d'important sur ce téléphone : on l'ouvre direct. Sinon l'écran Compte laisse choisir.
-      if (nuage.actif) { onTermine(null); return }
       const a = await client.from('adhesion').select('etablissement_id, etablissement(id, nom)')
       const bars = (a.data || []).filter((x) => x.etablissement)
+      // Le téléphone a déjà un bar ouvert. Si ce compte n'en fait pas partie (autre compte sur le même téléphone), on ouvre le sien s'il n'en a qu'un ;
+      // s'il en a plusieurs, l'écran « ChoixBar » (App) lui laisse choisir.
+      if (nuage.actif) {
+        if (!a.error && bars.length === 1 && bars[0].etablissement.id !== nuage.bar.etablissementId) nuage.choisirBar({ etablissementId: bars[0].etablissement.id, nom: bars[0].etablissement.nom })
+        onTermine(null); return
+      }
+      // un seul bar en ligne et rien d'important sur ce téléphone : on l'ouvre direct. Sinon l'écran Compte laisse choisir.
       if (!etat.reel && bars.length === 1) { onTermine(null); nuage.choisirBar({ etablissementId: bars[0].etablissement.id, nom: bars[0].etablissement.nom }); return }
       onTermine('compte')
     } catch (e) { setErreur(messageAuth(e)) } finally { setOccupe(false) }
