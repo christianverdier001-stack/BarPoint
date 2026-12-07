@@ -66,6 +66,8 @@ const attendre = async (f, ms = 20000, pas = 250) => { const t0 = Date.now(); fo
   await entrer(emailA)
   T('D4 A revient : il retrouve son bar (pas celui de B)', await attendre(async () => (await nomBar()).includes(nomA), 25000), await nomBar())
   await attendre(async () => /Synchronisé/.test(await pastille()), 20000)
+  await ouvrirCompte(); await p.waitForTimeout(1500)
+  T('D4b A n\'a qu\'un bar, déjà ouvert : pas de liste « Mes bars », et créer un autre bar est rangé (fermé) derrière « Ajouter un autre bar »', !/Mes bars/.test(await txt()) && (await p.getByTestId('bloc-autre-bar').count()) === 1 && !(await p.getByTestId('bloc-autre-bar').evaluate((e) => e.open)) && !(await p.locator('#compte-nouveau').isVisible()), (await txt()).replace(/\n+/g, ' | ').slice(0, 300))
 
   // ---------- C a DEUX bars : on ne devine pas, on laisse choisir ----------
   await sortir()
@@ -79,6 +81,10 @@ const attendre = async (f, ms = 20000, pas = 250) => { const t0 = Date.now(); fo
   await ouvrirCompte()
   const bt = p.getByTestId('bloc-bars')
   T('D7 Même avec un bar ouvert, « Mes bars » est là et marque le bar ouvert', (await bt.count()) === 1 && /ouvert ici/.test(await bt.innerText()) && (await bt.getByRole('button', { name: new RegExp(nomC2) }).isDisabled()))
+  const autre = p.getByTestId('bloc-autre-bar')
+  T('D7b C est promoteur : créer un autre bar existe, mais rangé derrière « Ajouter un autre bar »', (await autre.count()) === 1 && !(await autre.evaluate((e) => e.open)) && !(await p.locator('#compte-nouveau').isVisible()))
+  await autre.locator('summary').click(); await p.waitForTimeout(300)
+  T('D7c … un clic dessus ouvre le formulaire, et il dit que le nouveau bar part vide', (await p.locator('#compte-nouveau').isVisible()) && /part vide/.test(await autre.innerText()))
   await bt.getByRole('button', { name: new RegExp(nomC1) }).click()
   T('D8 On peut passer à l\'autre bar sans se déconnecter', await attendre(async () => (await nomBar()).includes(nomC1), 25000), await nomBar())
 

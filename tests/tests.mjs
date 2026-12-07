@@ -706,6 +706,14 @@ const payer = (e, who, lignes, pay = 'especes', extra = {}) => { e = prise(e, wh
   const rt7 = run(rt0, { type: 'ANNULER_COMMANDE', id: rt0.journal[0].id, motif: 'erreur' })
   T('N8g', 'Annuler une prise entière (erreur de saisie) n’est pas « un client rend » : pas de notification de retour', '0', String(dret(rt0, rt7).length), dret(rt0, rt7).length === 0)
   T('N8h', 'Droit « caisse » : voit les retours ; droit « stock » seul : non ; promoteur : oui', 'oui non oui', [M.peutRecevoir('retour_boisson', droitCaissier, false), M.peutRecevoir('retour_boisson', droitStock, false), M.peutRecevoir('retour_boisson', () => false, true)].map((x) => (x ? 'oui' : 'non')).join(' '), M.peutRecevoir('retour_boisson', droitCaissier, false) && !M.peutRecevoir('retour_boisson', droitStock, false) && M.peutRecevoir('retour_boisson', () => false, true))
+  // le bar gardé dans le téléphone : à proposer seulement s'il contient quelque chose
+  const rl0 = M.resumeBarLocal(bar())
+  T('LB1', 'Bar créé mais jamais utilisé : « aucune donnée »', 'false', String(rl0.aDesDonnees), rl0.aDesDonnees === false && rl0.prises === 0 && rl0.derniere === null)
+  const rl1 = M.resumeBarLocal(prise(prise(bar(), 'Jean', { beninoise: 2 }), 'Mariam', { castel: 1 }))
+  T('LB2', 'Deux prises notées : des données, 2 prises, une date de dernière activité', 'true, 2, date', `${rl1.aDesDonnees}, ${rl1.prises}, ${rl1.derniere !== null}`, rl1.aDesDonnees === true && rl1.prises === 2 && typeof rl1.derniere === 'number')
+  const rl2 = M.resumeBarLocal(run(bar(), { type: 'AJOUTER_DEPENSE', label: 'Glace', montant: 2000, heure: '21:00' }))
+  T('LB3', 'Une seule dépense : des données', 'true, 1 dépense', `${rl2.aDesDonnees}, ${rl2.depenses}`, rl2.aDesDonnees === true && rl2.depenses === 1)
+  T('LB4', 'État absent ou abîmé : pas de plantage, « aucune donnée »', 'false, false', `${M.resumeBarLocal(null).aDesDonnees}, ${M.resumeBarLocal({ journal: 'x' }).aDesDonnees}`, M.resumeBarLocal(null).aDesDonnees === false && M.resumeBarLocal({ journal: 'x' }).aDesDonnees === false)
   // liste : doublons rapprochés
   const n1 = { cle: 'stock_bas:castel', type: 'stock_bas', titre: 'x', detail: 'y', vers: ['stock'], sensible: false }
   const l1 = M.ajouterNotifs([], [n1, n1], 1000)

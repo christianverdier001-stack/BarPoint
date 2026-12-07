@@ -84,6 +84,9 @@ const attendre = async (f, ms = 20000, pas = 250) => { const t0 = Date.now(); fo
   await c.getByText('Paramètres', { exact: true }).first().click().catch(() => {}); await c.waitForTimeout(400)
   const par = await txt(c)
   T('K3f Paramètres ne propose ni Comptes utilisateurs ni Sauvegarde', !/Comptes utilisateurs|Sauvegarde/.test(par), par.replace(/\n+/g, ' | ').slice(0, 200))
+  await c.getByText('Compte et synchronisation').first().click().catch(() => {}); await c.waitForTimeout(1500)
+  const tcompte = await txt(c)
+  T('K3f2 Le caissier ouvre « Compte et synchronisation » : il n\'y a aucun formulaire pour créer un bar', /Compte et synchronisation/.test(tcompte) && (await c.locator('#compte-nouveau').count()) === 0 && !/Créer ce bar|Ajouter un autre bar/.test(tcompte), tcompte.replace(/\n+/g, ' | ').slice(0, 200))
   T('K3g Aucune erreur de script côté invité', c.erreurs.length === 0, c.erreurs.join(' | '))
 
   // ---------- Contrôle indépendant côté base, avec le compte invité ----------

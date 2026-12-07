@@ -6,6 +6,7 @@ import { messageAuth } from '../auth.js'
 import { Retour, Bouton } from '../components/ui.jsx'
 import { marquerSortie } from '../deconnexion.js'
 import { depotLocal } from '../donnees/depotLocal.js'
+import { resumeBarLocal } from '../domaine/index.js'
 
 const heure = (t) => (t ? new Date(t).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '')
 
@@ -40,8 +41,17 @@ export default function Compte({ allerA, onConnexion }) {
   const { etat, nuage } = useStore()
   const { disponible, actif, bar, session, lecture, sync } = nuage
   const [occupe, setOccupe] = useState(false)
-  // Le bar gardé dans la mémoire du téléphone (pas en ligne) : on le nomme pour qu'on sache lequel on retrouve
-  const [nomLocal] = useState(() => { const l = depotLocal.charger(); return l?.etat?.reel ? (l.etat.nomBar || 'ton bar') : null })
+  // Le bar gardé dans la mémoire du téléphone (pas en ligne), d'avant les comptes. On ne le propose que s'il contient vraiment quelque chose.
+  const [local] = useState(() => {
+    const l = depotLocal.charger()
+    if (!l?.etat?.reel) return null
+    const r = resumeBarLocal(l.etat)
+    return { nom: l.etat.nomBar || 'ton bar', ...r }
+  })
+  const nomLocal = local?.nom || null
+  const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`
+  const contenuLocal = local ? [local.prises && pluriel(local.prises, 'prise'), local.soirees && pluriel(local.soirees, 'soirée gardée'), local.depenses && pluriel(local.depenses, 'dépense')].filter(Boolean).join(', ') : ''
+  const dateLocal = local?.derniere ? new Date(local.derniere).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }) : null
   const [erreur, setErreur] = useState(null)
   const [bars, setBars] = useState(null)
   const [nomNouveau, setNomNouveau] = useState('')
@@ -75,6 +85,10 @@ export default function Compte({ allerA, onConnexion }) {
     } catch (e) { setErreur(messageAuth(e)) } finally { setOccupe(false) }
   }
   const resumeNuage = resume(nuage)
+  // Créer un bar : seulement pour celui qui n'en a aucun, ou qui est déjà promoteur. Un caissier ou un gérant adjoint invité n'a rien à créer.
+  const peutCreer = bars !== null && (bars.length === 0 || bars.some((b) => b.role === 'gerant'))
+  // La liste ne sert que s'il y a un choix à faire : plusieurs bars, ou un seul qui n'est pas celui ouvert ici.
+  const listeBars = bars !== null && bars.length > 0 && !(bars.length === 1 && actif && bar?.etablissementId === bars[0].id)
 
   return (
     <div className="flex-1 overflow-y-auto px-4 pb-6 pt-1 sans-barre col-etroite">
@@ -104,9 +118,6 @@ export default function Compte({ allerA, onConnexion }) {
           <Bouton variante="neutre" disabled={occupe} onClick={() => { nuage.recaler() }}>Synchroniser maintenant</Bouton>
           {sync.refus.length > 0 && <p className="mt-2 text-base text-white/60">« Synchroniser » ne les renvoie pas : une action refusée ne se rejoue pas. Refais-les si besoin, puis efface cette liste.</p>}
           {sync.refus.length > 0 && <Bouton variante="fantome" className="mt-2" onClick={() => nuage.effacerRefus()}>J’ai lu, effacer les refus</Bouton>}
-          {nomLocal && (
-            <Bouton variante="fantome" className="mt-2" onClick={() => setConfirmer('local')}>{`Ouvrir « ${nomLocal} », le bar gardé sur ce téléphone (sans compte)`}</Bouton>
-          )}
         </section>
       )}
 
@@ -126,24 +137,43 @@ export default function Compte({ allerA, onConnexion }) {
         {erreur && <p role="alert" className="mt-3 text-lg font-semibold text-[#ff7b7b]">{erreur}</p>}
       </section>
 
-      {connecte && (
+      {connecte && (listeBars || peutCreer) && (
         <section className="carte mb-4 !p-4" data-testid="bloc-bars">
-          <div className="mb-2 text-xl font-bold">Mes bars</div>
-          {bars === null ? <p className="text-lg text-white/60">Lecture…</p> : bars.length === 0 ? <p className="mb-3 text-lg text-white/70">Tu n’as pas encore de bar en ligne.</p> : (
-            <div className="mb-3 flex flex-col gap-2">
-              {bars.map((b) => {
-                const ouvert = actif && bar?.etablissementId === b.id
-                return (
-                  <button key={b.id} disabled={ouvert} onClick={() => nuage.choisirBar({ etablissementId: b.id, nom: b.nom })} className="btn-verre flex min-h-[52px] items-center justify-between rounded-2xl px-4 text-left text-xl font-bold active:scale-[0.98] disabled:opacity-70">
-                    <span className="truncate">{b.nom}</span><span className="shrink-0 text-base font-semibold text-white/55">{ouvert ? 'ouvert ici' : `${b.role === 'gerant' ? 'promoteur' : b.libelle || 'utilisateur'} ›`}</span>
-                  </button>
+          {bars === null ? <p className="text-lg text-white/60">Lecture…</p> : (
+            <>
+              {listeBars && (
+                <>
+                  <div className="mb-2 text-xl font-bold">Mes bars</div>
+                  <div className="mb-3 flex flex-col gap-2">
+                    {bars.map((b) => {
+                      const ouvert = actif && bar?.etablissementId === b.id
+                      return (
+                        <button key={b.id} disabled={ouvert} onClick={() => nuage.choisirBar({ etablissementId: b.id, nom: b.nom })} className="btn-verre flex min-h-[52px] items-center justify-between rounded-2xl px-4 text-left text-xl font-bold active:scale-[0.98] disabled:opacity-70">
+                          <span className="truncate">{b.nom}</span><span className="shrink-0 text-base font-semibold text-white/55">{ouvert ? 'ouvert ici' : `${b.role === 'gerant' ? 'promoteur' : b.libelle || 'utilisateur'} ›`}</span>
+                        </button>
+                      )
+                    })}
+                  </div>
+                </>
+              )}
+              {peutCreer && (() => {
+                const formulaire = (
+                  <>
+                    <Champ id="compte-nouveau" label={bars.length === 0 ? 'Créer ton bar' : 'Nom du nouveau bar'} placeholder="Nom du bar" value={nomNouveau} onChange={(e) => setNomNouveau(e.target.value)} />
+                    <Bouton disabled={occupe || nomNouveau.trim().length < 2} onClick={creerBar}>Créer ce bar en ligne</Bouton>
+                    {bars.length > 0 && <p className="mt-3 text-base text-white/50">C’est un autre bar, séparé du tien : il part vide, avec son propre stock et ses propres ventes. Ton bar actuel n’est pas copié dedans.</p>}
+                  </>
                 )
-              })}
-            </div>
+                // Le premier bar se crée tout de suite. Quand on en a déjà un, c'est rare (un deuxième établissement) : on le range derrière un clic.
+                return bars.length === 0 ? formulaire : (
+                  <details data-testid="bloc-autre-bar">
+                    <summary className="cursor-pointer text-lg font-bold text-white/70">Ajouter un autre bar</summary>
+                    <div className="mt-3">{formulaire}</div>
+                  </details>
+                )
+              })()}
+            </>
           )}
-          <Champ id="compte-nouveau" label="Créer un nouveau bar" placeholder="Nom du bar" value={nomNouveau} onChange={(e) => setNomNouveau(e.target.value)} />
-          <Bouton disabled={occupe || nomNouveau.trim().length < 2} onClick={creerBar}>Créer ce bar en ligne</Bouton>
-          <p className="mt-3 text-base text-white/50">Le nouveau bar part vide : le bar déjà noté sur ce téléphone n’est pas copié en ligne.</p>
         </section>
       )}
 
@@ -157,6 +187,15 @@ export default function Compte({ allerA, onConnexion }) {
         </div>
       </details>
 
+      {actif && local?.aDesDonnees && (
+        <section className="carte mb-4 !p-4" data-testid="bloc-ancien-bar">
+          <div className="mb-1 text-xl font-bold">Ancien bar de ce téléphone</div>
+          <p className="mb-2 text-lg text-white/75">« {nomLocal} » : {contenuLocal || 'des données'}{dateLocal ? `, dernière activité le ${dateLocal}` : ''}.</p>
+          <p className="mb-3 text-base text-white/55">C’est le bar d’avant les comptes. Il n’est pas en ligne : si tu l’ouvres, ce que tu notes ne part pas dans la base et n’arrive sur aucun autre téléphone. Ton bar en ligne ne change pas.</p>
+          <Bouton variante="fantome" onClick={() => setConfirmer('local')}>{`Ouvrir « ${nomLocal} » (sans compte)`}</Bouton>
+        </section>
+      )}
+
       {confirmer && (
         <div className="carte mb-4 !border-braise/50 !p-4" role="alertdialog">
           {confirmer === 'sortir' ? (
@@ -166,7 +205,7 @@ export default function Compte({ allerA, onConnexion }) {
             </>
           ) : (
             <>
-              <p className="mb-3 text-lg font-semibold">{sync.nbEnAttente ? `${sync.nbEnAttente} action${sync.nbEnAttente > 1 ? 's' : ''} attend${sync.nbEnAttente > 1 ? 'ent' : ''} d’être envoyée${sync.nbEnAttente > 1 ? 's' : ''} : elles resteront sur ce téléphone et ne partiront que si tu rouvres ce bar.` : nomLocal ? `Tu ouvres « ${nomLocal} », le bar gardé dans la mémoire de ce téléphone, sans compte. Le bar en ligne reste intact.` : 'Tu retrouves la démo de ce téléphone. Le bar en ligne reste intact.'}</p>
+              <p className="mb-3 text-lg font-semibold">{sync.nbEnAttente ? `${sync.nbEnAttente} action${sync.nbEnAttente > 1 ? 's' : ''} attend${sync.nbEnAttente > 1 ? 'ent' : ''} d’être envoyée${sync.nbEnAttente > 1 ? 's' : ''} : elles resteront sur ce téléphone et ne partiront que si tu rouvres ce bar.` : nomLocal ? `Tu ouvres « ${nomLocal} », le bar gardé dans la mémoire de ce téléphone, sans compte (${contenuLocal || 'des données'}). Ce que tu y notes ne part pas en ligne. Le bar en ligne reste intact.` : 'Tu retrouves la démo de ce téléphone. Le bar en ligne reste intact.'}</p>
               <Bouton onClick={() => nuage.choisirBar(null)}>{`Ouvrir « ${nomLocal} »`}</Bouton>
             </>
           )}

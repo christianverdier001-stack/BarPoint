@@ -84,3 +84,20 @@ export function lireSauvegarde(texte) {
   return r.etat ? r : null
 }
 export const exporterSauvegarde = (etat) => instantane(etat)
+
+// Ce que contient un bar gardé dans le téléphone : sert à décider s'il vaut la peine de proposer de le rouvrir.
+// « Des données » = de l'activité (prises, dépenses, ardoise, soirées gardées, mouvements de stock ou de caisse). Un bar créé mais jamais utilisé n'en a pas.
+export function resumeBarLocal(etat) {
+  const e = etat || {}
+  const n = (x) => (Array.isArray(x) ? x.length : 0)
+  const l = (x) => (Array.isArray(x) ? x : [])
+  const prises = l(e.journal).filter((c) => c && c.statut !== 'annulee')
+  const dates = [...l(e.journal), ...l(e.depenses), ...l(e.mouvements), ...l(e.ardoise)].map((x) => x?.le).filter((x) => typeof x === 'number' && x > 0)
+  return {
+    prises: prises.length,
+    soirees: n(e.soirees),
+    depenses: n(e.depenses),
+    derniere: dates.length ? Math.max(...dates) : null,
+    aDesDonnees: prises.length > 0 || n(e.soirees) > 0 || n(e.archive) > 0 || n(e.depenses) > 0 || n(e.ardoise) > 0 || n(e.clients) > 0 || n(e.mouvements) > 0 || n(e.factures) > 0 || n(e.caisse?.mouvements) > 0,
+  }
+}

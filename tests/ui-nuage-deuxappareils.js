@@ -103,6 +103,26 @@ const attendre = async (f, ms = 20000, pas = 250) => { const t0 = Date.now(); fo
   await clic(p2, 'J’ai lu, effacer les refus')
   T('E8d « J\'ai lu, effacer les refus » : la pastille repasse à « Synchronisé »', await attendre(async () => /Synchronisé/.test(await pastille(p2)), 15000), await pastille(p2))
 
+  // ---------- L'ancien bar du téléphone (sans compte) : rangé en bas, et seulement s'il contient quelque chose ----------
+  const fs = require('fs')
+  const ancien = fs.readFileSync(require('path').join(__dirname, 'seed-navigateur.json'), 'utf8')
+  const vide = (() => { const g = JSON.parse(ancien); for (const k of ['journal', 'mouvements', 'depenses', 'ardoise', 'clients', 'soirees', 'archive', 'factures']) g.etat[k] = []; g.etat.caisse.mouvements = []; return JSON.stringify(g) })()
+  await p2.evaluate((g) => localStorage.setItem('barpoint-sauvegarde', g), ancien)
+  await p2.reload(); await p2.waitForTimeout(2500); await ouvrirCompte(p2)
+  const bloc = p2.getByTestId('bloc-ancien-bar')
+  const tl = (await bloc.count()) ? await bloc.innerText() : ''
+  T('F1 Un ancien bar avec des données : la section « Ancien bar de ce téléphone » est là, avec son nom et ce qu\'il contient', /Chez Maman/.test(tl) && /prise/.test(tl) && /dernière activité/.test(tl), tl.replace(/\n+/g, ' / ').slice(0, 250))
+  T('F2 … il n\'est plus dans le bloc du haut (plus de bouton « le bar gardé sur ce téléphone »)', (await p2.getByTestId('bloc-synchro').getByRole('button', { name: /sans compte/ }).count()) === 0)
+  T('F3 … la section est tout en bas de l\'écran, après « Où sont mes données ? »', await p2.evaluate(() => { const a = document.querySelector('[data-testid=bloc-donnees]'), b = document.querySelector('[data-testid=bloc-ancien-bar]'); return !!a && !!b && (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0 }))
+  await bloc.getByRole('button').click(); await p2.waitForTimeout(300)
+  const conf = await p2.getByRole('alertdialog').innerText().catch(() => '')
+  T('F4 Toucher le bouton demande confirmation, avec ce que contient le bar et « ne part pas en ligne »', /Chez Maman/.test(conf) && /ne part pas en ligne/.test(conf) && /prise/.test(conf), conf.replace(/\n+/g, ' / ').slice(0, 250))
+  await clic(p2, 'Annuler')
+  await p2.evaluate((g) => localStorage.setItem('barpoint-sauvegarde', g), vide)
+  await p2.reload(); await p2.waitForTimeout(2500); await ouvrirCompte(p2)
+  T('F5 Un ancien bar sans aucune donnée : rien n\'est proposé', (await p2.getByTestId('bloc-ancien-bar').count()) === 0 && !/Ancien bar/.test(await txt(p2)))
+  await p2.evaluate(() => localStorage.removeItem('barpoint-sauvegarde'))
+
   // ---------- Se déconnecter sur le téléphone 1 ne coupe pas le téléphone 2 ----------
   await ouvrirCompte(p1)
   await clic(p1, 'Me déconnecter')
