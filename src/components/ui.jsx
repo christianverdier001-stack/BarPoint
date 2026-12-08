@@ -145,7 +145,7 @@ export const IconePrises = () => (
   <svg {...ic}><path d="M12 3v12m0 0-4-4m4 4 4-4" /><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" /></svg>
 )
 export const IconeSoir = () => (
-  <svg {...ic}><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" /></svg>
+  <svg {...ic}><rect x="5" y="4" width="14" height="17" rx="2" /><path d="M9 4h6v3H9zM9 14l2 2 4-4" /></svg>
 )
 // Les logos BarPoint (fond transparent, intégrés au code : ils s'affichent même sans réseau). Sources et fabrication : design/ et scripts/logos.py
 export const Logo = ({ taille = 26 }) => (

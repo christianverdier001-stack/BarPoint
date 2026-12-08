@@ -785,5 +785,37 @@ const payer = (e, who, lignes, pay = 'especes', extra = {}) => { e = prise(e, wh
   const beaucoup = M.ajouterNotifs([], Array.from({ length: 80 }, (_, i) => ({ ...n1, cle: 'k' + i })), 5)
   T('N6b', 'La liste garde au plus 50 notifications, les plus récentes d’abord', '50', String(beaucoup.liste.length), beaucoup.liste.length === 50)
 }
+// ---- Ventes par heure : aucune plage d'heures imposée (bar de jour, de nuit, 24 h/24) ----
+{
+  const { serieVentesParHeure: SV } = M
+  const ouvert = (h) => ({ ...bar(), ouvertLe: new Date(2026, 11, 1, h, 0).getTime() })
+  const vendre = (e, heure, lignes = { beninoise: 1 }, extra = {}) => { e = prise(e, 'Jean', lignes); return run(e, { type: 'ENCAISSER_COMMANDE', id: e.journal[0].id, paiementId: 'especes', heure, ...extra }) }
+  const somme = (s) => s.reduce((t, x) => t + x.v, 0)
+  // bar de jour : ouvert à 10 h, ventes à 12 h 30 et 14 h 10
+  let j = vendre(vendre(ouvert(10), '12:30', { beninoise: 2 }), '14:10', { beninoise: 1 })
+  let s = SV(j)
+  T('V1', 'Bar de jour : la courbe commence à l’heure d’ouverture, pas à 19 h', 'premier 10h, 1 400 à 12h, 700 à 14h, total 2 100', `${s[0].l} ${s.find((x) => x.l === '12h')?.v} ${s.find((x) => x.l === '14h')?.v} ${somme(s)}`, s[0].l === '10h' && s.find((x) => x.l === '12h').v === 1400 && s.find((x) => x.l === '14h').v === 700 && somme(s) === 2100 && !s.some((x) => x.l === '19h' && x.v > 0))
+  // bar de nuit : ouvert à 21 h, ventes à 22 h et 02 h : la série passe minuit dans le bon ordre
+  j = vendre(vendre(ouvert(21), '22:15'), '02:05', { beninoise: 2 })
+  s = SV(j)
+  T('V2', 'Bar de nuit : la série passe minuit (21h, 22h, 23h, 00h, 01h, 02h)', 'labels dans l’ordre, 700 à 22h, 1 400 à 02h', `${s.map((x) => x.l).join(',')}`, s.map((x) => x.l).join(',') === '21h,22h,23h,00h,01h,02h' && s[1].v === 700 && s[5].v === 1400)
+  // 24 h/24 : ventes toute la journée, jamais plus de 8 barres, rien ne se perd
+  let g = ouvert(8)
+  for (const h of ['08:10', '11:00', '15:30', '19:45', '23:50', '03:20', '07:40']) g = vendre(g, h, { beninoise: 1 })
+  s = SV(g)
+  T('V3', 'Bar ouvert 24 h/24 : au plus 8 barres, le total est conservé', '≤ 8 barres, total 4 900, commence à 08h', `${s.length} barres, ${somme(s)}, ${s[0].l}`, s.length <= 8 && somme(s) === 4900 && s[0].l === '08h')
+  // ce qui ne compte pas : vente annulée, vente sur ardoise, prise pas encore payée
+  let k = vendre(ouvert(10), '12:00', { beninoise: 2 })
+  const idVente = k.journal[0].id
+  k = run(k, { type: 'ANNULER_VENTE', id: idVente, motif: 'erreur' })
+  k = prise(k, 'Jean', { beninoise: 1 })
+  T('V4', 'Une vente annulée et une prise non payée ne comptent pas', 'total 0', String(somme(SV(k))), somme(SV(k)) === 0)
+  // pas d'heure d'ouverture connue (ancienne sauvegarde) : on commence après la plus longue pause
+  let a = vendre(vendre(bar(), '23:30'), '01:10')
+  s = SV({ ...a, ouvertLe: null })
+  T('V5', 'Sans heure d’ouverture connue : la série commence à 23h et finit à 01h', 'premier 23h, 700 à 23h, 700 à 01h', `${s.map((x) => `${x.l}:${x.v}`).join(' ')}`, s[0].l === '23h' && s[0].v === 700 && s.find((x) => x.l === '01h').v === 700)
+  const demo = etatDepart()
+  T('V6', 'La démonstration garde ses barres d’exemple', 'même tableau que etat.courbe', `${SV(demo) === demo.courbe}`, SV(demo) === demo.courbe)
+}
 console.log('\nRÉSUMÉ', res.filter((r) => r.ok).length, 'conformes /', res.length)
 import { writeFileSync } from 'node:fs'; writeFileSync('tests-result.json', JSON.stringify(res, null, 1))

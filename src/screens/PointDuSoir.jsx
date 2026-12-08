@@ -176,7 +176,7 @@ export default function PointDuSoir({ allerA }) {
         </div>
         {calc.ardoiseVendue > 0 && (
           <button onClick={() => allerA('ardoise')} className="mt-3 w-full rounded-xl border border-braise/40 bg-braise/10 p-2.5 text-left text-lg active:scale-[0.98]">
-            <b className="text-braise">{fcfa(calc.ardoiseVendue)}</b> ont été mis sur l'ardoise ce soir : ce n'est pas de l'argent encaissé. Ils reviendront dans le bénéfice quand les clients paieront. <span className="font-semibold text-braise">Voir l'ardoise ›</span>
+            <b className="text-braise">{fcfa(calc.ardoiseVendue)}</b> ont été mis sur l'ardoise pendant cette journée : ce n'est pas de l'argent encaissé. Ils reviendront dans le bénéfice quand les clients paieront. <span className="font-semibold text-braise">Voir l'ardoise ›</span>
           </button>
         )}
         {voirB && calc.sansAchat.length > 0 && (

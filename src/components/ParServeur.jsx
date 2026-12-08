@@ -102,7 +102,7 @@ export default function ParServeur({ initialTous = false }) {
 
       {groupes.length === 0 ? (
         <div className="carte p-4 text-xl font-semibold text-argent">
-          {recherche ? `Rien ne correspond à « ${recherche} ».` : '✓ Tout est encaissé. Aucune prise en attente.'}
+          {recherche ? `Rien ne correspond à « ${recherche} ».` : '✓ Tous les clients ont payé. Aucune prise en attente.'}
         </div>
       ) : (
         <ul className="flex flex-col gap-2.5 grille-pc">

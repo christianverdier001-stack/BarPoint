@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useStore, useDroits, joursArchive, rappelFichierDu, chargesUrgentes } from '../store.jsx'
 import { lireReglage } from '../donnees/copiesAuto.js'
 import { HIER } from '../data'
+import { serieVentesParHeure } from '../domaine/outils.js'
 import { Barres, Section, Bouton, Puce, Fleche, Courbe, IconeCaisse, IconePrises, IconeSoir } from '../components/ui.jsx'
 import { Art } from '../components/Art.jsx'
 import { useCompteur } from '../hooks.js'
@@ -34,7 +35,7 @@ export default function Accueil({ allerA }) {
   const total = useCompteur(calc.totalVendu)
   const hier = etat.reel ? joursArchive(etat.archive).slice(-1)[0]?.vendu : HIER
   const evolution = hier > 0 && !(etat.reel && calc.totalVendu === 0) ? Math.round(((calc.totalVendu - hier) / hier) * 100) : null
-  const courbe = etat.courbe
+  const courbe = serieVentesParHeure(etat)
   const maxCa = Math.max(1, ...calc.top.map((t) => t.ca))
 
   // Ce qu'il y a à traiter, par ordre d'importance
@@ -103,7 +104,7 @@ export default function Accueil({ allerA }) {
         </div>
       )}
 
-      {/* La grosse carte : l'argent encaissé ce soir */}
+      {/* La grosse carte : l'argent encaissé dans la journée */}
       <button onClick={() => allerA('caisse', 'tickets')} aria-label="Encaissé, voir tous les tickets" className="carte-braise cliquable group entre-doux relative block w-full overflow-hidden p-5 pb-6 text-left" style={{ animationDelay: '.04s' }}>
         <span aria-hidden="true" className="pointer-events-none absolute -right-16 -top-20 h-56 w-56 rounded-full bg-argent/15 blur-3xl" />
         <div className="relative flex items-start justify-between gap-3">
@@ -129,7 +130,7 @@ export default function Accueil({ allerA }) {
         </div>
       </button>
 
-      {/* Les 3 gestes du soir */}
+      {/* Les 3 gestes du jour */}
       <div className="mt-3 grid grid-cols-3 gap-2.5">
         {[
           ['Nouvelle prise', () => allerA('caisse'), IconeCaisse, true, 0],

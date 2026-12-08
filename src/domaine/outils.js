@@ -10,6 +10,43 @@ export function indiceCourbe(courbe, heure) {
   return hh >= 6 && hh < 19 ? 0 : courbe.length - 1
 }
 
+// Ventes par heure de la journée en cours, lues dans le journal : aucune plage d'heures imposée
+// (un bar de jour, de nuit ou ouvert 24 h/24 se lit pareil). La série commence à l'heure d'ouverture de la journée.
+export function serieVentesParHeure(etat, maintenantMs = Date.now()) {
+  if (!etat.reel) return etat.courbe // la démonstration garde ses chiffres d'exemple
+  const par = new Array(24).fill(0)
+  for (const t of etat.journal) {
+    if (t.statut !== 'payee' || t.ardoise) continue
+    const hh = parseInt(String(t.heurePaiement || t.heure || '').split(':')[0], 10)
+    if (Number.isNaN(hh) || hh < 0 || hh > 23) continue
+    par[hh] += t.total
+  }
+  const actives = par.map((v, h) => (v > 0 ? h : -1)).filter((h) => h >= 0)
+  let debut
+  if (etat.ouvertLe) debut = new Date(etat.ouvertLe).getHours()
+  else if (!actives.length) debut = new Date(maintenantMs).getHours()
+  else {
+    // pas d'heure d'ouverture connue : la journée commence après la plus longue pause
+    let meilleur = -1
+    actives.forEach((h, i) => {
+      const suivante = actives[(i + 1) % actives.length]
+      const pause = (suivante - h - 1 + 24) % 24
+      if (pause > meilleur) { meilleur = pause; debut = suivante }
+    })
+  }
+  const heures = Array.from({ length: 24 }, (_, i) => (debut + i) % 24)
+  let fin = 0
+  heures.forEach((h, i) => { if (par[h] > 0) fin = i })
+  const n = Math.max(6, fin + 1)
+  const serie = heures.slice(0, n).map((h) => ({ l: `${String(h).padStart(2, '0')}h`, v: par[h] }))
+  if (serie.length <= 8) return serie
+  // une longue journée : on regroupe les heures pour que le graphique reste lisible sur un téléphone
+  const pas = Math.ceil(serie.length / 8)
+  const groupes = []
+  for (let i = 0; i < serie.length; i += pas) groupes.push({ l: serie[i].l, v: serie.slice(i, i + pas).reduce((s, x) => s + x.v, 0) })
+  return groupes
+}
+
 export const produit = (etat, id) => etat.produits.find((p) => p.id === id)
 
 // ---- Promotions : un prix cassé pendant un horaire, ou allumé à la main ----
