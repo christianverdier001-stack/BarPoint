@@ -30,33 +30,33 @@ export const peutRecevoir = (type, _peut, promoteur) => !!TYPES_NOTIF[type] && !
 // Le texte affiché : une seule fabrique, pour l'écran ET pour le téléphone (le serveur ne reçoit que le type et un objet court).
 export function texteNotif(type, objet = '', montant = 0) {
   const o = String(objet || '').slice(0, 60)
-  // Une seule phrase (le titre) : sur iPhone, iOS la passe à la ligne tout seul si elle est longue, et « from BarPoint » reste juste dessous.
+  // Une seule phrase COURTE (le titre) : iOS ne montre qu'environ 30 caractères dans la bannière du haut, puis coupe.
+  // Donc : qui, combien, comment, rien d'autre. « from BarPoint » est ajouté par iOS, juste en dessous.
   const une = (phrase, vers) => ({ titre: phrase, detail: '', vers })
   switch (type) {
-    case 'stock_bas': return une(`${o || 'Une boisson'} : stock critique${montant ? `, il reste ${montant}` : ''}. Pense à commander.`, ['stock'])
-    case 'ecart_stock': return une(`Écart de stock sur ${o || 'une boisson'} : ${montant ? `il manque ${montant} par rapport au stock noté` : 'le comptage ne correspond pas au stock noté'}.`, ['stock'])
-    case 'depense_elevee': return une(`Dépense élevée : ${fcfa(montant)}${o ? ` (${o})` : ''}.`, ['depenses'])
-    case 'ecart_caisse': return une(montant < 0 ? `Écart de caisse : il manque ${fcfa(Math.abs(montant))} dans le tiroir.` : `Écart de caisse : il y a ${fcfa(Math.abs(montant))} de plus dans le tiroir.`, ['caissegerant'])
-    case 'invitation_acceptee': return une(`${o || 'Quelqu’un'} a rejoint ton bar avec les droits que tu as choisis.`, ['comptes'])
-    case 'remise_serveur': return une(`${o || 'Un serveur'} a remis ${fcfa(montant)} en espèces au caissier.`, ['equipe'])
+    case 'stock_bas': return une(`${o || 'Une boisson'} : stock critique`, ['stock'])
+    case 'ecart_stock': return une(montant ? `Stock ${o || 'd’une boisson'} : il en manque ${montant}` : `Écart de stock : ${o || 'une boisson'}`, ['stock'])
+    case 'depense_elevee': return une(`Dépense élevée : ${fcfa(montant)}`, ['depenses'])
+    case 'ecart_caisse': return une(montant < 0 ? `Tiroir : il manque ${fcfa(Math.abs(montant))}` : `Tiroir : ${fcfa(Math.abs(montant))} de trop`, ['caissegerant'])
+    case 'invitation_acceptee': return une(`${o || 'Quelqu’un'} a rejoint ton bar`, ['comptes'])
+    case 'remise_serveur': return une(`${o || 'Un serveur'} a remis ${fcfa(montant)}`, ['equipe'])
     case 'paiement_serveur': {
       // objet : « nom|moyen|table » (le serveur ne reçoit que du texte court, le message est fabriqué ici)
-      const [nom, moyen = '', table = ''] = String(objet || '').split('|')
+      const [nom, moyen = ''] = String(objet || '').split('|')
       const especes = !moyen || /^esp/i.test(moyen)
-      const lieu = table ? ` (${table})` : ''
-      return une(especes ? `${nom || 'Un serveur'} a payé ${fcfa(montant)} en espèces au caissier${lieu}.` : `${nom || 'Un serveur'} a payé ${fcfa(montant)} par ${moyen}${lieu}. À vérifier dans Mobile Money.`, [especes ? 'equipe' : 'momo'])
+      return une(`${nom || 'Un serveur'} a payé ${fcfa(montant)} ${especes ? 'en espèces' : `par ${moyen}`}`, [especes ? 'equipe' : 'momo'])
     }
     case 'retour_boisson': {
-      // objet : « serveur|boissons rendues|table » ; montant : la valeur rendue, retirée de l'addition
-      const [nom, boissons = '', table = ''] = String(objet || '').split('|')
-      return une(`${nom || 'Un serveur'} : le client rend ${boissons || 'des boissons'}${table ? ` (${table})` : ''}. ${fcfa(montant)} en moins sur l’addition.`, ['caisse'])
+      // objet : « serveur|boissons rendues|table »
+      const [nom, boissons = ''] = String(objet || '').split('|')
+      return une(`${nom || 'Un serveur'} : le client rend ${boissons || 'des boissons'}`, ['caisse'])
     }
-    case 'ardoise_prise': return une(`${o || 'Un client'} prend ${fcfa(montant)} sur ardoise.`, ['ardoise'])
+    case 'ardoise_prise': return une(`${o || 'Un client'} prend ${fcfa(montant)} sur ardoise`, ['ardoise'])
     case 'ardoise_remboursee': {
       // objet : « client|moyen »
       const [nom, moyen = ''] = String(objet || '').split('|')
       const especes = !moyen || /^esp/i.test(moyen)
-      return une(especes ? `${nom || 'Un client'} a remboursé ${fcfa(montant)} sur son ardoise, en espèces au caissier.` : `${nom || 'Un client'} a remboursé ${fcfa(montant)} sur son ardoise par ${moyen}. À vérifier dans Mobile Money.`, [especes ? 'ardoise' : 'momo'])
+      return une(`${nom || 'Un client'} paie ${fcfa(montant)} sur son ardoise`, [especes ? 'ardoise' : 'momo'])
     }
     default: return null
   }
