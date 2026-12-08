@@ -31,16 +31,16 @@ export function texteNotif(type, objet = '', montant = 0) {
   switch (type) {
     case 'stock_bas': return { titre: `${o || 'Une boisson'} : stock critique`, detail: montant ? `Il reste ${montant}. Pense à commander.` : 'Pense à commander.', vers: ['stock'] }
     case 'ecart_stock': return { titre: `Écart de stock : ${o || 'une boisson'}`, detail: montant ? `Il manque ${montant} par rapport au stock noté.` : 'Le comptage ne correspond pas au stock noté.', vers: ['stock'] }
-    case 'depense_elevee': return { titre: `Dépense élevée : ${fcfa(montant)}`, detail: o || 'Une dépense a été notée.', vers: ['depenses'] }
-    case 'ecart_caisse': return { titre: `Écart de caisse : ${fcfa(Math.abs(montant))}`, detail: montant < 0 ? 'Il manque de l’argent dans le tiroir.' : 'Il y a plus d’argent que prévu dans le tiroir.', vers: ['caissegerant'] }
+    case 'depense_elevee': return { titre: 'Dépense élevée', detail: o ? `${fcfa(montant)} : ${o}` : `${fcfa(montant)} dépensés.`, vers: ['depenses'] }
+    case 'ecart_caisse': return { titre: 'Écart de caisse', detail: montant < 0 ? `Il manque ${fcfa(Math.abs(montant))} dans le tiroir.` : `Il y a ${fcfa(Math.abs(montant))} de plus dans le tiroir.`, vers: ['caissegerant'] }
     case 'invitation_acceptee': return { titre: `${o || 'Quelqu’un'} a rejoint ton bar`, detail: 'Son compte est ouvert avec les droits que tu as choisis.', vers: ['comptes'] }
-    case 'remise_serveur': return { titre: `${o || 'Un serveur'} a remis ${fcfa(montant)}`, detail: 'Remise en espèces enregistrée.', vers: ['equipe'] }
+    case 'remise_serveur': return { titre: `${o || 'Un serveur'} a remis de l’argent`, detail: `${fcfa(montant)} en espèces, remis au caissier.`, vers: ['equipe'] }
     case 'paiement_serveur': {
       // objet : « nom|moyen|table » (le serveur ne reçoit que du texte court, le message est fabriqué ici)
       const [nom, moyen = '', table = ''] = String(objet || '').split('|')
       const especes = !moyen || /^esp/i.test(moyen)
-      const suite = especes ? 'Espèces remises au caissier.' : `${moyen}. À vérifier dans Mobile Money.`
-      return { titre: `${nom || 'Un serveur'} a payé ${fcfa(montant)}`, detail: table ? `${table} · ${suite}` : suite, vers: [especes ? 'equipe' : 'momo'] }
+      const suite = especes ? `${fcfa(montant)} en espèces, remis au caissier.` : `${fcfa(montant)} par ${moyen}, à vérifier dans Mobile Money.`
+      return { titre: `${nom || 'Un serveur'} a payé`, detail: table ? `${table} · ${suite}` : suite, vers: [especes ? 'equipe' : 'momo'] }
     }
     case 'retour_boisson': {
       // objet : « serveur|boissons rendues|table » ; montant : la valeur rendue, retirée de l'addition

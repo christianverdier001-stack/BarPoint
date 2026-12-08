@@ -81,3 +81,7 @@ Une requête envoyée sans compte connecté reçoit « permission denied for tab
 ## Qui reçoit une alerte
 
 Le promoteur, sur tous ses téléphones inscrits, et personne d'autre. Dans l'app aussi : le bandeau et l'écran « Notifications » (Menu) n'existent que pour le promoteur. Pour vérifier avec un seul téléphone (celui du promoteur) : faire un encaissement, puis regarder l'écran verrouillé. « Envoyer un test » passe aussi par le serveur.
+
+## Comment le message s'affiche sur le téléphone
+
+Sur iPhone, iOS ajoute lui-même la ligne « from BarPoint » entre le titre et le texte. On ne peut ni la déplacer, ni la traduire. Pour qu'elle se retrouve quand même tout en bas, le téléphone reçoit tout le message dans le titre (« Katia a payé. 12 100 FCFA en espèces, remis au caissier. ») et le texte reste vide. Dans l'app, le bandeau garde le titre et le détail sur deux lignes. La phrase est fabriquée par `texteNotif` (écran et téléphone), et collée par `public/sw.js`.

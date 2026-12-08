@@ -121,6 +121,22 @@ const faux = (reponses) => { const appels = []; const f = async (url, init) => {
   const rb = await traiter({ corps: { etablissement: 'pas-un-uuid', type: 'test' }, jeton: 'j', env: ENV, fetchFn: faux({}) })
   T('A14e', 'Test : sans jeton 401, pas membre du bar 403, identifiant de bar faux 400', '401 403 400', `${rj.statut} ${rx.statut} ${rb.statut}`, rj.statut === 401 && rx.statut === 403 && rb.statut === 400)
 }
+// Le service worker : tout le message dans le titre, texte vide, pour que « from BarPoint » (ajouté par iOS) soit tout en bas
+{
+  const vm = await import('node:vm')
+  const montres = []
+  let ecoute
+  const self = { addEventListener: (n, f) => { if (n === 'push') ecoute = f }, registration: { showNotification: (t, o) => { montres.push({ t, o }); return Promise.resolve() } }, location: { origin: 'https://x' } }
+  vm.runInNewContext(readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8'), { self, caches: {}, URL, Request, Response, fetch: () => {}, Promise })
+  const pousser = (charge) => ecoute({ data: { json: () => charge }, waitUntil: () => {} })
+  pousser({ titre: 'Katia a payé', detail: '12 100 FCFA en espèces, remis au caissier.', cle: 'k', vers: ['equipe'] })
+  pousser({ titre: 'Test BarPoint', detail: 'Si tu vois ce message, les notifications fonctionnent parfaitement !', cle: 't', vers: [] })
+  pousser({ titre: 'Écart de caisse', detail: 'Il manque 3 000 FCFA dans le tiroir.', cle: 'e', vers: [] })
+  pousser({ titre: 'Seul' , cle: 's' })
+  T('A15', 'Service worker : tout le message est dans le titre et le texte reste vide (« from BarPoint » finit donc tout en bas)', 'titre complet, body vide, 4 notifications',
+    JSON.stringify(montres.map((m) => [m.t, m.o.body])),
+    montres.length === 4 && montres.every((m) => m.o.body === '') && montres[0].t === 'Katia a payé. 12 100 FCFA en espèces, remis au caissier.' && montres[1].t.startsWith('Test BarPoint. Si tu vois ce message') && montres[2].t === 'Écart de caisse. Il manque 3 000 FCFA dans le tiroir.' && montres[3].t === 'Seul')
+}
 console.log('\nRÉSUMÉ api-notifier :', res.filter((r) => r.ok).length, 'conformes /', res.length)
 try { writeFileSync(new URL('./resultat-api-notifier.json', import.meta.url), JSON.stringify(res, null, 1)) } catch { /* rien */ }
 process.exit(res.every((r) => r.ok) ? 0 : 1)

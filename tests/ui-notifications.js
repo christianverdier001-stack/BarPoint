@@ -80,7 +80,7 @@ const graine = (() => {
   await p.getByText('Argent', { exact: true }).first().click(); await p.waitForTimeout(300)
   await p.getByRole('button', { name: /A payé/ }).first().click(); await p.waitForTimeout(300)
   await p.locator('#somme-recue').fill('2800'); await p.getByRole('button', { name: 'Valider' }).click(); await p.waitForTimeout(600)
-  T('N-UI30 Quand un serveur remet son argent, un bandeau « Jean a remis 2 800 FCFA » apparaît', await p.getByTestId('bandeau-notif').count() === 1 && /Jean a remis 2\s?800/.test((await p.getByTestId('bandeau-notif').innerText()).replace(/ | /g, ' ')), await p.getByTestId('bandeau-notif').innerText().catch(() => 'pas de bandeau'))
+  T('N-UI30 Quand un serveur remet son argent, un bandeau « Jean a remis 2 800 FCFA » apparaît', await p.getByTestId('bandeau-notif').count() === 1 && /Jean a remis de l.argent\s+2\s?800/.test((await p.getByTestId('bandeau-notif').innerText()).replace(/ | /g, ' ')), await p.getByTestId('bandeau-notif').innerText().catch(() => 'pas de bandeau'))
 
   // ---------- Encaisser la prise d'un serveur = il remet l'argent ----------
   await p.getByRole('navigation', { name: 'Menu principal' }).getByRole('button', { name: 'Caisse' }).click(); await p.waitForTimeout(400)

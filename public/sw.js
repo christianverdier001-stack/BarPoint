@@ -91,9 +91,12 @@ self.addEventListener('message', (e) => {
 self.addEventListener('push', (e) => {
   let d = {}
   try { d = e.data ? e.data.json() : {} } catch { d = {} }
-  const titre = typeof d.titre === 'string' && d.titre ? d.titre.slice(0, 120) : 'BarPoint'
+  // iOS écrit « from BarPoint » entre le titre et le texte. Pour qu'il soit toujours tout en bas, tout le message va dans le titre et le texte reste vide.
+  const t = typeof d.titre === 'string' && d.titre ? d.titre : 'BarPoint'
+  const suite = typeof d.detail === 'string' ? d.detail : ''
+  const titre = (suite ? `${t}${/[.!?:]$/.test(t) ? '' : '.'} ${suite}` : t).slice(0, 240)
   e.waitUntil(self.registration.showNotification(titre, {
-    body: typeof d.detail === 'string' ? d.detail.slice(0, 200) : '',
+    body: '',
     icon: '/icon-192.png',
     badge: '/favicon-32.png',
     tag: typeof d.cle === 'string' ? d.cle.slice(0, 120) : undefined,
