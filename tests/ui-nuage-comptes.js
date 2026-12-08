@@ -81,6 +81,7 @@ const attendre = async (f, ms = 20000, pas = 250) => { const t0 = Date.now(); fo
   await c.getByRole('button', { name: 'Menu', exact: true }).click(); await c.waitForTimeout(400)
   const menu = await txt(c)
   T('K3e Le menu cache Personnel, Charges, Rapports, Fournisseurs, Caisse du gérant', !/Personnel|Charges du mois|Rapports|Fournisseurs|Caisse du gérant/.test(menu), menu.replace(/\n+/g, ' | ').slice(0, 220))
+  T('K3e2 Le menu du caissier n\'a pas « Notifications » (réservées au promoteur)', !/Notifications/.test(menu), menu.replace(/\n+/g, ' | ').slice(0, 220))
   await c.getByText('Paramètres', { exact: true }).first().click().catch(() => {}); await c.waitForTimeout(400)
   const par = await txt(c)
   T('K3f Paramètres ne propose ni Comptes utilisateurs ni Sauvegarde', !/Comptes utilisateurs|Sauvegarde/.test(par), par.replace(/\n+/g, ' | ').slice(0, 200))

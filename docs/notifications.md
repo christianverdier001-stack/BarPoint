@@ -72,7 +72,7 @@ Sans ces clés, la carte Notifications le dit simplement et le reste fonctionne.
 
 ## Plusieurs téléphones, un seul compte
 
-Tous les téléphones inscrits qui ont le droit de voir la nouvelle la reçoivent, **y compris celui qui a fait le geste** (migration `20261216000000`) : un bar avec un seul téléphone doit voir l'alerte sur l'écran verrouillé et dans le centre de notification, pas seulement dans l'app. Le paramètre `p_exclure` de `destinataires_push` est gardé pour la compatibilité mais ignoré. Une même nouvelle n'est envoyée qu'une fois en 12 h (clé de dédoublonnage), même si deux téléphones la signalent.
+**Seul le promoteur** (celui qui a créé le bar) reçoit les notifications, sur tous ses téléphones, **même quand c'est lui qui fait le geste** (migration `20261217000000`). Jamais un caissier ni un gérant invité : la base ne renvoie que le rôle « gerant » (le promoteur) comme destinataire, donc même une ancienne version de l'app ne peut pas en envoyer à un invité. Un geste fait par un caissier ou un gérant (encaisser, noter une dépense...) est toujours signalé : c'est le promoteur qui est prévenu. Une même nouvelle n'est envoyée qu'une fois en 12 h (clé de dédoublonnage), même si deux téléphones la signalent.
 
 ## Session perdue
 
@@ -80,4 +80,4 @@ Une requête envoyée sans compte connecté reçoit « permission denied for tab
 
 ## Qui reçoit une alerte
 
-Chaque téléphone inscrit dont le compte a le droit de voir la nouvelle (le promoteur voit tout), celui qui a fait le geste compris. Pour vérifier avec un seul téléphone : faire un encaissement, puis regarder l'écran verrouillé. « Envoyer un test » passe aussi par le serveur.
+Le promoteur, sur tous ses téléphones inscrits, et personne d'autre. Dans l'app aussi : le bandeau et l'écran « Notifications » (Menu) n'existent que pour le promoteur. Pour vérifier avec un seul téléphone (celui du promoteur) : faire un encaissement, puis regarder l'écran verrouillé. « Envoyer un test » passe aussi par le serveur.

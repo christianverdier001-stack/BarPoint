@@ -95,12 +95,13 @@ const faux = (reponses) => { const appels = []; const f = async (url, init) => {
 }
 {
   // la définition en vigueur de destinataires_push : celle de la DERNIÈRE migration qui la redéfinit
-  const sql = readFileSync(new URL('../supabase/migrations/20261216000000_notifications_push_aussi_expediteur.sql', import.meta.url), 'utf8')
+  const sql = readFileSync(new URL('../supabase/migrations/20261217000000_notifications_push_promoteur_seul.sql', import.meta.url), 'utf8')
   const types = Object.keys(TYPES_NOTIF)
-  const manque = types.filter((t) => !new RegExp(`when '${t}' then`).test(sql))
-  T('A12', 'Chaque type de notification du domaine est connu de la base, avec le même droit', 'aucun type manquant', manque.join(',') || 'aucun', manque.length === 0)
-  const droits = types.filter((t) => TYPES_NOTIF[t].droit).every((t) => new RegExp(`when '${t}' then droit_requis := '${TYPES_NOTIF[t].droit}'`).test(sql))
-  T('A12b', 'Le droit demandé par la base est celui du domaine', 'identique', String(droits), droits)
+  const liste = (sql.match(/p_type not in \(([^)]*)\)/) || [, ''])[1]
+  const manque = types.filter((t) => !liste.includes(`'${t}'`))
+  T('A12', 'Chaque type de notification du domaine est connu de la base', 'aucun type manquant', manque.join(',') || 'aucun', manque.length === 0)
+  const promoteurSeul = /and a\.role = 'gerant';/.test(sql) && !/droit_requis|a\.droits/.test(sql.split('return query')[1] || '')
+  T('A12b', 'La base ne prévient que le promoteur (rôle « gerant »), sans aucun droit qui ouvrirait la porte à un invité', 'promoteur seul', String(promoteurSeul), promoteurSeul)
 }
 // ---------- Le test de bout en bout (« Envoyer un test ») : seulement vers les téléphones de la personne qui le demande ----------
 {

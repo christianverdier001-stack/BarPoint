@@ -77,6 +77,15 @@ export default function Notifications({ allerA }) {
     peut('caisse') && ['Remise d’un serveur', 'Un serveur remet le reste de son argent (« A payé »).'],
     promoteur && ['Nouveau compte', 'Quelqu’un accepte ton invitation.'],
   ].filter(Boolean)
+  if (!promoteur) {
+    return (
+      <div className="flex-1 overflow-y-auto px-4 pb-6 pt-1 sans-barre col-etroite">
+        <Retour onClick={() => allerA('menu')} label="Menu" />
+        <h1 className="mb-3 text-[26px] font-bold leading-tight tracking-tight">Notifications</h1>
+        <div className="carte p-4 text-lg text-white/70" data-testid="notifs-promoteur-seul">Les notifications sont réservées au promoteur du bar. Les gestes que tu fais (encaisser, noter une dépense...) le préviennent, toi tu n’as rien à régler ici.</div>
+      </div>
+    )
+  }
   return (
     <div className="flex-1 overflow-y-auto px-4 pb-6 pt-1 sans-barre col-etroite">
       <Retour onClick={() => allerA('menu')} label="Menu" />

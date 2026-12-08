@@ -4,10 +4,11 @@
 // un bar qui s'ouvre avec un stock déjà bas ne sonne pas (c'est déjà dans « À traiter » sur l'accueil).
 // La même règle sert à l'écran (bandeau + liste) et à l'envoi sur les téléphones (push).
 //
-// Qui voit quoi : chaque type a un droit (les mêmes clés que les comptes utilisateurs). Le promoteur les a tous.
+// Qui reçoit : le PROMOTEUR seulement (celui qui a créé le bar), sur tous ses téléphones, même quand c'est lui qui fait le geste.
+// Jamais un caissier ni un gérant invité : ils font des gestes, ils ne reçoivent pas les alertes du bar. Les gestes d'un invité sont signalés au promoteur.
 import { fcfa, casiersEtBouteilles } from '../utils.js'
 
-// droit : celui qu'il faut avoir pour recevoir ce type. null = promoteur seulement.
+// droit : gardé pour mémoire (qui aurait pu voir ce type avant la règle « promoteur seulement ») ; il ne sert plus à décider.
 // sensible : touche à l'argent ou aux comptes (affiché en orange dans la liste)
 export const TYPES_NOTIF = {
   stock_bas: { droit: 'stock', sensible: false },
@@ -21,13 +22,8 @@ export const TYPES_NOTIF = {
 }
 export const SEUIL_DEPENSE_DEFAUT = 20000
 
-// Ce type est-il pour cette personne ? (peut : la fonction des droits ; promoteur : tous les droits)
-export const peutRecevoir = (type, peut, promoteur) => {
-  const t = TYPES_NOTIF[type]
-  if (!t) return false
-  if (promoteur) return true
-  return t.droit ? !!peut(t.droit) : false
-}
+// Ce type est-il pour cette personne ? Seulement le promoteur. (« peut » est gardé dans la signature pour ne pas toucher aux appelants.)
+export const peutRecevoir = (type, _peut, promoteur) => !!TYPES_NOTIF[type] && !!promoteur
 
 // Le texte affiché : une seule fabrique, pour l'écran ET pour le téléphone (le serveur ne reçoit que le type et un objet court).
 export function texteNotif(type, objet = '', montant = 0) {

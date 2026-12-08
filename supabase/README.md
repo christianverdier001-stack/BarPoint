@@ -18,6 +18,7 @@ Les fichiers de `migrations/` se jouent dans l'ordre de leur nom. Ils créent le
 | `20261214000000_un_bar_par_compte.sql` | `creer_etablissement` : un compte = un bar (un bar = un abonnement). Aucune table ni donnée touchée : un compte qui avait déjà plusieurs bars les garde, il ne peut plus en créer d'autre. Être invité dans un bar ne compte pas |
 | `20261215000000_notifications_push_test.sql` | nouvelle fonction `destinataires_test` : le vrai test de notification passe par le serveur, vers les téléphones de la personne qui le demande. Aucune table ni fonction existante touchée |
 | `20261216000000_notifications_push_aussi_expediteur.sql` | `destinataires_push` : le téléphone qui fait le geste reçoit aussi la notification (avant, il était écarté). Même signature, `p_exclure` ignoré. Aucune table touchée |
+| `20261217000000_notifications_push_promoteur_seul.sql` | `destinataires_push` : seul le promoteur (rôle `gerant`) reçoit les notifications push, jamais un invité (caissier, gérant adjoint). Même signature. Aucune table touchée |
 
 Ne jamais modifier une migration déjà jouée : en ajouter une nouvelle.
 
