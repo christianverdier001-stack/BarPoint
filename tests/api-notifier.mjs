@@ -95,7 +95,7 @@ const faux = (reponses) => { const appels = []; const f = async (url, init) => {
 }
 {
   // la définition en vigueur de destinataires_push : celle de la DERNIÈRE migration qui la redéfinit
-  const sql = readFileSync(new URL('../supabase/migrations/20261217000000_notifications_push_promoteur_seul.sql', import.meta.url), 'utf8')
+  const sql = readFileSync(new URL('../supabase/migrations/20261218000000_notifications_push_ardoise.sql', import.meta.url), 'utf8')
   const types = Object.keys(TYPES_NOTIF)
   const liste = (sql.match(/p_type not in \(([^)]*)\)/) || [, ''])[1]
   const manque = types.filter((t) => !liste.includes(`'${t}'`))

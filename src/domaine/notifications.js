@@ -19,6 +19,8 @@ export const TYPES_NOTIF = {
   remise_serveur: { droit: 'caisse', sensible: true },
   paiement_serveur: { droit: 'caisse', sensible: true },
   retour_boisson: { droit: 'caisse', sensible: true },
+  ardoise_prise: { droit: 'ardoise', sensible: true },
+  ardoise_remboursee: { droit: 'ardoise', sensible: true },
 }
 export const SEUIL_DEPENSE_DEFAUT = 20000
 
@@ -28,24 +30,33 @@ export const peutRecevoir = (type, _peut, promoteur) => !!TYPES_NOTIF[type] && !
 // Le texte affiché : une seule fabrique, pour l'écran ET pour le téléphone (le serveur ne reçoit que le type et un objet court).
 export function texteNotif(type, objet = '', montant = 0) {
   const o = String(objet || '').slice(0, 60)
+  // Une seule phrase (le titre) : sur iPhone, iOS la passe à la ligne tout seul si elle est longue, et « from BarPoint » reste juste dessous.
+  const une = (phrase, vers) => ({ titre: phrase, detail: '', vers })
   switch (type) {
-    case 'stock_bas': return { titre: `${o || 'Une boisson'} : stock critique`, detail: montant ? `Il reste ${montant}. Pense à commander.` : 'Pense à commander.', vers: ['stock'] }
-    case 'ecart_stock': return { titre: `Écart de stock : ${o || 'une boisson'}`, detail: montant ? `Il manque ${montant} par rapport au stock noté.` : 'Le comptage ne correspond pas au stock noté.', vers: ['stock'] }
-    case 'depense_elevee': return { titre: 'Dépense élevée', detail: o ? `${fcfa(montant)} : ${o}` : `${fcfa(montant)} dépensés.`, vers: ['depenses'] }
-    case 'ecart_caisse': return { titre: 'Écart de caisse', detail: montant < 0 ? `Il manque ${fcfa(Math.abs(montant))} dans le tiroir.` : `Il y a ${fcfa(Math.abs(montant))} de plus dans le tiroir.`, vers: ['caissegerant'] }
-    case 'invitation_acceptee': return { titre: `${o || 'Quelqu’un'} a rejoint ton bar`, detail: 'Son compte est ouvert avec les droits que tu as choisis.', vers: ['comptes'] }
-    case 'remise_serveur': return { titre: `${o || 'Un serveur'} a remis de l’argent`, detail: `${fcfa(montant)} en espèces, remis au caissier.`, vers: ['equipe'] }
+    case 'stock_bas': return une(`${o || 'Une boisson'} : stock critique${montant ? `, il reste ${montant}` : ''}. Pense à commander.`, ['stock'])
+    case 'ecart_stock': return une(`Écart de stock sur ${o || 'une boisson'} : ${montant ? `il manque ${montant} par rapport au stock noté` : 'le comptage ne correspond pas au stock noté'}.`, ['stock'])
+    case 'depense_elevee': return une(`Dépense élevée : ${fcfa(montant)}${o ? ` (${o})` : ''}.`, ['depenses'])
+    case 'ecart_caisse': return une(montant < 0 ? `Écart de caisse : il manque ${fcfa(Math.abs(montant))} dans le tiroir.` : `Écart de caisse : il y a ${fcfa(Math.abs(montant))} de plus dans le tiroir.`, ['caissegerant'])
+    case 'invitation_acceptee': return une(`${o || 'Quelqu’un'} a rejoint ton bar avec les droits que tu as choisis.`, ['comptes'])
+    case 'remise_serveur': return une(`${o || 'Un serveur'} a remis ${fcfa(montant)} en espèces au caissier.`, ['equipe'])
     case 'paiement_serveur': {
       // objet : « nom|moyen|table » (le serveur ne reçoit que du texte court, le message est fabriqué ici)
       const [nom, moyen = '', table = ''] = String(objet || '').split('|')
       const especes = !moyen || /^esp/i.test(moyen)
-      const suite = especes ? `${fcfa(montant)} en espèces, remis au caissier.` : `${fcfa(montant)} par ${moyen}, à vérifier dans Mobile Money.`
-      return { titre: `${nom || 'Un serveur'} a payé`, detail: table ? `${table} · ${suite}` : suite, vers: [especes ? 'equipe' : 'momo'] }
+      const lieu = table ? ` (${table})` : ''
+      return une(especes ? `${nom || 'Un serveur'} a payé ${fcfa(montant)} en espèces au caissier${lieu}.` : `${nom || 'Un serveur'} a payé ${fcfa(montant)} par ${moyen}${lieu}. À vérifier dans Mobile Money.`, [especes ? 'equipe' : 'momo'])
     }
     case 'retour_boisson': {
       // objet : « serveur|boissons rendues|table » ; montant : la valeur rendue, retirée de l'addition
       const [nom, boissons = '', table = ''] = String(objet || '').split('|')
-      return { titre: `${nom || 'Un serveur'} : le client rend ${boissons || 'des boissons'}`, detail: `${table ? `${table} · ` : ''}${fcfa(montant)} en moins sur l’addition. Retour au stock.`, vers: ['caisse'] }
+      return une(`${nom || 'Un serveur'} : le client rend ${boissons || 'des boissons'}${table ? ` (${table})` : ''}. ${fcfa(montant)} en moins sur l’addition.`, ['caisse'])
+    }
+    case 'ardoise_prise': return une(`${o || 'Un client'} prend ${fcfa(montant)} sur ardoise.`, ['ardoise'])
+    case 'ardoise_remboursee': {
+      // objet : « client|moyen »
+      const [nom, moyen = ''] = String(objet || '').split('|')
+      const especes = !moyen || /^esp/i.test(moyen)
+      return une(especes ? `${nom || 'Un client'} a remboursé ${fcfa(montant)} sur son ardoise, en espèces au caissier.` : `${nom || 'Un client'} a remboursé ${fcfa(montant)} sur son ardoise par ${moyen}. À vérifier dans Mobile Money.`, [especes ? 'ardoise' : 'momo'])
     }
     default: return null
   }
@@ -96,7 +107,7 @@ export function detecter({ avant, apres, calcAvant, calcApres, seuilDepense = SE
     }
   }
 
-  // 6) une prise vient d'être encaissée (espèces ou MoMo) : c'est le moment où le serveur remet l'argent au caissier. Pas l'ardoise.
+  // 6) une prise vient d'être encaissée (espèces ou MoMo) : c'est le moment où le serveur remet l'argent au caissier. Pas l'ardoise (elle a sa propre notification, plus bas).
   const dejaPayees = new Set((avant.journal || []).filter((c) => c.statut === 'payee').map((c) => c.id))
   const groupes = new Map()
   for (const c of apres.journal || []) {
@@ -124,6 +135,16 @@ export function detecter({ avant, apres, calcAvant, calcApres, seuilDepense = SE
       if (boissons.length > place) boissons = `${boissons.slice(0, Math.max(1, place - 1))}…`
       sorties.push(fait('retour_boisson', `retour:${r.id}`, `${nom}|${boissons}|${table}`, r.valeur))
     }
+  }
+
+  // 8) l'ardoise : un client prend à crédit (vente sur ardoise ou dette notée à la main), ou rembourse (espèces ou MoMo). Chaque ligne nouvelle, non annulée.
+  const lignesVues = new Set((avant.ardoise || []).map((l) => l.id))
+  const nomClient = new Map((apres.clients || []).map((c) => [c.id, c.nom]))
+  for (const l of apres.ardoise || []) {
+    if (lignesVues.has(l.id) || l.annulee || !(l.montant > 0)) continue
+    const client = String(nomClient.get(l.clientId) || '').replace(/\|/g, ' ').slice(0, 30)
+    if (l.type === 'dette') sorties.push(fait('ardoise_prise', `ardoise:${l.id}`, client, l.montant))
+    else if (l.type === 'paiement') sorties.push(fait('ardoise_remboursee', `ardoise:${l.id}`, `${client}|${String(l.moyen || '').replace(/\|/g, ' ')}`.slice(0, 60), l.montant))
   }
   return sorties
 }

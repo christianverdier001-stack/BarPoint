@@ -80,7 +80,19 @@ const graine = (() => {
   await p.getByText('Argent', { exact: true }).first().click(); await p.waitForTimeout(300)
   await p.getByRole('button', { name: /A payé/ }).first().click(); await p.waitForTimeout(300)
   await p.locator('#somme-recue').fill('2800'); await p.getByRole('button', { name: 'Valider' }).click(); await p.waitForTimeout(600)
-  T('N-UI30 Quand un serveur remet son argent, un bandeau « Jean a remis 2 800 FCFA » apparaît', await p.getByTestId('bandeau-notif').count() === 1 && /Jean a remis de l.argent\s+2\s?800/.test((await p.getByTestId('bandeau-notif').innerText()).replace(/ | /g, ' ')), await p.getByTestId('bandeau-notif').innerText().catch(() => 'pas de bandeau'))
+  T('N-UI30 Quand un serveur remet son argent, un bandeau « Jean a remis 2 800 FCFA » apparaît', await p.getByTestId('bandeau-notif').count() === 1 && /Jean a remis 2\s?800/.test((await p.getByTestId('bandeau-notif').innerText()).replace(/ | /g, ' ')), await p.getByTestId('bandeau-notif').innerText().catch(() => 'pas de bandeau'))
+
+  // ---------- L'ardoise : un client rembourse, un client prend à crédit ----------
+  await menu(); await p.getByText('Ardoise', { exact: true }).first().click(); await p.waitForTimeout(400)
+  await p.getByRole('button', { name: /Koffi/ }).first().click(); await p.waitForTimeout(400)
+  await p.getByRole('button', { name: 'Il paie' }).first().click(); await p.waitForTimeout(300)
+  await p.locator('#ar-paye').fill('400'); await p.getByRole('button', { name: /^Recevoir/ }).click(); await p.waitForTimeout(600)
+  const bRemb = p.getByTestId('bandeau-notif').filter({ hasText: 'Koffi a remboursé' })
+  T('N-UI32 Koffi rembourse 400 F : un bandeau « a remboursé » avec le montant', await bRemb.count() === 1 && /400/.test((await bRemb.innerText()).replace(/[\u202f\u00a0]/g, ' ')) && /espèces/.test(await bRemb.innerText()), await p.getByTestId('bandeau-notif').allInnerTexts().then((x) => x.join(' | ')).catch(() => 'pas de bandeau'))
+  await p.getByRole('button', { name: /Ajouter une dette/ }).first().click(); await p.waitForTimeout(300)
+  await p.locator('#ar-dette').fill('2500'); await p.getByRole('button', { name: /^Ajouter 2/ }).click(); await p.waitForTimeout(600)
+  const bDette = p.getByTestId('bandeau-notif').filter({ hasText: 'Koffi prend' })
+  T('N-UI33 Une dette de 2 500 F notée : un bandeau « prend sur ardoise »', await bDette.count() === 1 && /2\s?500/.test((await bDette.innerText()).replace(/[\u202f\u00a0]/g, ' ')), await p.getByTestId('bandeau-notif').allInnerTexts().then((x) => x.join(' | ')).catch(() => 'pas de bandeau'))
 
   // ---------- Encaisser la prise d'un serveur = il remet l'argent ----------
   await p.getByRole('navigation', { name: 'Menu principal' }).getByRole('button', { name: 'Caisse' }).click(); await p.waitForTimeout(400)

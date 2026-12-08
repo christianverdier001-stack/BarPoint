@@ -75,6 +75,8 @@ export default function Notifications({ allerA }) {
     peut('caisse') && ['Un serveur a payé', 'Tu encaisses la prise d’un serveur (espèces ou MoMo).'],
     peut('caisse') && ['Boisson rendue', 'Un client rend une boisson qu’il n’a pas bue.'],
     peut('caisse') && ['Remise d’un serveur', 'Un serveur remet le reste de son argent (« A payé »).'],
+    peut('ardoise') && ['Ardoise : un client prend à crédit', 'Une vente est mise sur l’ardoise, ou une dette est notée.'],
+    peut('ardoise') && ['Ardoise : un client rembourse', 'Il paie une partie ou tout (espèces ou MoMo).'],
     promoteur && ['Nouveau compte', 'Quelqu’un accepte ton invitation.'],
   ].filter(Boolean)
   if (!promoteur) {

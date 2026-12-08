@@ -231,8 +231,8 @@ export default function App() {
               <div key={x.id} className="apparait relative flex items-center gap-3 overflow-hidden rounded-2xl border border-braise/50 bg-[#1b1a18] p-3.5 pl-4 shadow-2xl">
                 <span aria-hidden="true" className="absolute inset-y-0 left-0 w-1.5 bg-braise" />
                 <button className="min-w-0 flex-1 text-left" onClick={() => { notifications.marquerLue(x.id); notifications.fermerBandeau(x.id); allerA(...(x.vers?.length ? x.vers : ['notifications'])) }}>
-                  <div className="truncate text-xl font-bold leading-snug">{x.titre}</div>
-                  <div className="truncate text-lg text-white/70">{x.detail}</div>
+                  <div className="line-clamp-3 text-xl font-bold leading-snug">{x.titre}</div>
+                  {x.detail && <div className="truncate text-lg text-white/70">{x.detail}</div>}
                 </button>
                 <button aria-label="Fermer" onClick={() => notifications.fermerBandeau(x.id)} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/10 text-lg text-white/70 active:scale-90">✕</button>
               </div>

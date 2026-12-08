@@ -16,6 +16,8 @@ Deux niveaux, qui marchent ensemble.
 | Un serveur a payé | tu encaisses la prise d'un serveur en espèces ou en MoMo (« Encaisser »). C'est le moment où il te remet l'argent. Pas pour l'ardoise. Une table payée d'un coup = une seule notification | Caisse |
 | Boisson rendue | un client rend une boisson qu'il n'a pas bue (au moment de payer, ou avant : « Retour de boissons »). Annuler toute une prise par erreur ne prévient pas | Caisse |
 | Remise d'un serveur | un serveur remet le reste de son argent (bouton « A payé », hors annulation) | Caisse |
+| Ardoise : un client prend à crédit | une vente est mise sur l'ardoise (« Sur l'ardoise » à l'encaissement), ou une dette est notée à la main. Une ligne annulée ne prévient pas | Ardoise |
+| Ardoise : un client rembourse | un client paie une partie ou tout de son ardoise (espèces ou MoMo) | Ardoise |
 | Invitation acceptée | quelqu'un rejoint le bar avec son code | promoteur seulement |
 
 Le promoteur reçoit tout. Les droits sont les mêmes que pour les écrans : sans le droit, on ne voit ni la notification dans la liste, ni le push.
@@ -84,4 +86,4 @@ Le promoteur, sur tous ses téléphones inscrits, et personne d'autre. Dans l'ap
 
 ## Comment le message s'affiche sur le téléphone
 
-Sur iPhone, iOS ajoute lui-même la ligne « from BarPoint » entre le titre et le texte. On ne peut ni la déplacer, ni la traduire. Pour qu'elle se retrouve quand même tout en bas, le téléphone reçoit tout le message dans le titre (« Katia a payé. 12 100 FCFA en espèces, remis au caissier. ») et le texte reste vide. Dans l'app, le bandeau garde le titre et le détail sur deux lignes. La phrase est fabriquée par `texteNotif` (écran et téléphone), et collée par `public/sw.js`.
+Sur iPhone, iOS ajoute lui-même la ligne « from BarPoint » entre le titre et le texte. On ne peut ni la déplacer, ni la traduire. Pour qu'elle se retrouve quand même tout en bas, chaque notification est UNE seule phrase, mise dans le titre (« Katia a payé 12 100 FCFA en espèces au caissier. »), et le texte reste vide. Si la phrase est longue, iOS passe à la ligne tout seul, et « from BarPoint » reste juste en dessous. Le bandeau dans l'app montre la même phrase. La phrase est fabriquée par `texteNotif` (écran et téléphone), et collée par `public/sw.js`.
