@@ -216,7 +216,10 @@ export default function PointDuSoir({ allerA }) {
               ) : (
                 <>
                   <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-argent/20 text-2xl font-bold text-argent">✓</span>
-                  <div className="text-xl font-bold">{l.nom} a déjà payé</div>
+                  <div className="min-w-0">
+                    <div className="text-xl font-bold">{l.nom} a déjà payé</div>
+                    <div className="chiffres text-lg text-white/75">Payé : {nombre(l.vendu)} FCFA</div>
+                  </div>
                 </>
               )}
             </Carte>
