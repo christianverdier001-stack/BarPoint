@@ -195,7 +195,7 @@ export default function PointDuSoir({ allerA }) {
               <div className="min-w-0 flex-1">
                 <div className="text-xl font-bold">{l.nom} doit te remettre</div>
                 <div className="chiffres text-[19px] font-bold leading-tight text-braise">{nombre(l.doit)} FCFA</div>
-                {l.aEncaisser > 0 && <div className="mt-0.5 text-base text-white/60">Et {nombre(l.aEncaisser)} FCFA pas encore payés par ses clients</div>}
+                {l.aEncaisser > 0 && <div className="mt-0.5 text-base text-white/60">Reste : {nombre(l.aEncaisser)} FCFA</div>}
               </div>
               <button onClick={() => setRemise(l.id)} className="btn-argent min-h-11 shrink-0 rounded-2xl px-5 text-xl font-bold active:scale-95">
                 A payé
@@ -208,9 +208,9 @@ export default function PointDuSoir({ allerA }) {
                   <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-braise/20 text-2xl font-bold text-braise">…</span>
                   <div className="min-w-0">
                     <div className="text-xl font-bold">{l.nom}</div>
-                    {l.aEncaisser > 0 && <div className="text-lg text-braise">Ses clients n'ont pas encore payé : {nombre(l.aEncaisser)} FCFA</div>}
+                    <div className="text-lg text-white/75">Payé : {nombre(l.vendu)} FCFA</div>
+                    {l.aEncaisser > 0 && <div className="text-lg font-semibold text-braise">Reste : {nombre(l.aEncaisser)} FCFA</div>}
                     {l.impayes > 0 && <div className="text-lg text-[#ff7b7b]">Laissé impayé : {nombre(l.impayes)} FCFA</div>}
-                    {l.vendu > 0 && <div className="text-base text-white/55">Le reste est payé</div>}
                   </div>
                 </>
               ) : (

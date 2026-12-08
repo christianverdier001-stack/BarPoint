@@ -41,7 +41,7 @@ const T = (nom, ok, info = '') => { res.push({ nom, ok }); console.log(`${ok ? '
   // « Qui doit te remettre ? » : dit la vérité sur chaque serveur
   const liste = await page.locator('h2', { hasText: 'Qui doit te remettre' }).locator('xpath=following-sibling::div[1]').innerText()
   T('D13 Un serveur qui n’a rien pris n’apparaît pas dans la liste', !/Paul/.test(liste), liste.replace(/\n/g, ' | '))
-  T('D14 Un serveur dont le client n’a pas encore payé : on le dit, on ne dit pas « rien vendu » ni « a déjà payé »', /Mariam/.test(liste) && /pas encore payé : 700 FCFA/.test(liste) && !/rien vendu/.test(liste) && !/Mariam a déjà payé/.test(liste))
+  T('D14 Un serveur dont le client n’a pas encore payé : on le dit, on ne dit pas « rien vendu » ni « a déjà payé »', /Mariam/.test(liste) && /Payé : 0 FCFA/.test(liste) && /Reste : 700 FCFA/.test(liste) && !/rien vendu/.test(liste) && !/Mariam a déjà payé/.test(liste))
   T('D15 Un serveur dont tout est payé : « a déjà payé »', /Jean a déjà payé/.test(liste))
   // Changement d'équipe : l'équipe qui part compte le tiroir, la journée continue
   await page.getByTestId('changer-equipe').click(); await page.waitForTimeout(400)
