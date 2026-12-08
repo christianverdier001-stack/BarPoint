@@ -82,7 +82,6 @@ export function StoreProvider({ children }) {
   // Notifications : la liste gardée sur ce téléphone, et ce qui vient d'arriver (bandeau en haut de l'écran, quelques secondes)
   const eidNotif = cfg?.etablissementId || 'local'
   const [notifs, setNotifs] = useState(() => lireNotifs(eidNotif))
-  const [recentes, setRecentes] = useState([])
   const notifsRef = useRef(notifs)
   const prevNotif = useRef(null)
   const sautNotif = useRef(false)
@@ -265,13 +264,7 @@ export function StoreProvider({ children }) {
     notifsRef.current = r.liste
     setNotifs(r.liste)
     ecrireNotifs(eidNotif, r.liste)
-    setRecentes((x) => [...r.ajoutees, ...x].slice(0, 3))
   }, [calc]) // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => {
-    if (!recentes.length) return
-    const t = setTimeout(() => setRecentes((x) => x.slice(0, -1)), 7000)
-    return () => clearTimeout(t)
-  }, [recentes])
   // au retour du réseau, on renvoie les notifications qui n'avaient pas pu partir
   useEffect(() => {
     if (!N) return
@@ -285,13 +278,11 @@ export function StoreProvider({ children }) {
     return {
       liste: notifs,
       nonLues: notifs.filter((n) => !n.lue).length,
-      recentes,
       marquerLue: (id) => garder(notifsRef.current.map((n) => (n.id === id ? { ...n, lue: true } : n))),
       marquerLues: () => garder(notifsRef.current.map((n) => ({ ...n, lue: true }))),
-      effacer: () => { garder([]); setRecentes([]) },
-      fermerBandeau: (id) => setRecentes((x) => x.filter((n) => n.id !== id)),
+      effacer: () => garder([]),
     }
-  }, [notifs, recentes, eidNotif])
+  }, [notifs, eidNotif])
 
   // Tout ce que l'écran « Compte et synchronisation » et la pastille de l'en-tête ont besoin de savoir
   const nuageInfo = useMemo(() => ({

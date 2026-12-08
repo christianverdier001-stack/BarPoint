@@ -1,4 +1,4 @@
-// Notifications dans l'app : bandeau en haut de l'écran (pas de liste, pas de point), réglage du seuil de dépense, écarts, lien profond (/?aller=...).
+// Notifications dans l'app : plus de bandeau en haut de l'écran (l'alerte passe par la notification du téléphone), réglage du seuil de dépense, lien profond (/?aller=...).
 // Sur l'app construite SANS connexion Supabase (bar du téléphone) : la partie « téléphone fermé » (push) a ses propres tests (api-notifier, base-notifications).
 const { chromium } = require('playwright')
 const fs = require('fs')
@@ -36,10 +36,8 @@ const graine = (() => {
 
   // ---------- Une grosse dépense ----------
   await depense('Groupe électrogène', 25000)
-  T('N-UI6 Une dépense de 25 000 F fait apparaître un bandeau', await p.getByTestId('bandeau-notif').count() === 1 && /Dépense élevée/.test(await p.getByTestId('bandeau-notif').innerText()), (await corps()).slice(0, 80))
+  T('N-UI6 Une dépense de 25 000 F : plus aucun bandeau dans l\'app (l\'alerte passe par la notification du téléphone)', (await p.getByTestId('bandeau-notif').count()) === 0 && /Groupe électrogène/.test(await corps()))
   T('N-UI7 Le bouton menu ne porte aucun point', (await nbPoint()) === '0')
-  await p.getByTestId('bandeau-notif').getByRole('button').first().click(); await p.waitForTimeout(400)
-  T('N-UI8 Toucher le bandeau mène aux dépenses', /Groupe électrogène/.test(await corps()) && (await p.getByTestId('bandeau-notif').count()) === 0)
 
   // ---------- Une petite dépense ----------
   await depense('Glace', 5000)
@@ -50,8 +48,7 @@ const graine = (() => {
   await p.getByRole('button', { name: /Jean/ }).first().click(); await p.waitForTimeout(200)
   const champ = p.locator('#cmd-beninoise'); await champ.fill('13'); await p.waitForTimeout(200)
   await p.getByRole('button', { name: /VALIDER LA PRISE/i }).first().click(); await p.waitForTimeout(700)
-  T('N-UI11 Vendre 13 Béninoise (29 → 16, seuil 24) fait apparaître « stock critique »', await p.getByTestId('bandeau-notif').count() === 1 && /Béninoise : stock critique/.test(await p.getByTestId('bandeau-notif').innerText()), await p.getByTestId('bandeau-notif').innerText().catch(() => 'pas de bandeau'))
-  T('N-UI12 Le bandeau disparaît tout seul après quelques secondes', await (async () => { await p.waitForTimeout(8000); return (await p.getByTestId('bandeau-notif').count()) === 0 })())
+  T('N-UI11 Vendre 13 Béninoise (stock sous le seuil) : aucun bandeau non plus', (await p.getByTestId('bandeau-notif').count()) === 0)
   // ---------- Régler le seuil ----------
   await menu(); await p.getByText('Notifications', { exact: true }).first().click(); await p.waitForTimeout(300)
   const seuil = async () => (await p.getByTestId('seuil-depense').innerText()).replace(/ | /g, ' ')
@@ -62,7 +59,7 @@ const graine = (() => {
   await p.getByRole('button', { name: 'Plus' }).first().click(); await p.getByRole('button', { name: 'Plus' }).first().click(); await p.waitForTimeout(150)
   T('N-UI19 « Plus » deux fois : 10 000 FCFA', /^10 000/.test(await seuil()), await seuil())
   await depense('Réparation', 12000)
-  T('N-UI20 Avec le seuil à 10 000 F, une dépense de 12 000 F prévient', await p.getByTestId('bandeau-notif').count() === 1 && /12\s?000/.test((await p.getByTestId('bandeau-notif').innerText()).replace(/ | /g, ' ')))
+  T('N-UI20 Avec le seuil à 10 000 F, une dépense de 12 000 F ne montre pas de bandeau non plus', (await p.getByTestId('bandeau-notif').count()) === 0)
   await p.reload({ waitUntil: 'networkidle' }); await p.waitForTimeout(400)
   if (await p.getByRole('button', { name: /^(Passer|Essayer la démo)$/ }).count()) { await p.getByRole('button', { name: /^(Passer|Essayer la démo)$/ }).first().click(); await p.waitForTimeout(300) }
   await menu(); await p.getByText('Notifications', { exact: true }).first().click(); await p.waitForTimeout(300)
@@ -72,7 +69,7 @@ const graine = (() => {
   await menu(); await p.getByText('Caisse du gérant').first().click(); await p.waitForTimeout(400)
   await p.getByRole('button', { name: 'Compter le tiroir' }).first().click(); await p.waitForTimeout(300)
   await p.locator('#caisse-compte').fill('1000'); await p.getByRole('button', { name: 'Enregistrer le comptage' }).click(); await p.waitForTimeout(600)
-  T('N-UI23 Compter 1 000 F dans un tiroir qui devrait en avoir bien plus fait apparaître « Écart de caisse »', await p.getByTestId('bandeau-notif').count() === 1 && /Écart de caisse/.test(await p.getByTestId('bandeau-notif').innerText()), await p.getByTestId('bandeau-notif').innerText().catch(() => 'pas de bandeau'))
+  T('N-UI23 Compter 1 000 F dans le tiroir : aucun bandeau', (await p.getByTestId('bandeau-notif').count()) === 0)
 
   // ---------- Un serveur remet son argent ----------
   await p.getByRole('navigation', { name: 'Menu principal' }).getByRole('button', { name: 'Équipe' }).click(); await p.waitForTimeout(400)
@@ -80,19 +77,17 @@ const graine = (() => {
   await p.getByText('Argent', { exact: true }).first().click(); await p.waitForTimeout(300)
   await p.getByRole('button', { name: /A payé/ }).first().click(); await p.waitForTimeout(300)
   await p.locator('#somme-recue').fill('2800'); await p.getByRole('button', { name: 'Valider' }).click(); await p.waitForTimeout(600)
-  T('N-UI30 Quand un serveur remet son argent, un bandeau « Jean a remis 2 800 FCFA » apparaît', await p.getByTestId('bandeau-notif').count() === 1 && /Jean a remis 2\s?800/.test((await p.getByTestId('bandeau-notif').innerText()).replace(/ | /g, ' ')), await p.getByTestId('bandeau-notif').innerText().catch(() => 'pas de bandeau'))
+  T('N-UI30 Un serveur remet son argent : aucun bandeau', (await p.getByTestId('bandeau-notif').count()) === 0)
 
   // ---------- L'ardoise : un client rembourse, un client prend à crédit ----------
   await menu(); await p.getByText('Ardoise', { exact: true }).first().click(); await p.waitForTimeout(400)
   await p.getByRole('button', { name: /Koffi/ }).first().click(); await p.waitForTimeout(400)
   await p.getByRole('button', { name: 'Il paie' }).first().click(); await p.waitForTimeout(300)
   await p.locator('#ar-paye').fill('400'); await p.getByRole('button', { name: /^Recevoir/ }).click(); await p.waitForTimeout(600)
-  const bRemb = p.getByTestId('bandeau-notif').filter({ hasText: 'Koffi a remboursé' })
-  T('N-UI32 Koffi rembourse 400 F : un bandeau « a remboursé » avec le montant', await bRemb.count() === 1 && /400/.test((await bRemb.innerText()).replace(/[\u202f\u00a0]/g, ' ')) && /espèces/.test(await bRemb.innerText()), await p.getByTestId('bandeau-notif').allInnerTexts().then((x) => x.join(' | ')).catch(() => 'pas de bandeau'))
+  T('N-UI32 Un client rembourse son ardoise : aucun bandeau', (await p.getByTestId('bandeau-notif').count()) === 0)
   await p.getByRole('button', { name: /Ajouter une dette/ }).first().click(); await p.waitForTimeout(300)
   await p.locator('#ar-dette').fill('2500'); await p.getByRole('button', { name: /^Ajouter 2/ }).click(); await p.waitForTimeout(600)
-  const bDette = p.getByTestId('bandeau-notif').filter({ hasText: 'Koffi prend' })
-  T('N-UI33 Une dette de 2 500 F notée : un bandeau « prend sur ardoise »', await bDette.count() === 1 && /2\s?500/.test((await bDette.innerText()).replace(/[\u202f\u00a0]/g, ' ')), await p.getByTestId('bandeau-notif').allInnerTexts().then((x) => x.join(' | ')).catch(() => 'pas de bandeau'))
+  T('N-UI33 Une dette notée sur l\'ardoise : aucun bandeau', (await p.getByTestId('bandeau-notif').count()) === 0)
 
   // ---------- Encaisser la prise d'un serveur = il remet l'argent ----------
   await p.getByRole('navigation', { name: 'Menu principal' }).getByRole('button', { name: 'Caisse' }).click(); await p.waitForTimeout(400)
@@ -100,8 +95,7 @@ const graine = (() => {
   await p.getByText('Mariam', { exact: true }).first().click(); await p.waitForTimeout(400)
   await p.getByText(/^Encaisser/).first().click(); await p.waitForTimeout(400)
   await p.getByRole('button', { name: /^Encaisser [\d ]/ }).first().click(); await p.waitForTimeout(600)
-  const bMariam = p.getByTestId('bandeau-notif').filter({ hasText: 'Mariam a payé' })
-  T('N-UI31 Encaisser en espèces la prise de Mariam : « Mariam a payé 700 FCFA », avec sa table', await bMariam.count() === 1 && /700/.test((await bMariam.innerText()).replace(/ | /g, ' ')) && /Table 4/.test(await bMariam.innerText()), await bMariam.innerText().catch(() => 'pas de bandeau'))
+  T('N-UI31 Encaisser la prise de Mariam : aucun bandeau', (await p.getByTestId('bandeau-notif').count()) === 0)
 
   // ---------- Lien profond (toucher une notification du téléphone) ----------
   await p.goto(URL_APP.replace('index.html', '') + '?aller=stock', { waitUntil: 'networkidle' }); await p.waitForTimeout(600)

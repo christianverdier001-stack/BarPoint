@@ -1,9 +1,6 @@
 # Notifications
 
-Deux niveaux, qui marchent ensemble.
-
-1. **Dans l'app** (rien à configurer) : un bandeau en haut de l'écran pendant 7 secondes. Pas de liste ni de point rouge : **Menu > Notifications** ne sert qu'à voir quand on est prévenu et à régler le seuil de dépense.
-2. **Sur le téléphone, app fermée** (push) : même message, affiché par le téléphone. Il faut configurer deux clés une seule fois (plus bas) et activer le bouton sur chaque téléphone.
+L'alerte arrive par la notification du téléphone (push), jamais par un bandeau dans l'app : quand on fait un geste (encaisser, noter une dépense...), l'app montre sa confirmation (la bulle verte « Encaissé ! » par exemple), et la notification du téléphone arrive en plus. Il faut configurer deux clés une seule fois (plus bas) et activer le bouton sur chaque téléphone du promoteur. **Menu > Notifications** sert à activer, tester et à régler le seuil de dépense.
 
 ## Ce qui prévient, et qui le reçoit
 
@@ -69,7 +66,7 @@ Sans ces clés, la carte Notifications le dit simplement et le reste fonctionne.
 - `./tests/lancer.sh` : détection et droits (blocs N1 à N6)
 - `TESTS="base-notifications" ./tests/lancer-base.sh` : tables, fonctions, droits et doublons sur PostgreSQL
 - `node tests/api-notifier.mjs` : la fonction `/api/notifier` (refus, droits, envoi, abonnements morts)
-- `./tests/lancer-ui.sh` : bandeau, point, liste, seuil, liens (`ui-notifications`)
+- `./tests/lancer-ui.sh` : aucun bandeau dans l'app, seuil, liens (`ui-notifications`)
 - Non testable ici : l'envoi réel jusqu'au téléphone. À vérifier sur un vrai téléphone après la mise en place.
 
 ## Plusieurs téléphones, un seul compte
@@ -82,8 +79,8 @@ Une requête envoyée sans compte connecté reçoit « permission denied for tab
 
 ## Qui reçoit une alerte
 
-Le promoteur, sur tous ses téléphones inscrits, et personne d'autre. Dans l'app aussi : le bandeau et l'écran « Notifications » (Menu) n'existent que pour le promoteur. Pour vérifier avec un seul téléphone (celui du promoteur) : faire un encaissement, puis regarder l'écran verrouillé. « Envoyer un test » passe aussi par le serveur.
+Le promoteur, sur tous ses téléphones inscrits, et personne d'autre. Dans l'app aussi : l'écran « Notifications » (Menu) n'existe que pour le promoteur. Pour vérifier avec un seul téléphone (celui du promoteur) : faire un encaissement, puis regarder l'écran verrouillé. « Envoyer un test » passe aussi par le serveur.
 
 ## Comment le message s'affiche sur le téléphone
 
-Sur iPhone, iOS ajoute lui-même la ligne « from BarPoint » entre le titre et le texte. On ne peut ni la déplacer, ni la traduire. Pour qu'elle se retrouve quand même tout en bas, chaque notification est UNE seule phrase, mise dans le titre (« Katia a payé 12 100 FCFA en espèces au caissier. »), et le texte reste vide. Si la phrase est longue, iOS passe à la ligne tout seul, et « from BarPoint » reste juste en dessous. Le bandeau dans l'app montre la même phrase. La phrase est fabriquée par `texteNotif` (écran et téléphone), et collée par `public/sw.js`.
+Sur iPhone, iOS ajoute lui-même la ligne « from BarPoint » entre le titre et le texte. On ne peut ni la déplacer, ni la traduire. Pour qu'elle se retrouve quand même tout en bas, chaque notification est UNE seule phrase, mise dans le titre (« Katia a payé 12 100 FCFA en espèces au caissier. »), et le texte reste vide. Si la phrase est longue, iOS passe à la ligne tout seul, et « from BarPoint » reste juste en dessous. La phrase est fabriquée par `texteNotif` (écran et téléphone), et collée par `public/sw.js`.
