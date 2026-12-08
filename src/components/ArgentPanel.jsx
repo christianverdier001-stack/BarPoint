@@ -43,7 +43,7 @@ export default function ArgentPanel({ serveurId }) {
             <Bouton variante="argent" brille className="mt-3" onClick={() => setRemise(true)}>A payé</Bouton>
           ) : (
             <div className="mt-3 flex min-h-11 items-center justify-center text-xl font-bold text-argent">
-              {s.vendu === 0 ? `${s.nom} n'a encore rien vendu` : `✓ ${s.nom} a payé`}
+              {s.aEncaisser > 0 ? `${s.nom} : ses clients n'ont pas encore payé ${fcfa(s.aEncaisser)}` : s.vendu === 0 ? `${s.nom} n'a encore rien pris` : `✓ ${s.nom} a payé`}
             </div>
           )}
           {s.remises.length > 0 && (

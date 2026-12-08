@@ -188,12 +188,14 @@ export default function PointDuSoir({ allerA }) {
 
       <h2 className="mb-2 mt-7 text-2xl font-bold tracking-tight">Qui doit te remettre ?</h2>
       <div className="flex flex-col gap-2 grille-pc">
-        {calc.lignesVente.map((l) =>
+        {/* un serveur qui n'a pris aucune commande n'apparaît pas */}
+        {calc.lignesVente.filter((l) => l.sorties > 0).map((l) =>
           l.doit > 0 ? (
             <Carte key={l.id} className="flex items-center gap-3 !rounded-2xl !p-3 pl-4">
               <div className="min-w-0 flex-1">
                 <div className="text-xl font-bold">{l.nom} doit te remettre</div>
                 <div className="chiffres text-[19px] font-bold leading-tight text-braise">{nombre(l.doit)} FCFA</div>
+                {l.aEncaisser > 0 && <div className="mt-0.5 text-base text-white/60">Et {nombre(l.aEncaisser)} FCFA pas encore payés par ses clients</div>}
               </div>
               <button onClick={() => setRemise(l.id)} className="btn-argent min-h-11 shrink-0 rounded-2xl px-5 text-xl font-bold active:scale-95">
                 A payé
@@ -201,8 +203,22 @@ export default function PointDuSoir({ allerA }) {
             </Carte>
           ) : (
             <Carte key={l.id} className="flex items-center gap-3 !rounded-2xl !p-4">
-              <span className="flex h-10 w-10 items-center justify-center rounded-full bg-argent/20 text-2xl font-bold text-argent">✓</span>
-              <div className="text-xl font-bold">{l.vendu === 0 ? `${l.nom} n'a encore rien vendu` : `${l.nom} a déjà payé`}</div>
+              {l.aEncaisser > 0 || l.impayes > 0 ? (
+                <>
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-braise/20 text-2xl font-bold text-braise">…</span>
+                  <div className="min-w-0">
+                    <div className="text-xl font-bold">{l.nom}</div>
+                    {l.aEncaisser > 0 && <div className="text-lg text-braise">Ses clients n'ont pas encore payé : {nombre(l.aEncaisser)} FCFA</div>}
+                    {l.impayes > 0 && <div className="text-lg text-[#ff7b7b]">Laissé impayé : {nombre(l.impayes)} FCFA</div>}
+                    {l.vendu > 0 && <div className="text-base text-white/55">Le reste est payé</div>}
+                  </div>
+                </>
+              ) : (
+                <>
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-argent/20 text-2xl font-bold text-argent">✓</span>
+                  <div className="text-xl font-bold">{l.nom} a déjà payé</div>
+                </>
+              )}
             </Carte>
           ),
         )}
