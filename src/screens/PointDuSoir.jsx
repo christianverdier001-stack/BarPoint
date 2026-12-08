@@ -19,7 +19,7 @@ function Bilan({ onFermer }) {
       <Braises densite={30} />
       <div className="relative z-10 flex flex-1 flex-col justify-center overflow-y-auto px-6 py-6 text-center">
         <div className="entre mx-auto mb-3 inline-flex items-center gap-2 rounded-full border border-argent/50 bg-argent/15 px-4 py-1.5 text-lg font-bold text-argent">
-          ✓ Soirée clôturée · {new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}
+          ✓ Journée clôturée · {new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}
         </div>
         <div className="entre text-xl font-bold uppercase tracking-[0.18em] text-white/70" style={{ animationDelay: '0.1s' }}>
           {voirB ? 'Bénéfice réel' : 'Total encaissé'}
@@ -75,7 +75,7 @@ export default function PointDuSoir({ allerA }) {
 
   return (
     <div className="flex-1 overflow-y-auto px-4 pb-6 pt-1 sans-barre">
-      <Titre eyebrow="Fin de soirée" sous="Chaque soir, tu sais combien on te doit.">Point du Soir - {dateJour}</Titre>
+      <Titre eyebrow="Fin de journée" sous="À chaque point, tu sais combien on te doit.">Le Point - {dateJour}</Titre>
 
       {etat.correction && (
         <div className="mb-4 rounded-2xl border border-braise/60 bg-braise/10 p-4">
@@ -86,7 +86,7 @@ export default function PointDuSoir({ allerA }) {
       )}
       {etat.cloture && (
         <button onClick={() => setBilan(true)} className="mb-4 flex min-h-11 w-full items-center justify-between rounded-2xl border border-argent/40 bg-argent/10 px-4 text-xl font-bold text-argent">
-          <span>✓ Soirée clôturée{soiree?.corrigee ? ' · corrigée après clôture' : ''}</span>
+          <span>✓ Journée clôturée{soiree?.corrigee ? ' · corrigée après clôture' : ''}</span>
           <span className="text-braise">Voir le bilan ›</span>
         </button>
       )}
@@ -208,10 +208,10 @@ export default function PointDuSoir({ allerA }) {
 
       <div className="mt-7">
         {!etat.cloture && (
-          <p className="mb-2 text-center text-lg text-white/60">À faire quand le dernier client est parti.</p>
+          <p className="mb-2 text-center text-lg text-white/60">À faire quand tu veux : fin de journée, fin d’équipe ou fermeture.</p>
         )}
         {etat.cloture && etat.reel && !etat.correction && (
-          <Bouton variante="neutre" className="mb-2" onClick={() => setCorriger(true)}>Corriger cette soirée</Bouton>
+          <Bouton variante="neutre" className="mb-2" onClick={() => setCorriger(true)}>Corriger cette journée</Bouton>
         )}
         {etat.cloture ? (
           <Bouton brille className="min-h-[50px] rounded-2xl text-2xl" onClick={() => dispatch({ type: 'NOUVELLE_JOURNEE', fond: calc.caisse.comptage?.compte ?? calc.caisse.attendu, jours: Object.fromEntries(Object.entries(calc.personnel).map(([id, p]) => [id, p.jours])) })}>
@@ -225,7 +225,7 @@ export default function PointDuSoir({ allerA }) {
       </div>
 
       {confirmer && (
-        <Feuille titre="Le dernier client est parti ?" onFermer={() => setConfirmer(false)}>
+        <Feuille titre="Faire le point maintenant ?" onFermer={() => setConfirmer(false)}>
           <div className="carte-argent !rounded-2xl p-4">
             <div className="text-lg text-white/80">{voirB ? 'Bénéfice réel du jour' : 'Total encaissé du jour'}</div>
             <div className="chiffres degrade-argent text-[24px] font-bold leading-tight">{fcfa(voirB ? calc.benefice : calc.totalVendu)}</div>
@@ -277,12 +277,12 @@ export default function PointDuSoir({ allerA }) {
       )}
 
       {etat.reel && (
-        <button onClick={() => allerA('historique')} className="mt-4 min-h-11 w-full rounded-xl text-lg font-semibold text-braise">Voir les soirées passées et les corrections ›</button>
+        <button onClick={() => allerA('historique')} className="mt-4 min-h-11 w-full rounded-xl text-lg font-semibold text-braise">Voir les journées passées et les corrections ›</button>
       )}
       {corriger && (
         <Motif
-          titre="Corriger cette soirée ?"
-          intro={<p className="text-lg text-white/70">La soirée est clôturée : elle ne bouge plus. Si tu as oublié une dépense ou qu'une remise est arrivée en retard, ouvre une correction. La version d'avant reste gardée, et le rapport sera marqué « corrigé après clôture ».</p>}
+          titre="Corriger cette journée ?"
+          intro={<p className="text-lg text-white/70">La journée est clôturée : elle ne bouge plus. Si tu as oublié une dépense ou qu'une remise est arrivée en retard, ouvre une correction. La version d'avant reste gardée, et le rapport sera marqué « corrigé après clôture ».</p>}
           choix={['Dépense oubliée', 'Remise reçue en retard', 'Erreur de saisie', 'Client qui a fini par payer']}
           bouton="Ouvrir la correction"
           ton="braise"

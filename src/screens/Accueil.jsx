@@ -53,7 +53,7 @@ export default function Accueil({ allerA }) {
   }
   if (etat.reel && etat.archive.length > 0 && rappelFichierDu(lireReglage().frequence, etat.derniereCopie, Date.now())) alertes.push({ ton: 'neutre', titre: 'Fais une copie de sauvegarde', detail: etat.derniereCopie ? `Ta dernière copie date de plus ${{ jour: 'd’un jour', semaine: 'd’une semaine', mois: 'd’un mois' }[lireReglage().frequence]}.` : 'Tu n’as pas encore de copie de tes données.', vers: ['sauvegarde'] })
   if (etat.reel && sauvegarde && sauvegarde.ok === false) alertes.unshift({ ton: 'alerte', titre: 'Le téléphone ne garde plus tes données', detail: 'Espace plein ou stockage refusé. Fais une copie de sauvegarde tout de suite.', vers: ['sauvegarde'] })
-  if (etat.correction) alertes.push({ ton: 'alerte', titre: 'Une correction de soirée est ouverte', detail: etat.correction.motif + ' : termine-la dans Point du Soir.', vers: ['point'] })
+  if (etat.correction) alertes.push({ ton: 'alerte', titre: 'Une correction de journée est ouverte', detail: etat.correction.motif + ' : termine-la dans Le Point.', vers: ['point'] })
   if (calc.ecartsStock.length) alertes.push({ ton: 'alerte', titre: `${calc.ecartsStock.length} écart${calc.ecartsStock.length > 1 ? 's' : ''} de stock à régler`, detail: 'Tu as compté autre chose que ce que l’app notait. À toi de décider.', vers: ['stock'] })
   if (calc.avoirTotal > 0) alertes.push({ ton: 'alerte', titre: `Tu dois ${fcfa(calc.avoirTotal)} en avoirs à des clients`, detail: 'Une vente sur ardoise a été annulée après un paiement partiel.', vers: ['ardoise'] })
   if (calc.ardoiseTotal > 0) alertes.push({ ton: 'braise', titre: `Les clients te doivent ${fcfa(calc.ardoiseTotal)}`, detail: 'Sur leur ardoise.', vers: ['ardoise'] })
@@ -72,9 +72,9 @@ export default function Accueil({ allerA }) {
           <h1 className="mt-0.5 truncate text-[26px] font-bold leading-tight tracking-tight">{salut()}</h1>
           {titre && <span data-testid="titre-connecte" className="mt-1 inline-block max-w-full truncate rounded-full border border-braise/40 bg-braise/10 px-3 py-0.5 text-base font-bold text-braise">{titre}</span>}
         </div>
-        <button onClick={() => allerA('point')} aria-label={etat.cloture ? 'Soirée clôturée, ouvrir le Point du Soir' : 'Soirée en cours, ouvrir le Point du Soir'} className={`cliquable mt-1 flex shrink-0 items-center gap-2 rounded-full border px-3 py-1.5 text-base font-semibold ${etat.cloture ? 'border-white/20 bg-white/5 text-white/70' : 'border-argent/40 bg-argent/10 text-argent'}`}>
+        <button onClick={() => allerA('point')} aria-label={etat.cloture ? 'Journée clôturée, ouvrir le Point' : 'Journée en cours, ouvrir le Point'} className={`cliquable mt-1 flex shrink-0 items-center gap-2 rounded-full border px-3 py-1.5 text-base font-semibold ${etat.cloture ? 'border-white/20 bg-white/5 text-white/70' : 'border-argent/40 bg-argent/10 text-argent'}`}>
           {!etat.cloture && <span className="respire h-2 w-2 rounded-full bg-argent" />}
-          {etat.cloture ? 'Soirée clôturée' : 'Soirée en cours'}
+          {etat.cloture ? 'Journée clôturée' : 'Journée en cours'}
         </button>
       </div>
 
@@ -104,15 +104,15 @@ export default function Accueil({ allerA }) {
       )}
 
       {/* La grosse carte : l'argent encaissé ce soir */}
-      <button onClick={() => allerA('caisse', 'tickets')} aria-label="Encaissé ce soir, voir tous les tickets" className="carte-braise cliquable group entre-doux relative block w-full overflow-hidden p-5 pb-6 text-left" style={{ animationDelay: '.04s' }}>
+      <button onClick={() => allerA('caisse', 'tickets')} aria-label="Encaissement de la journée, voir tous les tickets" className="carte-braise cliquable group entre-doux relative block w-full overflow-hidden p-5 pb-6 text-left" style={{ animationDelay: '.04s' }}>
         <span aria-hidden="true" className="pointer-events-none absolute -right-16 -top-20 h-56 w-56 rounded-full bg-argent/15 blur-3xl" />
         <div className="relative flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <div className="text-base font-semibold uppercase tracking-[0.16em] text-white/60">Encaissé ce soir</div>
+            <div className="text-base font-semibold uppercase tracking-[0.16em] text-white/60">Encaissement de la journée</div>
             <div className="chiffres degrade-argent mt-1 text-[38px] font-bold leading-[1.02]">{nombre(total)} <span className="text-2xl font-semibold">FCFA</span></div>
             {evolution !== null && (
               <span className={`mt-2 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-base font-bold ${evolution >= 0 ? 'bg-argent/15 text-argent' : 'bg-alerte/15 text-[#ff7b7b]'}`}>
-                {evolution >= 0 ? '▲' : '▼'} {Math.abs(evolution)} % <span className="font-medium text-white/55">vs dernière soirée</span>
+                {evolution >= 0 ? '▲' : '▼'} {Math.abs(evolution)} % <span className="font-medium text-white/55">vs dernière journée</span>
               </span>
             )}
           </div>
@@ -248,7 +248,7 @@ export default function Accueil({ allerA }) {
       </Section>
       </div>
       </div>
-      <Bouton variante="neutre" className="mt-4 text-braise lg:max-w-sm" onClick={() => allerA('point')}>Faire le point du soir</Bouton>
+      <Bouton variante="neutre" className="mt-4 text-braise lg:max-w-sm" onClick={() => allerA('point')}>Faire le point</Bouton>
     </div>
   )
 }

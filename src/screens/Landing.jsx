@@ -51,7 +51,7 @@ function Telephone() {
       <div className="flotte relative rounded-[34px] border border-white/15 bg-[#141416] p-2 shadow-[0_30px_80px_-20px_rgba(255,106,0,0.45)]">
         <div className="rounded-[26px] bg-[#0c0c0e] p-3">
           <div className="mx-auto mb-3 h-1 w-14 rounded-full bg-white/15" />
-          <div className="text-sm font-bold uppercase tracking-widest text-white/45">Ce soir</div>
+          <div className="text-sm font-bold uppercase tracking-widest text-white/45">Aujourd’hui</div>
           <div className="chiffres degrade-braise text-[27px] font-bold leading-none">{fcfa(total)}</div>
           <div className="mt-1 text-sm text-argent">Tout est encaissé</div>
           <div className="mt-3 flex h-14 items-end gap-1.5">
@@ -123,7 +123,7 @@ function MaquetteStock() {
 function MaquetteSoir() {
   return (
     <div className="carte-braise !p-4">
-      <div className="text-base font-bold uppercase tracking-widest text-white/60">Point du soir</div>
+      <div className="text-base font-bold uppercase tracking-widest text-white/60">Le Point</div>
       <div className="mt-2 flex justify-between text-xl"><span className="text-white/70">Ventes</span><span className="chiffres font-bold">184 500</span></div>
       <div className="flex justify-between text-xl"><span className="text-white/70">Glace, gaz, poisson</span><span className="chiffres font-bold text-[#ff7b7b]">- 9 000</span></div>
       <div className="flex justify-between text-xl"><span className="text-white/70">Achat des boissons</span><span className="chiffres font-bold text-[#ff7b7b]">- 112 000</span></div>
@@ -135,14 +135,14 @@ function MaquetteSoir() {
 
 const AUSSI = [
   ['Ardoise', 'Qui te doit quoi, et depuis quand.'],
-  ['Équipe', 'Tes serveurs, leurs droits, leur soirée.'],
+  ['Équipe', 'Tes serveurs, leurs droits, leur journée.'],
   ['Fournisseurs', 'Ce que tu commandes et ce que tu dois.'],
   ['Charges du mois', 'Loyer, électricité, internet : payé ou pas, même en plusieurs fois.'],
-  ['Promotions', 'Un prix de soirée, un lot, c\'est vite posé.'],
+  ['Promotions', 'Un prix du jour, un lot, c\'est vite posé.'],
   ['Rapports', 'Ta semaine, ton mois, tes meilleurs jours.'],
 ]
 
-const MOTS = ['Prises des serveurs', 'MTN MoMo', 'Moov Money', 'Celtiis Cash', 'Casiers et vides', 'Point du soir', 'Ardoise', 'Charges du mois', 'Vrai bénéfice', 'Sans internet']
+const MOTS = ['Prises des serveurs', 'MTN MoMo', 'Moov Money', 'Celtiis Cash', 'Casiers et vides', 'Le Point', 'Ardoise', 'Charges du mois', 'Vrai bénéfice', 'Sans internet']
 
 // sortie = la personne vient de se déconnecter : même page, mais sans la démo (son bar est resté sur le téléphone)
 export default function Landing({ allerA, onConnexion, sortie = false, onQuitter = () => {}, onSansCompte = null }) {
@@ -191,7 +191,7 @@ export default function Landing({ allerA, onConnexion, sortie = false, onQuitter
           )}
           <div className="entre"><Badge>Pour les bars du Bénin</Badge></div>
           <h1 className="entre mt-4 text-[27px] font-bold leading-[1.08] tracking-tight" style={{ animationDelay: '0.1s' }}>
-            Chaque soir, tu sais
+            Chaque jour, tu sais
             <br /><span className="degrade-braise">combien on te doit.</span>
           </h1>
           <p className="entre mx-auto mt-4 max-w-sm text-xl text-white/75" style={{ animationDelay: '0.2s' }}>
@@ -226,7 +226,7 @@ export default function Landing({ allerA, onConnexion, sortie = false, onQuitter
             </Revele>
             <Revele delai={0.15} className="carte-braise !p-4">
               <div className="mb-2 text-base font-bold uppercase tracking-widest text-braise">Avec BarPoint</div>
-              {['Chaque prise est notée, avec le nom du serveur', 'À la fermeture, tu vois ce que chacun doit te remettre', 'Les casiers et les vides sont comptés', 'Tu connais ton vrai bénéfice du soir'].map((t) => (
+              {['Chaque prise est notée, avec le nom du serveur', 'À la fermeture, tu vois ce que chacun doit te remettre', 'Les casiers et les vides sont comptés', 'Tu connais ton vrai bénéfice du jour'].map((t) => (
                 <div key={t} className="flex gap-2 py-1 text-xl"><span className="font-bold text-argent" aria-hidden="true">✓</span><span>{t}</span></div>
               ))}
             </Revele>
@@ -236,7 +236,7 @@ export default function Landing({ allerA, onConnexion, sortie = false, onQuitter
         {/* 4. ce que l'app fait, bloc par bloc */}
         <section className="mt-16">
           <Revele><h2 className="mb-8 text-center text-[21px] font-bold leading-tight tracking-tight">Ce que BarPoint fait <span className="degrade-argent">pour de vrai</span></h2></Revele>
-          <Numero n="1" titre="Tu notes ce que chaque serveur prend" texte="Un serveur vient chercher des boissons : tu notes en deux touches. Le soir, tu sais ce qu'il te doit.">
+          <Numero n="1" titre="Tu notes ce que chaque serveur prend" texte="Un serveur vient chercher des boissons : tu notes en deux touches. Tu sais à tout moment ce qu'il te doit.">
             <MaquettePrises />
           </Numero>
           <Numero n="2" titre="L'argent reçu, en espèces ou en MoMo" texte="MTN MoMo, Moov Money, Celtiis Cash. Un paiement Mobile Money reste « à vérifier » tant que tu n'as pas confirmé le SMS.">
@@ -245,7 +245,7 @@ export default function Landing({ allerA, onConnexion, sortie = false, onQuitter
           <Numero n="3" titre="Le stock, sans le compter à la main" texte="Tes casiers, tes vides à rendre, ce qui va manquer. L'app te prévient avant la rupture.">
             <MaquetteStock />
           </Numero>
-          <Numero n="4" titre="Le point du soir et ton vrai bénéfice" texte="Les ventes, moins la glace, le gaz, le poisson et ce que tu as acheté. Ce qui reste est à toi.">
+          <Numero n="4" titre="Le point et ton vrai bénéfice" texte="Les ventes, moins la glace, le gaz, le poisson et ce que tu as acheté. Ce qui reste est à toi.">
             <MaquetteSoir />
           </Numero>
         </section>
@@ -288,7 +288,7 @@ export default function Landing({ allerA, onConnexion, sortie = false, onQuitter
             {[
               ['Crée ton bar', 'Le nom du bar, une adresse e-mail, un mot de passe.'],
               ['Ajoute ton équipe et ta carte', 'Tes serveurs, tes boissons, tes prix.'],
-              ['Ouvre ta première soirée', 'Tu notes. Le soir, tu fais le point.'],
+              ['Ouvre ta première journée', 'Tu notes. Quand tu veux, tu fais le point.'],
             ].map(([t, d], i) => (
               <Revele as="li" key={t} delai={i * 0.12} className="carte flex items-center gap-4 !p-4">
                 <span className="chiffres degrade-braise text-[30px] font-bold leading-none">{i + 1}</span>
@@ -300,7 +300,7 @@ export default function Landing({ allerA, onConnexion, sortie = false, onQuitter
 
         {/* 8. dernier appel */}
         <Revele className="carte-braise mt-14 !p-5 text-center">
-          <h2 className="text-[21px] font-bold leading-tight tracking-tight">Ce soir, sache combien on te doit.</h2>
+          <h2 className="text-[21px] font-bold leading-tight tracking-tight">Aujourd’hui, sache combien on te doit.</h2>
           <p className="mt-2 text-xl text-white/75">Regarde d'abord la démo, avec de fausses données. Ou crée ton bar tout de suite.</p>
           <div className="mt-5 flex flex-col gap-3">
             {portes(false)}

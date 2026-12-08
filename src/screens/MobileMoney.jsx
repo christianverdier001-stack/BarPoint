@@ -18,12 +18,12 @@ export default function MobileMoney({ allerA, retour }) {
 
   return (
     <div className="flex-1 overflow-y-auto px-4 pb-6 pt-1 sans-barre col-etroite">
-      <Retour onClick={() => allerA(retour || 'menu')} label={retour === 'point' ? 'Point du Soir' : retour === 'accueil' ? 'Accueil' : 'Menu'} />
+      <Retour onClick={() => allerA(retour || 'menu')} label={retour === 'point' ? 'Le Point' : retour === 'accueil' ? 'Accueil' : 'Menu'} />
       <h1 className="entre-doux text-[26px] font-bold leading-tight tracking-tight">Mobile Money</h1>
       <p className="mb-3 mt-2 text-lg text-white/65">Vérifie que l'argent déclaré par les serveurs est bien arrivé sur ton téléphone.</p>
 
       <div className="carte-braise p-4">
-        <div className="text-lg text-white/70">Déclaré ce soir</div>
+        <div className="text-lg text-white/70">Déclaré dans la journée</div>
         <div className="chiffres degrade-argent text-[30px] font-bold leading-tight">{fcfa(m.declare)}</div>
         <div className="mt-2 flex h-2 overflow-hidden rounded-full bg-white/10" aria-hidden="true">
           <div className="bg-argent" style={{ width: `${(m.verifie / total) * 100}%` }} />
@@ -39,7 +39,7 @@ export default function MobileMoney({ allerA, retour }) {
       </div>
 
       <h2 className="mb-1 mt-5 text-2xl font-bold tracking-tight">Ton solde sur chaque compte</h2>
-      <p className="mb-2 text-lg text-white/60">Ouvre ton compte MoMo, additionne ce que tu as reçu ce soir, et écris le total.</p>
+      <p className="mb-2 text-lg text-white/60">Ouvre ton compte MoMo, additionne ce que tu as reçu dans la journée, et écris le total.</p>
       <div className="flex flex-col gap-2">
         {OPS.map((op) => {
           const o = m.parOp[op]

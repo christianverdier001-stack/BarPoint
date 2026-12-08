@@ -3,7 +3,7 @@ import { useStore } from '../store.jsx'
 import { Retour, Segment, Carte } from '../components/ui.jsx'
 import { fcfa, nombre } from '../utils'
 
-// Les soirées clôturées, gardées en entier, et le journal de tout ce qui a été annulé ou corrigé.
+// Les journées clôturées, gardées en entier, et le journal de tout ce qui a été annulé ou corrigé.
 // Rien ici ne se modifie : c'est la mémoire du bar.
 const GENRE = { annulation: ['Annulé', 'text-[#ff7b7b]'], correction: ['Corrigé', 'text-braise'], decision: ['Décision', 'text-argent'] }
 
@@ -113,14 +113,14 @@ export default function Historique({ allerA }) {
   return (
     <div className="flex-1 overflow-y-auto px-4 pb-6 pt-1 sans-barre">
       <Retour onClick={() => allerA('menu')} label="Menu" />
-      <h1 className="entre-doux text-[26px] font-bold leading-tight tracking-tight">Soirées passées</h1>
-      <p className="mb-3 mt-2 text-lg text-white/65">Chaque soirée clôturée est gardée en entier. Ce qui est annulé ou corrigé reste écrit, avec la raison.</p>
-      <Segment options={[['soirees', 'Soirées', etat.soirees.length], ['journal', 'Annulations et corrections', etat.traces.length]]} valeur={vue} onChange={setVue} />
+      <h1 className="entre-doux text-[26px] font-bold leading-tight tracking-tight">Journées passées</h1>
+      <p className="mb-3 mt-2 text-lg text-white/65">Chaque journée clôturée est gardée en entier. Ce qui est annulé ou corrigé reste écrit, avec la raison.</p>
+      <Segment options={[['soirees', 'Journées', etat.soirees.length], ['journal', 'Annulations et corrections', etat.traces.length]]} valeur={vue} onChange={setVue} />
       {vue === 'soirees' && (
         <div className="flex flex-col gap-2 grille-pc">
-          {soirees.length === 0 && <p className="carte p-4 text-xl text-white/55">Aucune soirée gardée pour le moment. La première apparaît quand tu clôtures dans Point du Soir.</p>}
+          {soirees.length === 0 && <p className="carte p-4 text-xl text-white/55">Aucune journée gardée pour le moment. La première apparaît quand tu clôtures dans Le Point.</p>}
           {soirees.map((s) => <Soiree key={s.id} s={s} />)}
-          {etat.archive.some((x) => x.ancienne) && <p className="rounded-xl bg-white/5 p-3 text-base text-white/60">Les soirées d'avant cette version n'ont que leurs totaux, dans les Rapports.</p>}
+          {etat.archive.some((x) => x.ancienne) && <p className="rounded-xl bg-white/5 p-3 text-base text-white/60">Les journées d'avant cette version n'ont que leurs totaux, dans les Rapports.</p>}
         </div>
       )}
       {vue === 'journal' && <Journal />}

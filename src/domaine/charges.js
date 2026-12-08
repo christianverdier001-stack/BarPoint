@@ -1,4 +1,4 @@
-// Les charges du mois (loyer, électricité, eau, internet...) : des dépenses qui reviennent chaque MOIS, à part des dépenses du soir.
+// Les charges du mois (loyer, électricité, eau, internet...) : des dépenses qui reviennent chaque MOIS, à part des dépenses du jour.
 // Pur : aucune dépendance. Un mois s'écrit « 2026-12 ». Les dates sont celles de l'appareil.
 export const SUGGESTIONS_CHARGES = ['Loyer', 'Électricité', 'Eau', 'Internet', 'Canal+']
 // Celles dont la facture change chaque mois : proposées en « variable » d'office (les autres sont « fixes »)

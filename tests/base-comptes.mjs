@@ -96,7 +96,7 @@ let codeC
   T('U4b', 'Le caissier ne reçoit AUCUNE ligne secrète (salaires, dépenses, charges, tiroir)', 'aucune', vu.filter((t) => secrets.includes(t)).join(',') || 'aucune', !vu.some((t) => secrets.includes(t)))
   T('U4c', '… mais reçoit le reste (prises, ardoise, clôtures) pour que son écran soit juste', 'PRISE et ARDOISE_DETTE présents', vu.join(','), vu.includes('PRISE') && vu.includes('ARDOISE_DETTE') && vu.includes('CLOTURER'))
   const etat = await req(C, 'select cloture from public.etat_soiree where etablissement_id = $1', [bar])
-  T('U4d', 'Il lit l\'état de la soirée de SON bar seulement', '1 ligne', `${etat.rows?.length}`, etat.rows?.length === 1)
+  T('U4d', 'Il lit l\'état de la journée de SON bar seulement', '1 ligne', `${etat.rows?.length}`, etat.rows?.length === 1)
   const autreBar = await req(C, 'select count(*) n from public.operation where etablissement_id = $1', [barX])
   T('U4e', 'Il ne lit rien d\'un autre bar', '0', autreBar.rows?.[0].n, autreBar.rows?.[0].n === '0')
   const comptes = await req(C, 'select * from public.liste_comptes($1)', [bar])

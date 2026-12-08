@@ -27,7 +27,7 @@ export default function PrisesPanel({ serveurId, allerA }) {
         </Bouton>
       )}
 
-      <h3 className="mb-2 mt-5 text-xl font-bold">Ce que {s.nom} a pris ce soir</h3>
+      <h3 className="mb-2 mt-5 text-xl font-bold">Ce que {s.nom} a pris dans la journée</h3>
       {prises.length === 0 ? (
         <p className="text-lg text-white/55">{s.nom} n'est encore venu rien prendre.</p>
       ) : (

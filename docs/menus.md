@@ -4,11 +4,11 @@ Un bouton de menu = un écran, et un écran n'a qu'un seul bouton de menu. Les r
 (une alerte de l'accueil, un lien « Voir les charges ») ne sont pas des entrées de menu : ils restent.
 
 ## Les 5 onglets (barre du bas sur téléphone, menu de gauche sur ordinateur)
-Accueil, Caisse, Équipe, Stock, Point du Soir.
+Accueil, Caisse, Équipe, Stock, Le Point.
 
 ## Menu : gérer le bar au quotidien
 Notifications (première ligne, avec le nombre de non lues), Ardoise, Personnel, Fournisseurs, Mobile Money, Caisse du gérant, Dépenses du jour, Charges du mois (avec les imprévus),
-Carte, prix et stocks, Promotions, Rapports, Soirées passées (vrai bar seulement), Paramètres.
+Carte, prix et stocks, Promotions, Rapports, Journées passées (vrai bar seulement), Paramètres.
 
 Sur ordinateur, **Rapports** et **Paramètres** ont leur bouton dans le menu de gauche : la page Menu ne les répète pas.
 
@@ -54,7 +54,7 @@ Seul le promoteur (celui qui a créé le bar en ligne) voit la carte « Comptes 
 - « + Nouveau compte » : nom, rôle (Gérant, Caissier, Autre), e-mail et téléphone facultatifs, « Personnaliser les droits d'accès » (cases à cocher). « Créer l'invitation » donne un code de 12 caractères, valable 7 jours, qui ne sert qu'une fois. On l'envoie par WhatsApp (lien prêt) ou on copie le message.
 - La personne ouvre l'app, « Se connecter », « J'ai un code d'invitation », écrit le code, son e-mail et son mot de passe, « Rejoindre le bar ». Elle n'a jamais accès à plus que ce que le promoteur a coché.
 - Toucher un compte : changer le rôle et les droits, « Suspendre l'accès » (plus rien ne se lit ni ne s'écrit, rien n'est effacé) ou « Rétablir l'accès ». Une invitation en attente peut être renvoyée ou annulée.
-- Droits normaux : Caisse, Équipe, Stock, Ardoise, Mobile Money, Point du soir, Carte et promotions, Paramètres.
+- Droits normaux : Caisse, Équipe, Stock, Ardoise, Mobile Money, Le Point, Carte et promotions, Paramètres.
 - Droits sensibles (jamais donnés par défaut sauf au Gérant pour certains) : Bénéfice, rapports et dépenses ; Caisse du gérant (tiroir) ; Fournisseurs ; Personnel et salaires ; Charges du mois. Sans le droit, l'écran est caché, la base refuse l'écriture, et les lignes du journal correspondantes ne sont pas envoyées à ce compte.
 - Limite connue : les détails d'un produit (par exemple le prix d'achat) voyagent avec l'événement « produit modifié », qui lui n'est pas filtré. Ils sont masqués à l'écran mais pas protégés au niveau de la base.
 - L'e-mail d'invitation automatique n'existe pas encore : il faudrait une fonction Supabase déployée. Pour l'instant, c'est le code par WhatsApp.
@@ -70,3 +70,7 @@ Dans l'app en ligne, un bar a toujours un compte. « Créer mon bar » (page d'a
 Après « Se déconnecter » d'un bar en ligne, il n'y a plus de porte « Ouvrir mon bar sans me connecter » : il faut se connecter. La copie reste sur le téléphone, les actions pas encore envoyées partent à la reconnexion.
 Seul un ancien bar gardé sur le téléphone sans compte garde sa porte « Ouvrir mon bar sans me connecter » (pour ne pas enfermer ses données).
 La démo n'est proposée qu'à quelqu'un qui n'a pas encore de bar. Pour tester sans compte, la version de l'app construite sans Supabase (les variables VITE_SUPABASE_URL et VITE_SUPABASE_KEY vides) garde l'ancien mode hors ligne.
+
+## La journée, sans heure imposée
+
+Il n'y a pas de coupure automatique : un bar du soir, un bar de jour ou un bar ouvert 24 h sur 24 avec des équipes qui se relaient travaillent de la même façon. La personne qui a le droit « Le Point » (promoteur, gérant, caissier) fait le point **quand elle veut** (« Clôturer la journée »), puis démarre une nouvelle journée **quand elle veut** (« Nouvelle journée »). La journée s'ouvre toute seule au premier geste qui compte (une vente, une dépense, un mouvement d'argent) et porte la date de ce jour d'ouverture. L'app ne clôture jamais rien à la place de quelqu'un. (Les anciennes clôtures automatiques « à 6 h » déjà gardées restent lisibles dans « Journées passées ».)

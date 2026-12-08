@@ -9,7 +9,7 @@
 //     gardé dans une file, puis envoyé à la base dans l'ordre. L'état affiché est recalé sur la base à l'ouverture,
 //     au retour du réseau, au retour sur l'app et après un refus.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
-import { calculer, maintenant, etatDepart, nouvelId, coupureDue, detecter, peutRecevoir, ajouterNotifs, SEUIL_DEPENSE_DEFAUT } from './domaine/index.js'
+import { calculer, maintenant, etatDepart, nouvelId, detecter, peutRecevoir, ajouterNotifs, SEUIL_DEPENSE_DEFAUT } from './domaine/index.js'
 import { depot } from './donnees/depot.js'
 import { client } from './donnees/clientSupabase.js'
 import { creerNuage, lireConfig, ecrireConfig, avecEcran } from './donnees/nuage.js'
@@ -48,7 +48,7 @@ export function useDroits() {
 
 // Ces gestes remplaceraient tout l'état du téléphone : sans sens pour un bar qui vit dans la base.
 const INTERDITS_NUAGE = new Set(['COMMENCER_REEL', 'REMETTRE_DEMO', 'RESTAURER'])
-// Une soirée ne se clôture / ne recommence pas tant que des lignes n'ont pas atteint la base (F7)
+// Une journée ne se clôture / ne recommence pas tant que des lignes n'ont pas atteint la base (F7)
 const BARRES_PAR_LA_FILE = new Set(['CLOTURER', 'NOUVELLE_JOURNEE'])
 const SYNC_VIDE = { nbEnAttente: 0, enCours: false, horsLigne: false, connexionRequise: false, stockageOk: true, refus: [], derniere: null, essais: 0 }
 
@@ -108,7 +108,6 @@ export function StoreProvider({ children }) {
       N.ecrireCopie(e)
       if (r.acces) { setAcces(r.acces); N.ecrireAcces(r.acces) }
       setLecture({ phase: 'a_jour', erreur: null, le: Date.now() })
-      setTimeout(() => { const c = coupureDue(ref.current, Date.now()); if (c) dispatchRef.current(c) }, 0)
     } else {
       const bloque = /bar_introuvable|lecture_reservee_au_gerant/.test(r.erreur)
       setLecture((x) => ({ phase: bloque ? 'refuse' : x.phase === 'demarrage' ? 'copie' : x.phase === 'a_jour' ? 'copie' : x.phase, erreur: r.erreur, le: x.le }))
@@ -166,15 +165,11 @@ export function StoreProvider({ children }) {
       setSauvegarde((x) => ({ ...x, ok: false }))
     }
   }, [N])
-  // D14 : la coupure à 6 h. Vérifiée au démarrage, toutes les 30 s, et quand l'app redevient visible.
-  const couper = useCallback(() => { const c = coupureDue(ref.current, Date.now()); if (c) dispatchRef.current(c) }, [])
+  // Un battement toutes les 30 s : fait vivre les écrans qui montrent l'heure (aucune clôture automatique).
   useEffect(() => {
-    couper()
-    const t = setInterval(() => { setTick((x) => x + 1); couper() }, 30000)
-    const visible = () => { if (document.visibilityState === 'visible') couper() }
-    document.addEventListener('visibilitychange', visible)
-    return () => { clearInterval(t); document.removeEventListener('visibilitychange', visible) }
-  }, [couper])
+    const t = setInterval(() => setTick((x) => x + 1), 30000)
+    return () => clearInterval(t)
+  }, [])
 
   // Copie automatique du téléphone (bar local seulement : un bar en ligne est déjà gardé par le serveur).
   // Vérifiée à l'ouverture, toutes les minutes et au retour sur l'app ; elle ne fait rien tant que ce n'est pas l'heure.
@@ -196,8 +191,6 @@ export function StoreProvider({ children }) {
       try { navigator.vibrate?.(25) } catch { /* rien */ }
     }
     let geste = a.opId && a.le ? a : { ...a, opId: a.opId || nouvelId(), le: a.le || Date.now() }
-    // D14 : si la 6 h de coupure est passée, la soirée est d'abord clôturée (datée de 6 h), puis le geste arrive dans une soirée close
-    if (geste.type !== 'CLOTURER') { const c = coupureDue(ref.current, geste.le); if (c) dispatchRef.current(c) }
     let accepte = true // rendu à l'écran : false = le geste n'a pas été fait (il voit alors un message à la place)
     if (N && INTERDITS_NUAGE.has(geste.type)) {
       geste = { type: 'TOAST', texte: 'Ce bar est synchronisé : cette action n’existe pas ici.', ton: 'erreur' }; accepte = false

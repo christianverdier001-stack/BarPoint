@@ -185,7 +185,7 @@ export function annulerCaisseLiee(etat, a, caisseId, motif, depuis) {
 
 // ---------- Les postes du personnel ----------
 // Un bar n'a pas que des serveurs : caissiers, vigiles, agents d'entretien... Tous ont un salaire, des avances et des jours de présence.
-// Seuls les serveurs (et serveuses) prennent des commandes, encaissent et remettent de l'argent : eux seuls apparaissent en Caisse, Équipe et Point du Soir.
+// Seuls les serveurs (et serveuses) prennent des commandes, encaissent et remettent de l'argent : eux seuls apparaissent en Caisse, Équipe et Le Point.
 export const POSTES = [
   ['serveur', 'Serveur'], ['serveuse', 'Serveuse'],
   ['caissier', 'Caissier'], ['caissiere', 'Caissière'],

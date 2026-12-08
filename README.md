@@ -1,6 +1,6 @@
 # BarPoint (maquette)
 
-Application pour les bars du Bénin : prises de commande, encaissements (espèces, MTN MoMo, Moov Money, Celtiis Cash), stock, ardoise, caisse du gérant, clôture de soirée. En français, en FCFA.
+Application pour les bars du Bénin : prises de commande, encaissements (espèces, MTN MoMo, Moov Money, Celtiis Cash), stock, ardoise, caisse du gérant, clôture de journée. En français, en FCFA.
 
 **État honnête :** par défaut, l'application marche entièrement dans le téléphone (démo qui n'écrit rien + « vrai bar » gardé dans le navigateur). Construite avec `VITE_SUPABASE_URL` et `VITE_SUPABASE_KEY`, elle propose en plus un compte et un bar en ligne pour le **gérant seul** (file d'attente, reprise après coupure, relecture depuis la base), testé sur le vrai projet Supabase avec un navigateur émulé, **pas sur un vrai Android**. Les serveurs n'ont pas de compte (décision D1 : ce sont des fiches). La soirée se clôture seule à 6 h si on l'oublie (D14). L'app est installable sur téléphone et s'ouvre sans réseau. Détail : `docs/phase3-rapport.md`. **Pour mettre en ligne : `docs/mise-en-service.md`.**
 

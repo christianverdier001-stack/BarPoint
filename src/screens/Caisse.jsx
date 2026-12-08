@@ -44,7 +44,7 @@ export default function Caisse({ initial, allerA }) {
         {vue === 'prise' && (<>
         {etat.cloture && (
           <div className="mt-3 rounded-2xl border border-argent/40 bg-argent/10 p-4 text-lg font-bold text-argent">
-            ✓ La soirée est clôturée. Va dans Point du Soir pour en lancer une nouvelle.
+            ✓ La journée est clôturée. Va dans Le Point pour en lancer une nouvelle.
           </div>
         )}
 

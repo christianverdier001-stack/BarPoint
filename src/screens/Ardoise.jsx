@@ -91,7 +91,7 @@ function DetteSheet({ client, onFermer }) {
       <p className="mb-3 text-lg text-white/70">Pour des boissons prises avant, ou en dehors de l'app. Les prises faites avec l'app s'ajoutent toutes seules quand tu choisis « Sur l'ardoise » en encaissant.</p>
       <Montant id="ar-dette" label="Combien il doit en plus ?" valeur={v} set={setV} autoFocus />
       <label htmlFor="ar-note" className="mb-1 mt-3 block text-lg font-semibold text-white/75">Pourquoi ? (facultatif)</label>
-      <input id="ar-note" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Ex : Soirée du samedi" autoComplete="off" className="h-12 w-full rounded-xl border-2 border-white/15 bg-white/5 px-3 text-xl font-bold text-white placeholder:text-white/30" />
+      <input id="ar-note" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Ex : Boissons du samedi" autoComplete="off" className="h-12 w-full rounded-xl border-2 border-white/15 bg-white/5 px-3 text-xl font-bold text-white placeholder:text-white/30" />
       <Bouton brille={num(v) > 0} className={`mt-4 ${num(v) > 0 ? '' : '!bg-none !bg-white/10 !text-white/45 !shadow-none'}`} onClick={() => { dispatch({ type: 'ARDOISE_DETTE', clientId: client.id, montant: num(v), note, heure: heureMaintenant() }); if (num(v) > 0) onFermer() }}>Ajouter {fcfa(num(v))}</Bouton>
       <Bouton variante="fantome" className="mt-2" onClick={onFermer}>Annuler</Bouton>
     </Feuille>

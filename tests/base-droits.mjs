@@ -64,7 +64,7 @@ await ajouterMembre(S, barA, 'serveur')
   T('F2c', 'Le client ne peut pas choisir l’auteur (cree_par) ni le numéro d’ordre (seq)', 'les 2 refusés (droit de colonne)', `${code(usurpe)} | ${code(seq)}`, !!usurpe.error && !!seq.error)
   const maj = await req(A, 'update public.etat_soiree set cloture = true where etablissement_id = $1', [barA])
   const maj2 = await req(A, "update public.adhesion set role = 'gerant' where utilisateur = $1", [S])
-  T('F2d', 'Le gérant ne peut pas bricoler l’état de la soirée ni les rôles directement', 'refusés', `${code(maj)} | ${code(maj2)}`, !!maj.error && !!maj2.error)
+  T('F2d', 'Le gérant ne peut pas bricoler l’état de la journée ni les rôles directement', 'refusés', `${code(maj)} | ${code(maj2)}`, !!maj.error && !!maj2.error)
   const ecritC = await req(A, "insert into public.operation (id, etablissement_id, type, charge, saisi_le) values ($1, $2, 'AJOUTER_SERVEUR', '[]', now())", [randomUUID(), barA])
   T('F2e', 'Le contenu d’une opération doit être un objet (pas une liste ou un texte)', 'refusé (contrainte)', code(ecritC), !!ecritC.error)
 }
@@ -83,23 +83,23 @@ await ajouterMembre(S, barA, 'serveur')
   T('F10', 'La même opération arrive en même temps de 8 téléphones', '1 seule en base, les 7 autres voient « deja_enregistree »', `acceptées=${acceptees} doublons=${doublons} autres=${8 - acceptees - doublons} lignes=${n2}`, acceptees === 1 && doublons === 7 && n2 === 1)
 }
 
-// ---------- F8 : une soirée clôturée ne bouge plus (sauf correction ouverte par le gérant) ----------
+// ---------- F8 : une journée clôturée ne bouge plus (sauf correction ouverte par le gérant) ----------
 {
   const bar = await creerBar(A, 'Bar F8')
   const ok = async (t, c) => code(await envoyer(A, bar, t, c))
   const pasOk = async (t, c, attendu = 'soiree_cloturee') => { const r = await envoyer(A, bar, t, c); return r.error?.message === attendu ? attendu : code(r) }
   await ok('AJOUTER_SERVEUR', { nom: 'Jean' })
   const avantCloture = [await ok('PRISE', { panier: { beninoise: 1 } }), await ok('AJOUTER_DEPENSE', { label: 'Glace', montant: 1000 })]
-  T('F8a', 'Soirée ouverte : prises et dépenses acceptées', '2 acceptés', avantCloture.join(' | '), avantCloture.every((x) => x === 'accepté'))
+  T('F8a', 'Journée ouverte : prises et dépenses acceptées', '2 acceptés', avantCloture.join(' | '), avantCloture.every((x) => x === 'accepté'))
   const c1 = await ok('CLOTURER', {})
   const c2 = await envoyer(A, bar, 'CLOTURER', {})
   T('F8b', 'Clôturer, puis clôturer encore', '1re acceptée, 2e « deja_cloturee »', `${c1} | ${code(c2)}`, c1 === 'accepté' && c2.error?.message === 'deja_cloturee')
   const refus = { PRISE: await pasOk('PRISE', { panier: { beninoise: 1 } }), ENCAISSER_COMMANDE: await pasOk('ENCAISSER_COMMANDE', {}), AJOUTER_DEPENSE: await pasOk('AJOUTER_DEPENSE', {}), CAISSE_MOUVEMENT: await pasOk('CAISSE_MOUVEMENT', {}), ANNULER_VENTE: await pasOk('ANNULER_VENTE', {}), ARDOISE_PAYER: await pasOk('ARDOISE_PAYER', {}), REMISE: await pasOk('REMISE', {}), PERSONNEL_MVT_tiroir: await pasOk('PERSONNEL_MVT', { source: 'tiroir' }), FACTURE_PAYER_tiroir: await pasOk('FACTURE_PAYER', { source: 'tiroir' }), COMMANDE_RECUE_tiroir: await pasOk('COMMANDE_RECUE', { paiement: 'tiroir' }), AVOIR_rembourse: await pasOk('ARDOISE_AVOIR_SOLDER', { mode: 'rembourse' }) }
-  T('F8c', 'Écriture dans une soirée clôturée', 'chacune refusée « soiree_cloturee » (dont les gestes qui touchent le tiroir)', Object.entries(refus).map(([k, v]) => `${k}:${v}`).join(' '), Object.values(refus).every((v) => v === 'soiree_cloturee'))
+  T('F8c', 'Écriture dans une journée clôturée', 'chacune refusée « soiree_cloturee » (dont les gestes qui touchent le tiroir)', Object.entries(refus).map(([k, v]) => `${k}:${v}`).join(' '), Object.values(refus).every((v) => v === 'soiree_cloturee'))
   const libres = [await ok('PERSONNEL_MVT', { source: 'autre' }), await ok('PRODUIT_SAUVER', {}), await ok('NOM_BAR', {}), await ok('STOCK_COMPTER', {}), await ok('AJOUTER_CASIERS', {})]
-  T('F8d', 'Ce qui ne touche pas à la soirée reste possible (réglages, stock, avance hors tiroir)', 'acceptés', libres.join(' | '), libres.every((x) => x === 'accepté'))
+  T('F8d', 'Ce qui ne touche pas à la journée reste possible (réglages, stock, avance hors tiroir)', 'acceptés', libres.join(' | '), libres.every((x) => x === 'accepté'))
   const sansCloture = await envoyer(A, await creerBar(A, 'Bar F8 bis'), 'CORRECTION_OUVRIR', { motif: 'x' })
-  T('F8e', 'Ouvrir une correction sur une soirée pas clôturée', 'refusé « correction_impossible »', code(sansCloture), sansCloture.error?.message === 'correction_impossible')
+  T('F8e', 'Ouvrir une correction sur une journée pas clôturée', 'refusé « correction_impossible »', code(sansCloture), sansCloture.error?.message === 'correction_impossible')
   const o = await ok('CORRECTION_OUVRIR', { motif: 'Dépense oubliée' })
   const dansCorrection = [await ok('AJOUTER_DEPENSE', { label: 'Oubli', montant: 500 }), await ok('ANNULER_VENTE', {}), await ok('PERSONNEL_MVT', { source: 'tiroir' })]
   const priseEnCorrection = await pasOk('PRISE', { panier: { beninoise: 1 } })
@@ -107,7 +107,7 @@ await ajouterMembre(S, barA, 'serveur')
   const f = await ok('CORRECTION_FERMER', {})
   const apresFermeture = await pasOk('AJOUTER_DEPENSE', {})
   const fermerEncore = await envoyer(A, bar, 'CORRECTION_FERMER', {})
-  T('F8g', 'Correction terminée : la soirée est de nouveau figée', 'fermée ; dépense refusée ; fermer encore refusé', `${f} ; ${apresFermeture} ; ${code(fermerEncore)}`, f === 'accepté' && apresFermeture === 'soiree_cloturee' && fermerEncore.error?.message === 'pas_de_correction')
+  T('F8g', 'Correction terminée : la journée est de nouveau figée', 'fermée ; dépense refusée ; fermer encore refusé', `${f} ; ${apresFermeture} ; ${code(fermerEncore)}`, f === 'accepté' && apresFermeture === 'soiree_cloturee' && fermerEncore.error?.message === 'pas_de_correction')
   const nj = await ok('NOUVELLE_JOURNEE', {})
   const priseNouvelle = await ok('PRISE', { panier: { beninoise: 1 } })
   T('F8h', 'Nouvelle journée : tout repart', 'acceptés', `${nj} | ${priseNouvelle}`, nj === 'accepté' && priseNouvelle === 'accepté')

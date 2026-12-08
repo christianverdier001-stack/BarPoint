@@ -6,7 +6,7 @@
 //   - l'ordre est respecté (un seul envoi à la fois) ;
 //   - pas de réponse de la base (réseau coupé) : l'opération reste en tête, on réessaie plus tard (2 s, 4 s, 8 s... jusqu'à 60 s) ;
 //   - la même opération peut être renvoyée autant de fois qu'il faut : la base la reconnaît (même identifiant), jamais de doublon ;
-//   - la base REFUSE (droit, soirée clôturée...) : l'opération sort de la file, le refus est gardé et montré, la suite continue ;
+//   - la base REFUSE (droit, journée clôturée...) : l'opération sort de la file, le refus est gardé et montré, la suite continue ;
 //   - la connexion a expiré : rien n'est jeté, on attend que la personne se reconnecte.
 //
 // Ce qu'elle ne garantit pas : qu'une opération refusée soit rejouée (elle est perdue, avec la raison affichée) ;
@@ -110,7 +110,7 @@ export function creerSynchro({ envoyer, stockage, cle, surChangement = () => {},
     },
     // À appeler quand le réseau revient, quand la page redevient visible, ou après une reconnexion.
     reprendre() { arreterEssai(); essais = 0; connexionRequise = false; return vider() },
-    // Une soirée ne se clôture pas tant que des opérations n'ont pas atteint la base (F7).
+    // Une journée ne se clôture pas tant que des opérations n'ont pas atteint la base (F7).
     peutCloturer() { return file.length === 0 ? { ok: true } : { ok: false, raison: `${file.length} opération${file.length > 1 ? 's attendent' : ' attend'} encore d'être envoyée${file.length > 1 ? 's' : ''} à la base. Attends la confirmation (la pastille passe à « Synchronisé »), puis clôture.` } },
     effacerRefus() { refus = []; ecrire(); dire() },
     // Vider la file (déconnexion volontaire, changement de bar) : les opérations non envoyées sont PERDUES.

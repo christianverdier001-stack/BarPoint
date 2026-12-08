@@ -24,11 +24,11 @@ export const GERANT_SEUL = new Set([
   'CAISSE_FOND', 'CAISSE_MOUVEMENT', 'CAISSE_ANNULER', 'CAISSE_COMPTER', 'AJOUTER_DEPENSE', 'SUPPRIMER_DEPENSE',
   'PROMO_SAUVER', 'PROMO_ACTIF', 'PROMO_SUPPRIMER', 'PRODUIT_SAUVER', 'PRODUIT_ACTIF', 'REGLAGE', 'MOYEN',
   'CLOTURER', 'CORRECTION_OUVRIR', 'CORRECTION_FERMER', 'NOUVELLE_JOURNEE', 'NOM_BAR', 'LOGO_BAR',
-  'CHARGE_SAUVER', 'CHARGE_SUPPRIMER', 'CHARGE_PAYER', 'CHARGE_ANNULER_PAIEMENT', 'IMPREVU_AJOUTER', 'IMPREVU_ANNULER', // charges du mois : pas liées à la soirée, donc jamais gelées
+  'CHARGE_SAUVER', 'CHARGE_SUPPRIMER', 'CHARGE_PAYER', 'CHARGE_ANNULER_PAIEMENT', 'IMPREVU_AJOUTER', 'IMPREVU_ANNULER', // charges du mois : pas liées à la journée, donc jamais gelées
 ])
 
-// ---- Après la clôture, la soirée est figée ----
-// Refusés dès que la soirée est clôturée, même pendant une correction : une nouvelle prise n'a pas sa place dans une soirée passée.
+// ---- Après la clôture, la journée est figée ----
+// Refusés dès que la journée est clôturée, même pendant une correction : une nouvelle prise n'a pas sa place dans une journée passée.
 export const GEL_TOTAL = new Set(['PRISE'])
 // Refusés une fois clôturée, SAUF pendant une correction ouverte par le gérant.
 export const GELEES = new Set([
@@ -46,8 +46,8 @@ export const GEL_TIROIR = {
 }
 export const toucheLeTiroir = (a) => { const c = GEL_TIROIR[a.type]; return !!c && a[c[0]] === c[1] }
 
-// ---- Ce qui change l'état de la soirée (la base en tient la même comptabilité) ----
-//   CLOTURER : clôturée   | CORRECTION_OUVRIR : correction ouverte (soirée clôturée requise)
+// ---- Ce qui change l'état de la journée (la base en tient la même comptabilité) ----
+//   CLOTURER : clôturée   | CORRECTION_OUVRIR : correction ouverte (journée clôturée requise)
 //   CORRECTION_FERMER : correction fermée | NOUVELLE_JOURNEE : ni clôturée ni en correction
 
 export const estGarde = (type) => !LOCAUX.has(type)
@@ -67,7 +67,7 @@ export const DROITS = [
   { cle: 'stock', nom: 'Stock, casiers et commandes de stock', secret: false },
   { cle: 'ardoise', nom: 'Ardoise (clients à crédit)', secret: false },
   { cle: 'momo', nom: 'Mobile Money', secret: false },
-  { cle: 'point', nom: 'Point du soir et clôture', secret: false },
+  { cle: 'point', nom: 'Le Point et clôture', secret: false },
   { cle: 'carte', nom: 'Carte, prix et promotions', secret: false },
   { cle: 'parametres', nom: 'Paramètres du bar', secret: false },
   { cle: 'benefice', nom: 'Bénéfice, dépenses et prix d’achat', secret: true },

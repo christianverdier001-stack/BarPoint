@@ -97,14 +97,14 @@ const attendre = async (f, ms = 20000, pas = 250) => { const t0 = Date.now(); fo
   // ---------- C5 (F7) : pas de clôture tant que des lignes attendent ----------
   await coupe(p)
   await ajouterServeur(p, 'Yao')
-  await onglet(p, 'Point du Soir')
+  await onglet(p, 'Le Point')
   await clic(p, 'CLÔTURER LA JOURNÉE'); await clic(p, 'OUI, CLÔTURER')
   const t5 = await txt(p)
   T('C5a Clôture refusée avec une explication', /encore d.être envoyée/.test(t5), (t5.match(/[^\n]*encore d.être[^\n]*/) || [''])[0].slice(0, 80))
-  T('C5b Pas de bilan affiché comme si la soirée était clôturée', !/Voir le bilan/.test(t5) && !/Bilan de la soirée/i.test(t5))
+  T('C5b Pas de bilan affiché comme si la journée était clôturée', !/Voir le bilan/.test(t5) && !/Bilan de la journée/i.test(t5))
   await rend(p); await p.evaluate(() => window.dispatchEvent(new Event('online')))
   await attendre(async () => /Synchronisé/.test(await pastille(p)), 30000)
-  T('C5c Rien n’a clôturé la soirée en base', (await ops('CLOTURER')).length === 0)
+  T('C5c Rien n’a clôturé la journée en base', (await ops('CLOTURER')).length === 0)
   await p.waitForTimeout(500)
   await clic(p, 'CLÔTURER LA JOURNÉE'); await clic(p, 'OUI, CLÔTURER')
   T('C5d Une fois tout parti, la clôture passe et arrive dans la base', await attendre(async () => (await ops('CLOTURER')).length === 1, 15000))
@@ -124,8 +124,8 @@ const attendre = async (f, ms = 20000, pas = 250) => { const t0 = Date.now(); fo
   await onglet(q, 'Équipe')
   const t6 = await txt(q)
   T('C6b Le 2e téléphone reconstruit le bar depuis la base : Fatou, Kossi, Yao', /Fatou/.test(t6) && /Kossi/.test(t6) && /Yao/.test(t6))
-  await onglet(q, 'Point du Soir')
-  T('C6c … et la soirée est bien clôturée', /NOUVELLE JOURNÉE|clôtur/i.test(await txt(q)))
+  await onglet(q, 'Le Point')
+  T('C6c … et la journée est bien clôturée', /NOUVELLE JOURNÉE|clôtur/i.test(await txt(q)))
 
   // ---------- C9 : « Me déconnecter » ramène à la page d'accueil, et « Se connecter » retrouve le bar ----------
   const a = A.page

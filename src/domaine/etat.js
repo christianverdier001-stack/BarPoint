@@ -36,11 +36,11 @@ export function etatDepart() {
     nomBar: BAR.nom,
     typeBar: BAR.type, // petite ligne sous le nom (démo)
     logoBar: '', // le logo du bar (image réduite, texte « data: »), vide = pas de logo
-    archive: [], // une ligne par jour, calculée à partir des soirées gardées (c'est ce que lisent les Rapports)
-    soirees: [], // le détail complet de chaque soirée clôturée (tickets, dépenses, MoMo, caisse...)
+    archive: [], // une ligne par jour, calculée à partir des journées gardées (c'est ce que lisent les Rapports)
+    soirees: [], // le détail complet de chaque journée clôturée (tickets, dépenses, MoMo, caisse...)
     traces: [], // journal permanent : annulations, corrections, décisions. Jamais effacé.
-    soireeId: null, // la soirée clôturée qui est encore affichée (corrigeable)
-    correction: null, // { motif, le, heure } tant que le gérant corrige une soirée clôturée
+    soireeId: null, // la journée clôturée qui est encore affichée (corrigeable)
+    correction: null, // { motif, le, heure } tant que le gérant corrige une journée clôturée
     opsFaites: [], // les dernières opérations déjà appliquées : rejouer la même ne fait rien
     seq: 0,
     seqToast: 0,

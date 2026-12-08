@@ -19,7 +19,7 @@ const nb = (t) => Number(String(t).replace(/[^\d]/g, ''))
 
   const pc = await ouvrir(1366, 800); let i = await info(pc)
   T('PC : la page utilise la largeur (coque > 900 px)', i.coque > 900, `${i.coque}px`)
-  T('PC : un tableau « soirée par soirée »', i.tableau)
+  T('PC : un tableau « journée par journée »', i.tableau)
   T('PC : pas de défilement horizontal', i.sw <= i.iw, `${i.sw}/${i.iw}`)
   await pc.getByRole('tab', { name: '30 jours' }).click(); await pc.waitForTimeout(300)
   const t = await pc.evaluate(() => {
@@ -40,7 +40,7 @@ const nb = (t) => Number(String(t).replace(/[^\d]/g, ''))
   for (const [w, h] of [[390, 844], [320, 568]]) {
     const p = await ouvrir(w, h); i = await info(p)
     T(`Téléphone ${w} px : pas de tableau, pas de défilement horizontal`, !i.tableau && i.sw <= i.iw, `${i.sw}/${i.iw}`)
-    T(`Téléphone ${w} px : la liste en cartes est là`, /Soirée par soirée/.test(await p.locator('body').innerText()))
+    T(`Téléphone ${w} px : la liste en cartes est là`, /Journée par journée/.test(await p.locator('body').innerText()))
     T(`Téléphone ${w} px : aucune erreur JavaScript`, p.erreurs.length === 0, p.erreurs.join('|'))
   }
   await b.close()

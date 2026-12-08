@@ -67,7 +67,7 @@ const T = (nom, ok, info = '') => { res.push({ nom, ok }); if(!ok) console.log('
   T('Avoir rendu : client à zéro', /Il ne doit rien/.test(t) && /Avoir rendu en espèces/.test(t))
 
   // 5. Dépenses : annulation avec motif
-  await onglet('Point du Soir')
+  await onglet('Le Point')
   await page.getByText('Dépenses du jour').first().click(); await page.waitForTimeout(300)
   await page.getByRole('button', { name: 'Enlever la dépense Glace' }).click(); await page.waitForTimeout(250)
   await page.getByRole('button', { name: 'Doublon' }).click()
@@ -77,26 +77,26 @@ const T = (nom, ok, info = '') => { res.push({ nom, ok }); if(!ok) console.log('
   await shot('05-depense')
 
   // 6. Clôture
-  await onglet('Point du Soir')
+  await onglet('Le Point')
   await page.getByRole('button', { name: 'CLÔTURER LA JOURNÉE' }).click(); await page.waitForTimeout(250)
   await page.getByRole('button', { name: 'OUI, CLÔTURER' }).click(); await page.waitForTimeout(500)
   await page.getByRole('button', { name: 'Fermer' }).click().catch(() => {}); await page.waitForTimeout(300)
   t = await txt()
-  T('Clôture : soirée clôturée', /Soirée clôturée/i.test(t))
+  T('Clôture : journée clôturée', /Journée clôturée/i.test(t))
 
   // 7. Gel : une dépense/annulation est refusée après clôture
   await page.getByText('Dépenses du jour').first().click(); await page.waitForTimeout(300)
   t = await txt()
   T('Après clôture : la dépense annulée est toujours annulée (rien ne bouge)', /Annulée à/.test(t))
-  await page.getByRole('button', { name: 'Point du Soir', exact: false }).first().click().catch(() => {})
+  await page.getByRole('button', { name: 'Le Point', exact: false }).first().click().catch(() => {})
   await onglet('Équipe')
   await page.getByText('Jean').first().click(); await page.waitForTimeout(300)
   const bAnn = page.locator('li', { hasText: 'Table 1' }).first().getByRole('button', { name: 'Annuler' })
   T('Après clôture : plus de bouton « Annuler » sur les ventes', (await bAnn.count()) === 0)
 
   // 8. Correction : ouvrir (motif), corriger, terminer
-  await onglet('Point du Soir')
-  await clic('Corriger cette soirée')
+  await onglet('Le Point')
+  await clic('Corriger cette journée')
   const ouvrir = page.getByRole('button', { name: 'Ouvrir la correction' })
   T('Correction : bloquée sans motif', await ouvrir.isDisabled())
   await page.getByRole('button', { name: 'Dépense oubliée' }).click()
@@ -108,14 +108,14 @@ const T = (nom, ok, info = '') => { res.push({ nom, ok }); if(!ok) console.log('
   await onglet('Équipe')
   await page.getByText('Jean').first().click(); await page.waitForTimeout(300)
   t = await txt()
-  T('Pendant la correction : bandeau partout + bouton Annuler revenu', /Correction de soirée ouverte/.test(t) && (await page.locator('li', { hasText: 'Table 1' }).first().getByRole('button', { name: 'Annuler' }).count()) === 1)
+  T('Pendant la correction : bandeau partout + bouton Annuler revenu', /Correction de journée ouverte/.test(t) && (await page.locator('li', { hasText: 'Table 1' }).first().getByRole('button', { name: 'Annuler' }).count()) === 1)
   await page.locator('li', { hasText: 'Table 1' }).first().getByRole('button', { name: 'Annuler' }).click(); await page.waitForTimeout(250)
   await page.getByRole('button', { name: 'Doublon' }).click()
   await page.getByRole('button', { name: 'Oui, annuler cette vente' }).click(); await page.waitForTimeout(300)
-  await onglet('Point du Soir')
+  await onglet('Le Point')
   await clic('Terminer la correction')
   t = await txt()
-  T('Correction terminée : soirée marquée corrigée', /corrigée après clôture/i.test(t) && !/Correction en cours/.test(t))
+  T('Correction terminée : journée marquée corrigée', /corrigée après clôture/i.test(t) && !/Correction en cours/.test(t))
   await shot('07-corrigee')
 
   // 9. Rapports + Historique
@@ -123,32 +123,32 @@ const T = (nom, ok, info = '') => { res.push({ nom, ok }); if(!ok) console.log('
   await page.getByText('Rapports').first().click(); await page.waitForTimeout(400)
   t = await txt()
   T('Rapports : « Corrigé après clôture »', /Corrigé après clôture/i.test(t))
-  await page.getByText('Voir le détail de chaque soirée').click(); await page.waitForTimeout(300)
+  await page.getByText('Voir le détail de chaque journée').click(); await page.waitForTimeout(300)
   await page.getByRole('button', { name: /Corrigé après clôture/i }).first().click(); await page.waitForTimeout(250)
   t = await txt()
   T('Historique : correction avant/après + version d’avant gardée', /Corrections après clôture/i.test(t) && /Bénéfice/.test(t) && /La version d'avant est gardée/.test(t))
   await shot('08-historique')
   await page.getByRole('tab', { name: /Annulations et corrections/ }).click(); await page.waitForTimeout(250)
   t = await txt()
-  T('Journal : annulations et corrections listées avec raison', /Annulé · vente/i.test(t) && /Corrigé · soirée clôturée/i.test(t) && /Raison : Doublon/.test(t))
+  T('Journal : annulations et corrections listées avec raison', /Annulé · vente/i.test(t) && /Corrigé · journée clôturée/i.test(t) && /Raison : Doublon/.test(t))
   await shot('09-journal')
 
   // 10. Rechargement : tout est gardé
   await page.reload(); await page.waitForTimeout(600)
   await page.getByRole('button', { name: 'Menu', exact: true }).click(); await page.waitForTimeout(300)
-  await page.getByText('Soirées passées').first().click(); await page.waitForTimeout(300)
+  await page.getByText('Journées passées').first().click(); await page.waitForTimeout(300)
   t = await txt()
-  T('Après rechargement : la soirée corrigée est toujours là', /Corrigé après clôture/i.test(t))
+  T('Après rechargement : la journée corrigée est toujours là', /Corrigé après clôture/i.test(t))
 
-  // 11. Nouvelle soirée : la soirée reste gardée
-  await onglet('Point du Soir')
+  // 11. Nouvelle journée : la journée reste gardée
+  await onglet('Le Point')
   await page.getByRole('button', { name: 'NOUVELLE JOURNÉE' }).click(); await page.waitForTimeout(500)
   await page.getByRole('button', { name: 'Menu', exact: true }).click(); await page.waitForTimeout(300)
-  await page.getByText('Soirées passées').first().click(); await page.waitForTimeout(300)
+  await page.getByText('Journées passées').first().click(); await page.waitForTimeout(300)
   t = await txt()
-  T('Nouvelle soirée : l’ancienne reste dans les soirées passées', /Corrigé après clôture/i.test(t) && /vente/.test(t))
+  T('Nouvelle journée : l’ancienne reste dans les journées passées', /Corrigé après clôture/i.test(t) && /vente/.test(t))
   const store = await page.evaluate(() => JSON.parse(localStorage.getItem('barpoint-sauvegarde')))
-  T('Données sur le téléphone : version 2, 1 soirée, traces gardées', store.v === 2 && store.etat.soirees.length === 1 && store.etat.traces.length >= 4, `v=${store.v} soirées=${store.etat.soirees.length} traces=${store.etat.traces.length} taille=${JSON.stringify(store).length} octets`)
+  T('Données sur le téléphone : version 2, 1 journée, traces gardées', store.v === 2 && store.etat.soirees.length === 1 && store.etat.traces.length >= 4, `v=${store.v} journées=${store.etat.soirees.length} traces=${store.etat.traces.length} taille=${JSON.stringify(store).length} octets`)
 
   // 12. Débordement horizontal
   const deborde = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)

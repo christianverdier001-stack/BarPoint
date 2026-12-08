@@ -1,7 +1,7 @@
 {
   "name": "BarPoint",
   "short_name": "BarPoint",
-  "description": "Le point du soir de ton bar : ce que chaque serveur doit te remettre.",
+  "description": "Le point de ton bar : ce que chaque serveur doit te remettre.",
   "lang": "fr",
   "start_url": "/",
   "scope": "/",

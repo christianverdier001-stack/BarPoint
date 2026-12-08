@@ -23,11 +23,11 @@ export default function Menu({ allerA }) {
     ['Carte, prix et stocks', `${calc.produits.length} produits sur la carte`, () => allerA('produits'), '🍺'],
     ['Promotions', calc.promosEnCours.length ? `${calc.promosEnCours.length} en cours : ${calc.promosEnCours.map((p) => p.nom).join(', ')}` : 'Happy hour, prix cassés', () => allerA('promotions'), '🏷️'],
     ...(large ? [] : [['Rapports', 'Plusieurs jours, pour le comptable', () => allerA('rapports'), '📊']]),
-    ...(etat.reel ? [['Soirées passées', etat.soirees.length ? `${etat.soirees.length} gardée${etat.soirees.length > 1 ? 's' : ''} en détail · ${etat.traces.length} trace${etat.traces.length > 1 ? 's' : ''}` : 'Le détail de chaque soirée et les corrections', () => allerA('historique'), '🗂️']] : []),
+    ...(etat.reel ? [['Journées passées', etat.soirees.length ? `${etat.soirees.length} gardée${etat.soirees.length > 1 ? 's' : ''} en détail · ${etat.traces.length} trace${etat.traces.length > 1 ? 's' : ''}` : 'Le détail de chaque journée et les corrections', () => allerA('historique'), '🗂️']] : []),
     ...(large ? [] : [['Paramètres', 'Mon bar, compte, sauvegarde, alertes, paiements', () => allerA('reglages'), '⚙️']]),
   ]
   // chaque ligne n'apparaît que si le compte a le droit correspondant (le promoteur les a tous)
-  const DROIT = { Ardoise: 'ardoise', Personnel: 'personnel', Fournisseurs: 'fournisseurs', 'Mobile Money': 'momo', 'Caisse du gérant': 'tiroir', 'Dépenses du jour': 'benefice', 'Charges du mois': 'charges', 'Carte, prix et stocks': 'carte', Promotions: 'carte', Rapports: 'benefice', 'Soirées passées': 'benefice' }
+  const DROIT = { Ardoise: 'ardoise', Personnel: 'personnel', Fournisseurs: 'fournisseurs', 'Mobile Money': 'momo', 'Caisse du gérant': 'tiroir', 'Dépenses du jour': 'benefice', 'Charges du mois': 'charges', 'Carte, prix et stocks': 'carte', Promotions: 'carte', Rapports: 'benefice', 'Journées passées': 'benefice' }
   // les notifications sont pour le promoteur seulement
   const visibles = lignes.filter(([titre]) => (titre !== 'Notifications' || promoteur) && (!DROIT[titre] || peut(DROIT[titre])))
   return (

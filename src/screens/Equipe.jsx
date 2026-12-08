@@ -67,7 +67,7 @@ export default function Equipe({ allerA }) {
         })}
       </div>
 
-      {calc.lignesVente.length === 0 && <p className="carte p-4 text-xl text-white/65">Aucun serveur pour le moment. Ajoute ceux qui travaillent ce soir : leur prénom suffit.</p>}
+      {calc.lignesVente.length === 0 && <p className="carte p-4 text-xl text-white/65">Aucun serveur pour le moment. Ajoute ceux qui travaillent en ce moment : leur prénom suffit.</p>}
       <Bouton variante="neutre" className="mt-4 !border-braise/60 text-braise" onClick={() => setAjout(true)}>+ Ajouter un serveur</Bouton>
       {ajout && <AjoutServeur onFermer={() => setAjout(false)} />}
     </div>

@@ -20,12 +20,12 @@ export const RAISONS = {
   reserve_au_gerant: 'Cette action est réservée au gérant.',
   pas_membre: 'Ce compte n’a pas accès à ce bar.',
   non_authentifie: 'Tu n’es pas connecté.',
-  soiree_cloturee: 'La soirée est clôturée : elle ne bouge plus. Pour la corriger, ouvre une correction.',
-  deja_cloturee: 'La soirée est déjà clôturée.',
+  soiree_cloturee: 'La journée est clôturée : elle ne bouge plus. Pour la corriger, ouvre une correction.',
+  deja_cloturee: 'La journée est déjà clôturée.',
   un_seul_bar: 'Ce compte a déjà son bar. Un compte = un bar. Pour un autre bar, il faut un autre compte (et un autre abonnement).',
   nom_invalide: 'Le nom du bar doit faire entre 2 et 80 caractères.',
   type_invalide: 'Le type du bar est trop long.',
-  correction_impossible: 'Il n’y a pas de soirée clôturée à corriger.',
+  correction_impossible: 'Il n’y a pas de journée clôturée à corriger.',
   pas_de_correction: 'Aucune correction n’est ouverte.',
   type_inconnu: 'Cette action n’est pas reconnue par la base.',
   lecture_reservee_au_gerant: 'Ce compte ne peut pas ouvrir ce bar sur cet appareil.',
@@ -69,7 +69,7 @@ export function creerDepotSupabase({ client, etablissementId }) {
       if (bar.error) throw new Error(`lecture du bar impossible : ${bar.error.message}`)
       if (!bar.data) throw new Error('bar_introuvable')   // inexistant, ou pas membre : la base ne fait pas la différence
       // Un membre qui n'est pas gérant voit la fiche du bar mais PAS le journal : sans ce contrôle, il recevrait un bar « vide »
-      // et croirait que tout a disparu. L'état de la soirée n'est lisible que par le gérant : c'est notre sonde.
+      // et croirait que tout a disparu. L'état de la journée n'est lisible que par le gérant : c'est notre sonde.
       const droit = await client.from('etat_soiree').select('cloture').eq('etablissement_id', etablissementId).maybeSingle()
       if (droit.error) throw new Error(`lecture du bar impossible : ${droit.error.message}`)
       if (!droit.data) throw new Error('lecture_reservee_au_gerant')
@@ -94,7 +94,7 @@ export function creerDepotSupabase({ client, etablissementId }) {
     // Envoie UNE ligne. Réponses possibles :
     //   enregistree        la base l'a gardée
     //   deja_enregistree   elle l'avait déjà (renvoi, ou autre téléphone) : rien n'est ajouté, c'est un succès
-    //   refusee            la base refuse, avec la raison (droit, soirée clôturée...) : il faut recharger l'état de la base
+    //   refusee            la base refuse, avec la raison (droit, journée clôturée...) : il faut recharger l'état de la base
     //   injoignable        pas de réponse de la base (réseau) : rien ne dit si c'est passé ; on peut renvoyer la même ligne sans risque de doublon
     async envoyer(ligne) {
       let r

@@ -2,7 +2,7 @@
 import { etatVide } from './etat.js'
 import { logoValide } from './logo.js'
 
-export const VERSION = 2 // 2 : identifiants uniques, soirées gardées en détail, traces. Les copies de version 1 sont acceptées et remises à niveau.
+export const VERSION = 2 // 2 : identifiants uniques, journées gardées en détail, traces. Les copies de version 1 sont acceptées et remises à niveau.
 export const instantane = (etat) => JSON.stringify({ v: VERSION, enregistre: Date.now(), etat: { ...etat, toast: null, succes: null, offre: false, attention: 0 } })
 
 // ---- Vérification d'un fichier de sauvegarde : on regarde chaque champ avant de l'accepter ----
@@ -56,7 +56,7 @@ export function verifierEtat(e) {
   }
   for (const f of e.factures) if (!obj(f) || !nb(f.montant) || !tab(f.paiements)) dit('Une facture fournisseur est abîmée.')
   for (const [id, pe] of Object.entries(e.personnel)) if (!obj(pe) || !tab(pe.mouvements)) dit(`Le compte du personnel « ${id} » est abîmé.`)
-  for (const s of e.soirees || []) if (!obj(s) || typeof s.iso !== 'string' || !obj(s.bilan) || !obj(s.detail)) dit('Une soirée gardée est abîmée.')
+  for (const s of e.soirees || []) if (!obj(s) || typeof s.iso !== 'string' || !obj(s.bilan) || !obj(s.detail)) dit('Une journée gardée est abîmée.')
   return p
 }
 
@@ -86,7 +86,7 @@ export function lireSauvegarde(texte) {
 export const exporterSauvegarde = (etat) => instantane(etat)
 
 // Ce que contient un bar gardé dans le téléphone : sert à décider s'il vaut la peine de proposer de le rouvrir.
-// « Des données » = de l'activité (prises, dépenses, ardoise, soirées gardées, mouvements de stock ou de caisse). Un bar créé mais jamais utilisé n'en a pas.
+// « Des données » = de l'activité (prises, dépenses, ardoise, journées gardées, mouvements de stock ou de caisse). Un bar créé mais jamais utilisé n'en a pas.
 export function resumeBarLocal(etat) {
   const e = etat || {}
   const n = (x) => (Array.isArray(x) ? x.length : 0)

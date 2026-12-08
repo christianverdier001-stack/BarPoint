@@ -163,7 +163,7 @@ function Encaisser({ commande, onFermer }) {
   )
 }
 
-// Retour sans encaisser (le client change d'avis en cours de soirée)
+// Retour sans encaisser (le client change d'avis en cours de journée)
 function Retour({ commande, onFermer }) {
   const { dispatch } = useStore()
   const { nomProduit } = useCarte()

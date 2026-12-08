@@ -1,4 +1,4 @@
-// Tirage aléatoire : 400 gestes variés (ventes, annulations, caisse, personnel, stock, clôtures, corrections, nouvelles soirées)
+// Tirage aléatoire : 400 gestes variés (ventes, annulations, caisse, personnel, stock, clôtures, corrections, nouvelles journées)
 // et, après CHAQUE geste, on vérifie des règles qui ne doivent jamais être cassées.
 import * as M from './store.bundle.mjs'
 const { reducteur: R, etatVide, calculer } = M
@@ -47,7 +47,7 @@ export function jouer(seedDepart, { trace = null, nom = 'Fuzz' } = {}) {
     for (const cl of e.clients) { const du = M.duClient(e, cl.id); if (du < 0 && !e.ardoise.some((l) => l.clientId === cl.id && l.type === 'annulation')) errs.push(`I4 client ${cl.nom}: dette négative ${du} sans vente annulée`) }
     const unique = (nom, liste) => { const ids = liste.map((x) => x.id); if (new Set(ids).size !== ids.length) errs.push(`I5 ${nom}: identifiants en double`) }
     unique('journal', e.journal); unique('dépenses', e.depenses); unique('caisse', e.caisse.mouvements); unique('ardoise', e.ardoise); unique('momo', e.momo); unique('mouvements', e.mouvements); unique('traces', e.traces)
-    // aucune suppression : ce qui a été vu dans la soirée est toujours là
+    // aucune suppression : ce qui a été vu dans la journée est toujours là
     for (const [k, liste] of [['journal', e.journal], ['dépenses', e.depenses], ['caisse', e.caisse.mouvements], ['momo', e.momo], ['mouvements', e.mouvements]]) {
       const ids = new Set(liste.map((x) => x.id))
       for (const id of ctx.vus[k] || []) if (!ids.has(id)) errs.push(`I6 ${k}: « ${id} » a disparu`)
@@ -66,14 +66,14 @@ export function jouer(seedDepart, { trace = null, nom = 'Fuzz' } = {}) {
     // le calcul : un seul endroit, cohérent
     const dep = e.depenses.filter((d) => !d.annulee).reduce((t, d) => t + d.montant, 0)
     if (c.totalDepenses !== dep) errs.push(`I13 totalDépenses=${c.totalDepenses} ≠ somme=${dep}`)
-    // soirée clôturée : les chiffres en direct = la soirée gardée = l'archive
+    // journée clôturée : les chiffres en direct = la journée gardée = l'archive
     if (e.reel && e.cloture && !e.correction && e.soireeId) {
       const s = e.soirees.find((x) => x.id === e.soireeId)
-      if (!s) errs.push('I11 soirée clôturée introuvable')
+      if (!s) errs.push('I11 journée clôturée introuvable')
       else {
-        if (s.bilan.benefice !== c.benefice || s.bilan.vendu !== c.totalVendu || s.bilan.depenses !== c.totalDepenses) errs.push(`I11 soirée gardée (bénéfice ${s.bilan.benefice}) ≠ chiffres en direct (${c.benefice})`)
+        if (s.bilan.benefice !== c.benefice || s.bilan.vendu !== c.totalVendu || s.bilan.depenses !== c.totalDepenses) errs.push(`I11 journée gardée (bénéfice ${s.bilan.benefice}) ≠ chiffres en direct (${c.benefice})`)
         const l = e.archive.find((x) => x.soireeId === s.id)
-        if (!l || l.benefice !== s.bilan.benefice || l.depenses !== s.bilan.depenses || l.manque !== s.bilan.manque) errs.push('I11 archive ≠ soirée gardée')
+        if (!l || l.benefice !== s.bilan.benefice || l.depenses !== s.bilan.depenses || l.manque !== s.bilan.manque) errs.push('I11 archive ≠ journée gardée')
       }
     }
     return errs
@@ -96,7 +96,7 @@ export function jouer(seedDepart, { trace = null, nom = 'Fuzz' } = {}) {
     const cl = e.clients.filter((c) => !c.supprime)
     const caisseVive = e.caisse.mouvements.filter((m) => !m.annulee)
     if (e.cloture && !e.correction) {
-      // la soirée est figée : on essaie tout ce qui devrait être refusé, puis on ouvre une correction ou on repart
+      // la journée est figée : on essaie tout ce qui devrait être refusé, puis on ouvre une correction ou on repart
       const q = rnd()
       if (q < .35) a = [{ type: 'CORRECTION_OUVRIR', motif: pick(MOTIFS) }]
       else if (q < .6) a = [{ type: 'NOUVELLE_JOURNEE', fond: 20000 + Math.floor(rnd() * 5) * 1000 }]
@@ -143,8 +143,8 @@ export function jouer(seedDepart, { trace = null, nom = 'Fuzz' } = {}) {
       if (jeu(R(avant, act)) !== jeu(apres)) { const k = 'I9'; if (!first[k]) first[k] = { msg: `I9 ${x.type} n’est pas déterministe`, etape: i, apres: log.slice(-6).join(' > ') } }
       // rejeu : le même geste (même identifiant) reçu une 2e fois ne change rien
       if (!['SET_QTE', 'CHOISIR_SERVEUR', 'TOAST', 'MOMO_CONTROLE'].includes(x.type) && jeu(R(apres, act)) !== jeu(apres)) { const k = 'I8'; if (!first[k]) first[k] = { msg: `I8 ${x.type} rejoué avec le même identifiant a changé l’état`, etape: i, apres: log.slice(-6).join(' > ') } }
-      // soirée figée : aucun chiffre de la soirée ne bouge, sauf par une correction ouverte
-      if (avant.cloture && !avant.correction && !['CORRECTION_OUVRIR', 'NOUVELLE_JOURNEE'].includes(x.type) && FIGE(avant) !== FIGE(apres)) { const k = 'I10'; if (!first[k]) first[k] = { msg: `I10 ${x.type} a modifié une soirée clôturée`, etape: i, apres: log.slice(-6).join(' > ') } }
+      // journée figée : aucun chiffre de la journée ne bouge, sauf par une correction ouverte
+      if (avant.cloture && !avant.correction && !['CORRECTION_OUVRIR', 'NOUVELLE_JOURNEE'].includes(x.type) && FIGE(avant) !== FIGE(apres)) { const k = 'I10'; if (!first[k]) first[k] = { msg: `I10 ${x.type} a modifié une journée clôturée`, etape: i, apres: log.slice(-6).join(' > ') } }
       if (apres.toast?.ton === 'erreur' && apres.toast !== avant.toast) nbRefus++
       if (x.type === 'CLOTURER' && apres.cloture && !avant.cloture) nbCloture++
       if (x.type === 'CORRECTION_FERMER' && apres.soirees.some((s) => s.corrigee)) nbCorr++
@@ -155,7 +155,7 @@ export function jouer(seedDepart, { trace = null, nom = 'Fuzz' } = {}) {
     }
     for (const m of inv(e, ctx)) { const k = m.split(' ')[0]; if (!first[k]) first[k] = { msg: m, etape: i, apres: log.slice(-6).join(' > ') } }
   }
-  console.log('seed', seedDepart, '| gestes', log.length, '| refus', nbRefus, '| clôtures', nbCloture, '| corrections', nbCorr, '| ventes d’ardoise annulées', nbAvoir, '| annulations liées à la caisse', nbCascade, '| soirées gardées', e.soirees.length, '| traces', e.traces.length, '| violations distinctes:', Object.keys(first).length)
+  console.log('seed', seedDepart, '| gestes', log.length, '| refus', nbRefus, '| clôtures', nbCloture, '| corrections', nbCorr, '| ventes d’ardoise annulées', nbAvoir, '| annulations liées à la caisse', nbCascade, '| journées gardées', e.soirees.length, '| traces', e.traces.length, '| violations distinctes:', Object.keys(first).length)
   for (const [k, v] of Object.entries(first)) console.log(' ', k, 'à l’étape', v.etape, '|', v.msg, '| derniers gestes:', v.apres)
   if (process.env.HASH) console.log('HASH', createHash('sha256').update(jeu(e)).digest('hex').slice(0, 16))
   return { e, trace }

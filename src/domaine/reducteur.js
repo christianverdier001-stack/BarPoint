@@ -7,10 +7,10 @@ import { GELEES, toucheLeTiroir } from './droits.js'
 import { cleTable, fcfa, isoJour, libelleJour } from '../utils'
 import { logoValide } from './logo.js'
 import { ligneCharge, libelleMois, moisAvantCle, moisDe, moisValide } from './charges.js'
-import { OUVRENT_SOIREE, jourActivite } from './coupure.js'
+import { OUVRENT_SOIREE, jourActivite } from './journee.js'
 import { COURBE_DEPART, DEPART, PAIEMENTS } from '../data'
 
-// ---- La soirée clôturée : une photo complète, qui ne bouge plus (sauf par une correction tracée) ----
+// ---- La journée clôturée : une photo complète, qui ne bouge plus (sauf par une correction tracée) ----
 export const bilanDe = (c) => ({
   vendu: c.totalVendu, momo: c.momoRecu, cout: c.coutMarchandises, depenses: c.totalDepenses, benefice: c.benefice,
   manque: c.especesARecevoir + c.totalImpayes + c.totalAEncaisser,
@@ -19,7 +19,7 @@ export const bilanDe = (c) => ({
 export function photoSoiree(etat, a, ancienne, auto = false) {
   const c = calculer(etat, maintenant(jourDe(a)))
   const d = jourDe(a)
-  // D14 : la soirée porte le nom de son jour d'OUVERTURE (ce qui se passe avant 6 h du matin compte pour la veille)
+  // D14 : la journée porte le nom de son jour d'OUVERTURE (ce qui se passe avant 6 h du matin compte pour la veille)
   const dj = etat.ouvertLe ? jourActivite(etat.ouvertLe) : d
   return {
     id: ancienne?.id || sid(a),
@@ -50,10 +50,10 @@ export function photoSoiree(etat, a, ancienne, auto = false) {
     },
   }
 }
-// l'archive : une ligne par soirée gardée (plus les lignes des anciennes copies, qui n'ont pas de détail derrière elles)
+// l'archive : une ligne par journée gardée (plus les lignes des anciennes copies, qui n'ont pas de détail derrière elles)
 export const lignesArchive = (soirees) => soirees.map((s) => ({ soireeId: s.id, iso: s.iso, mois: s.mois, date: s.date, vendu: s.bilan.vendu, momo: s.bilan.momo, cout: s.bilan.cout, depenses: s.bilan.depenses, benefice: s.bilan.benefice, manque: s.bilan.manque, corrigee: !!s.corrigee }))
 export const reconstruireArchive = (etat, soirees) => [...(etat.archive || []).filter((x) => x.ancienne), ...lignesArchive(soirees)].sort((x, y) => x.iso.localeCompare(y.iso))
-// une ligne par JOUR (deux soirées le même jour s'additionnent), pour les Rapports
+// une ligne par JOUR (deux journées le même jour s'additionnent), pour les Rapports
 export function joursArchive(archive) {
   const par = new Map()
   for (const x of archive || []) {
@@ -67,12 +67,12 @@ export function joursArchive(archive) {
 export function cloturer(etat, a, auto) {
   const journal = etat.journal.map((c) => (c.statut === 'ouverte' ? { ...c, statut: 'impayee' } : c))
   let e = { ...etat, cloture: true, journal }
-  // vrai bar : la soirée est gardée en entier, et sa ligne d'archive en découle
+  // vrai bar : la journée est gardée en entier, et sa ligne d'archive en découle
   if (e.reel) {
     const soiree = photoSoiree(e, a, null, auto)
     const soirees = [...(e.soirees || []), soiree]
     e = { ...e, soirees, soireeId: soiree.id, archive: reconstruireArchive(e, soirees) }
-    e = ajouterTraces(e, a, { genre: 'decision', objet: 'clôture', label: `Soirée du ${soiree.date} clôturée${auto === 'coupure' ? ' automatiquement à 6 h du matin (personne ne l’avait clôturée)' : auto ? ' (automatiquement, avant la nouvelle soirée)' : ''}`, motif: '', ref: soiree.id, montant: soiree.bilan.benefice })
+    e = ajouterTraces(e, a, { genre: 'decision', objet: 'clôture', label: `Journée du ${soiree.date} clôturée${auto === 'coupure' ? ' automatiquement à 6 h du matin (personne ne l’avait clôturée)' : auto ? ' (automatiquement, avant la nouvelle journée)' : ''}`, motif: '', ref: soiree.id, montant: soiree.bilan.benefice })
   }
   return e
 }
@@ -89,8 +89,8 @@ export function fermerCorrection(etat, a, avecMessage) {
   const soiree = { ...nouvelle, corrigee: true, corrections: [...ancienne.corrections, entree] }
   const soirees = e.soirees.map((s) => (s.id === soiree.id ? soiree : s))
   e = { ...e, soirees, archive: reconstruireArchive(e, soirees) }
-  e = ajouterTraces(e, a, { genre: 'correction', objet: 'soirée clôturée', label: `Soirée du ${soiree.date} corrigée : bénéfice ${fcfa(ancienne.bilan.benefice)} → ${fcfa(soiree.bilan.benefice)}`, motif: corr.motif, ref: soiree.id, montant: soiree.bilan.benefice - ancienne.bilan.benefice, avant: ancienne.bilan, apres: soiree.bilan })
-  return avecMessage ? avecToast(e, 'Correction enregistrée. Le rapport de cette soirée est marqué « corrigé après clôture ».', 'ok') : e
+  e = ajouterTraces(e, a, { genre: 'correction', objet: 'journée clôturée', label: `Journée du ${soiree.date} corrigée : bénéfice ${fcfa(ancienne.bilan.benefice)} → ${fcfa(soiree.bilan.benefice)}`, motif: corr.motif, ref: soiree.id, montant: soiree.bilan.benefice - ancienne.bilan.benefice, avant: ancienne.bilan, apres: soiree.bilan })
+  return avecMessage ? avecToast(e, 'Correction enregistrée. Le rapport de cette journée est marqué « corrigé après clôture ».', 'ok') : e
 }
 
 // les gestes d'écran : rien à garder en mémoire, les rejouer ne change rien
@@ -113,11 +113,11 @@ export function reducteur(etat, a0) {
   // le même geste reçu deux fois (nouvel essai, double appui) ne fait rien la deuxième fois
   if (memorise && (base.opsFaites || []).includes(a.opId)) return etat
   if (base.cloture && !base.correction && (GELEES.has(a.type) || toucheLeTiroir(a))) {
-    return avecToast(base, base.reel ? 'La soirée est clôturée : elle ne bouge plus. Pour la corriger, ouvre une correction dans Point du Soir. Sinon, lance la nouvelle soirée.' : 'La soirée est clôturée. Lance une nouvelle soirée.', 'erreur')
+    return avecToast(base, base.reel ? 'La journée est clôturée : elle ne bouge plus. Pour la corriger, ouvre une correction dans Le Point. Sinon, lance la nouvelle journée.' : 'La journée est clôturée. Lance une nouvelle journée.', 'erreur')
   }
   let apres = reducteurMetier(base, a)
   if (apres === base) return base
-  // D14 : la soirée s'ouvre au premier geste qui compte vraiment (une vente, une dépense, un mouvement d'argent)
+  // D14 : la journée s'ouvre au premier geste qui compte vraiment (une vente, une dépense, un mouvement d'argent)
   if (base.reel && !apres.cloture && !apres.ouvertLe && OUVRENT_SOIREE.has(a.type) && achange(base, apres)) apres = { ...apres, ouvertLe: a.le }
   // un refus ou un geste sans effet (seul un message change) n'est pas une opération faite : on ne le mémorise pas
   if (!memorise || !achange(base, apres)) return apres
@@ -129,7 +129,7 @@ export function reducteurMetier(etat, a) {
     // ---------- Caisse ----------
     // La quantité d'un produit s'ÉCRIT directement dans la commande
     case 'SET_QTE': {
-      if (etat.cloture) return avecToast(etat, 'La soirée est clôturée.', 'erreur')
+      if (etat.cloture) return avecToast(etat, 'La journée est clôturée.', 'erreur')
       if (!etat.serveurId) {
         return { ...avecToast(etat, "Choisis d'abord qui sert cette commande.", 'erreur'), attention: etat.attention + 1 }
       }
@@ -171,7 +171,7 @@ export function reducteurMetier(etat, a) {
 
     // Le serveur vient prendre : la commande reste OUVERTE jusqu'à ce que le client paie
     case 'PRISE': {
-      if (etat.cloture) return avecToast(etat, 'La soirée est clôturée. Lance une nouvelle soirée.', 'erreur')
+      if (etat.cloture) return avecToast(etat, 'La journée est clôturée. Lance une nouvelle journée.', 'erreur')
       // Une prise peut porter elle-même son panier, son serveur et sa table (c'est ce qui est gardé dans le journal d'opérations
       // et rejoué plus tard). Sans ces champs, on prend ce qui est à l'écran, comme avant.
       const panier = a.panier ?? etat.panier
@@ -274,7 +274,7 @@ export function reducteurMetier(etat, a) {
       return { ...etat, ventes, courbe, journal, momo, ardoise, clients: cl?.clients ?? etat.clients, succes: { id: sid(a, 's'), total, serveur: ouvertes[0].table || 'Table', paiement: surArdoise ? `ardoise de ${cl.nom}` : pay.nom } }
     }
 
-    // Retour de boissons sans encaisser (le client change d'avis en cours de soirée)
+    // Retour de boissons sans encaisser (le client change d'avis en cours de journée)
     case 'RETOUR_COMMANDE': {
       const c = etat.journal.find((x) => x.id === a.id)
       if (!c || c.statut !== 'ouverte') return etat
@@ -632,7 +632,7 @@ export function reducteurMetier(etat, a) {
       const avecTiroir = a.source === 'tiroir' && (a.mvt === 'avance' || a.mvt === 'paiement')
       const m = { id: sid(a, 'p'), type: a.mvt, montant, motif: a.motif, source: a.source || null, heure: a.heure, le: a.le, caisseId: avecTiroir ? sid(a, 'k') : undefined }
       const cur = etat.personnel[a.id]
-      const decision = a.motif === 'Écart du soir' && !cur.ecartDecision ? { type: 'retenue', montant, ...marque(a, 'Retenu sur le salaire') } : cur.ecartDecision
+      const decision = (a.motif === 'Écart du jour' || a.motif === 'Écart du soir') && !cur.ecartDecision ? { type: 'retenue', montant, ...marque(a, 'Retenu sur le salaire') } : cur.ecartDecision
       const personnel = { ...etat.personnel, [a.id]: { ...cur, ecartDecision: decision || null, mouvements: [m, ...cur.mouvements] } }
       // l'argent sort du tiroir : la caisse du gérant baisse, et les deux lignes restent liées
       let caisse = etat.caisse
@@ -773,7 +773,7 @@ export function reducteurMetier(etat, a) {
     }
 
     // ---------- Charges du mois (loyer, électricité, eau, internet...) ----------
-    // Elles ne touchent ni le tiroir ni le bénéfice du soir : elles se comptent par mois (Rapports, Charges du mois).
+    // Elles ne touchent ni le tiroir ni le bénéfice du jour : elles se comptent par mois (Rapports, Charges du mois).
     case 'CHARGE_SAUVER': {
       const f = a.charge || {}
       const nom = String(f.nom || '').trim().slice(0, 40)
@@ -922,14 +922,14 @@ export function reducteurMetier(etat, a) {
       if (etat.cloture) return etat
       return cloturer(etat, a, a.auto === 'coupure' ? 'coupure' : false)
     }
-    // Corriger une soirée déjà clôturée : on ouvre une correction (avec son motif), on corrige, on termine.
-    // La soirée garde sa version d'avant, et ses rapports sont marqués « corrigé après clôture ».
+    // Corriger une journée déjà clôturée : on ouvre une correction (avec son motif), on corrige, on termine.
+    // La journée garde sa version d'avant, et ses rapports sont marqués « corrigé après clôture ».
     case 'CORRECTION_OUVRIR': {
-      if (!etat.reel) return avecToast(etat, 'En démo, relance une nouvelle soirée. La correction après clôture existe pour le vrai bar.', 'info')
-      if (!etat.cloture || !etat.soireeId) return avecToast(etat, 'Il n’y a pas de soirée clôturée à corriger.', 'erreur')
+      if (!etat.reel) return avecToast(etat, 'En démo, relance une nouvelle journée. La correction après clôture existe pour le vrai bar.', 'info')
+      if (!etat.cloture || !etat.soireeId) return avecToast(etat, 'Il n’y a pas de journée clôturée à corriger.', 'erreur')
       if (etat.correction) return etat
       const motif = motifOk(a.motif)
-      if (!motif) return avecToast(etat, 'Dis pourquoi tu corriges cette soirée.', 'erreur')
+      if (!motif) return avecToast(etat, 'Dis pourquoi tu corriges cette journée.', 'erreur')
       return avecToast({ ...etat, correction: { id: sid(a), motif, le: a.le, heure: a.heure } }, 'Correction ouverte. Fais tes changements, puis termine la correction.', 'info')
     }
     case 'CORRECTION_FERMER': {
@@ -938,13 +938,13 @@ export function reducteurMetier(etat, a) {
     }
     case 'NOUVELLE_JOURNEE': {
       if (!etat.reel) {
-        return avecToast({ ...etatDepart(), seqToast: etat.seqToast || 0, intro: false, reglages: etat.reglages, clients: etat.clients, ardoise: etat.ardoise.map(({ ceSoir, ticketIds, ...l }) => l), produits: etat.produits, promos: etat.promos, stock: { ...etatDepart().stock, ...Object.fromEntries(Object.entries(etat.stock).filter(([id]) => !DEPART.stock[id])) } }, 'Nouvelle soirée prête.', 'ok')
+        return avecToast({ ...etatDepart(), seqToast: etat.seqToast || 0, intro: false, reglages: etat.reglages, clients: etat.clients, ardoise: etat.ardoise.map(({ ceSoir, ticketIds, ...l }) => l), produits: etat.produits, promos: etat.promos, stock: { ...etatDepart().stock, ...Object.fromEntries(Object.entries(etat.stock).filter(([id]) => !DEPART.stock[id])) } }, 'Nouvelle journée prête.', 'ok')
       }
-      // vrai bar : une correction ouverte est terminée, une soirée pas clôturée l'est d'abord (rien ne se perd).
+      // vrai bar : une correction ouverte est terminée, une journée pas clôturée l'est d'abord (rien ne se perd).
       let e = etat
       if (e.correction) e = fermerCorrection(e, a, false)
       if (!e.cloture) e = cloturer(e, a, true)
-      // la soirée garde aussi ses mouvements de stock et les décisions prises après la clôture
+      // la journée garde aussi ses mouvements de stock et les décisions prises après la clôture
       const soirees = e.soirees.map((s) => (s.id === e.soireeId ? { ...s, annexes: { mouvements: copie(e.mouvements), inventaire: copie(e.inventaire), decisions: Object.fromEntries(Object.entries(e.personnel).filter(([, p]) => p.ecartDecision).map(([id, p]) => [id, p.ecartDecision])) } } : s))
       // on garde tout ce qui dure (équipe, stock restant, dettes, ardoise, argent du tiroir), on remet à zéro ce qui est du soir
       const stock = Object.fromEntries(Object.keys(e.stock).map((id) => [id, { ...e.stock[id], recu: Math.max(0, resteDe(e, id)) }]))
@@ -974,7 +974,7 @@ export function reducteurMetier(etat, a) {
         table: '',
         cloture: false,
         ouvertLe: null,
-      }, 'Nouvelle soirée prête. Le stock restant et l’argent du tiroir sont gardés.', 'ok')
+      }, 'Nouvelle journée prête. Le stock restant et l’argent du tiroir sont gardés.', 'ok')
     }
 
     // ---------- Sauvegarde ----------

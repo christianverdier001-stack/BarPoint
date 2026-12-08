@@ -34,7 +34,7 @@ export const Fleche = () => (
   <span aria-hidden="true" className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white/[0.07] text-xl leading-none text-white/55 transition group-hover:bg-braise/20 group-hover:text-braise">›</span>
 )
 
-// Courbe lisse des ventes de la soirée, avec dégradé sous la ligne
+// Courbe lisse des ventes de la journée, avec dégradé sous la ligne
 export function Courbe({ donnees }) {
   const l = 300, h = 64, m = 6
   const max = Math.max(1, ...donnees.map((d) => d.v))

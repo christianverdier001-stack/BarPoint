@@ -23,7 +23,7 @@ const client1 = clientSimule(A)
 const barId = await M.creerDepotSupabase({ client: client1, etablissementId: 'x' }).creerEtablissement('Chez Maman', 'Bar-Restau')
 await ajouterMembre(S, barId, 'serveur')
 
-// ---------- un bar neuf, puis une soirée jouée sur le téléphone 1 ----------
+// ---------- un bar neuf, puis une journée jouée sur le téléphone 1 ----------
 const tel1 = M.creerDepotSupabase({ client: client1, etablissementId: barId })
 let { etat: e1 } = await tel1.charger()
 T('A0', 'Bar neuf relu depuis la base', 'état vide au nom du bar, 0 opération', `nom=${e1.nomBar} serveurs=${e1.serveurs.length}`, e1.nomBar === 'Chez Maman' && e1.serveurs.length === 0 && e1.reel === true)
@@ -42,15 +42,15 @@ const soiree = await suite(tel1, e1, [
   { type: 'SET_QTE', id: 'beninoise', qte: 2 },        // brouillon : jamais envoyé
 ])
 e1 = soiree.etat
-T('A1', 'Une soirée jouée : seuls les gestes qui comptent partent à la base', '7 envoyés (serveur, fond de caisse, casiers, prise, encaissement, dépense) + 0 pour les gestes d’écran', `${soiree.envois.length} envoyés : ${soiree.envois.join(',')}`, soiree.envois.length === 6 && soiree.envois.every((s) => s === 'enregistree'))
+T('A1', 'Une journée jouée : seuls les gestes qui comptent partent à la base', '7 envoyés (serveur, fond de caisse, casiers, prise, encaissement, dépense) + 0 pour les gestes d’écran', `${soiree.envois.length} envoyés : ${soiree.envois.join(',')}`, soiree.envois.length === 6 && soiree.envois.every((s) => s === 'enregistree'))
 const brut = Number((await admin('select count(*) n from public.operation where etablissement_id = $1', [barId])).rows[0].n)
 T('A1b', 'La base contient exactement ces opérations', '6 lignes', `${brut} lignes`, brut === 6)
 
-// ---------- F3 : recharger la page en pleine soirée ----------
+// ---------- F3 : recharger la page en pleine journée ----------
 {
   const neuf = M.creerDepotSupabase({ client: client1, etablissementId: barId })
   const { etat, nbOperations } = await neuf.charger()
-  T('F3', 'Recharger la page en pleine soirée', 'même état (hors brouillon d’écran), 6 opérations, aucune en double', `identique=${memeEtat(e1, etat)} opérations=${nbOperations} brouillon perdu=${JSON.stringify(etat.panier)}`, memeEtat(e1, etat) && nbOperations === 6 && Object.keys(etat.panier).length === 0 && Object.keys(e1.panier).length === 1)
+  T('F3', 'Recharger la page en pleine journée', 'même état (hors brouillon d’écran), 6 opérations, aucune en double', `identique=${memeEtat(e1, etat)} opérations=${nbOperations} brouillon perdu=${JSON.stringify(etat.panier)}`, memeEtat(e1, etat) && nbOperations === 6 && Object.keys(etat.panier).length === 0 && Object.keys(e1.panier).length === 1)
   T('F3b', 'La vente relue est complète (ticket payé, tiroir, stock)', '1 ticket payé 2 800 FCFA ; tiroir = 50 000 - 2 000 = 48 000 (les espèces du serveur n’y entrent qu’à sa remise) ; stock béninoise 32', `ticket=${etat.journal[0].statut}/${etat.journal[0].total} tiroir=${M.detailCaisse(etat).attendu} stock=${M.resteDe(etat, 'beninoise')}`, etat.journal.length === 1 && etat.journal[0].statut === 'payee' && etat.journal[0].total === 2800 && M.detailCaisse(etat).attendu === 48000 && M.resteDe(etat, 'beninoise') === 32)
 }
 

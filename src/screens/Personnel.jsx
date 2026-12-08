@@ -37,7 +37,7 @@ function SalaireSheet({ s, pe, onFermer }) {
     <Feuille titre={`Salaire de ${s.nom}`} onFermer={onFermer}>
       <Montant id="sal-m" label="Combien il gagne ?" valeur={v} set={setV} autoFocus />
       <div className="mb-1 mt-3 text-lg font-semibold text-white/75">C'est pour :</div>
-      <Choix options={[['soir', 'Chaque soir travaillé'], ['mois', 'Un mois entier']]} valeur={periode} set={setPeriode} />
+      <Choix options={[['soir', 'Chaque jour travaillé'], ['mois', 'Un mois entier']]} valeur={periode} set={setPeriode} />
       <Bouton brille className="mt-4" onClick={() => { dispatch({ type: 'SALAIRE', id: s.id, montant: num(v), periode }); onFermer() }}>Enregistrer</Bouton>
       <Bouton variante="fantome" className="mt-2" onClick={onFermer}>Annuler</Bouton>
     </Feuille>
@@ -97,7 +97,7 @@ function MouvementSheet({ s, pe, mvt, onFermer }) {
   )
 }
 
-const ligneSalaire = (sal) => (sal ? `${fcfa(sal.montant)} ${sal.periode === 'soir' ? 'par soir' : 'par mois'}` : 'Salaire pas encore noté')
+const ligneSalaire = (sal) => (sal ? `${fcfa(sal.montant)} ${sal.periode === 'soir' ? 'par jour' : 'par mois'}` : 'Salaire pas encore noté')
 
 // ================= La fiche =================
 function Fiche({ id, allerA }) {
@@ -122,7 +122,7 @@ function Fiche({ id, allerA }) {
         </div>
         <div className="mt-3 flex items-center justify-between gap-2 rounded-xl bg-black/25 p-3">
           <div>
-            <div className="text-lg text-white/65">Ce soir</div>
+            <div className="text-lg text-white/65">Aujourd’hui</div>
             <div className={`text-xl font-bold ${pe.present ? 'text-argent' : 'text-white/60'}`}>{pe.present ? '✓ Présent' : 'Absent'}</div>
           </div>
           <button onClick={() => dispatch({ type: 'PRESENCE', id, present: !pe.present })} className="btn-verre min-h-10 rounded-xl px-3 text-lg font-semibold active:scale-95">{pe.present ? 'Mettre absent' : 'Mettre présent'}</button>
@@ -132,7 +132,7 @@ function Fiche({ id, allerA }) {
       <h2 className="mb-2 mt-5 text-2xl font-bold tracking-tight">Son compte</h2>
       <div className="carte divide-y divide-white/10 !rounded-2xl px-3">
         <div className="flex items-baseline justify-between gap-2 py-2.5 text-xl">
-          <span className="text-white/75">{sal?.periode === 'mois' ? 'Salaire du mois' : `${pe.jours} soir${pe.jours > 1 ? 's' : ''} travaillé${pe.jours > 1 ? 's' : ''}`}</span>
+          <span className="text-white/75">{sal?.periode === 'mois' ? 'Salaire du mois' : `${pe.jours} jour${pe.jours > 1 ? 's' : ''} travaillé${pe.jours > 1 ? 's' : ''}`}</span>
           <b className="chiffres">{fcfa(pe.gagne)}</b>
         </div>
         <div className="flex items-baseline justify-between gap-2 py-2.5 text-xl"><span className="text-white/75">Avances déjà données</span><b className="chiffres">− {fcfa(pe.avances)}</b></div>
@@ -147,10 +147,10 @@ function Fiche({ id, allerA }) {
 
       {pe.ecartSoir > 0 && (
         <div className="mt-4 rounded-2xl border border-alerte/50 bg-alerte/10 p-3">
-          <div className="text-xl font-bold text-[#ff7b7b]">Il a un manque ce soir : {fcfa(pe.ecartSoir)}</div>
+          <div className="text-xl font-bold text-[#ff7b7b]">Il a un manque aujourd’hui : {fcfa(pe.ecartSoir)}</div>
           <p className="text-lg text-white/70">Argent pas remis ou clients qui n'ont pas payé. Tu peux le retenir sur son salaire.</p>
           <div className="mt-2 grid grid-cols-2 gap-2">
-            <Bouton variante="neutre" className="!border-braise/60 text-braise" onClick={() => dispatch({ type: 'PERSONNEL_MVT', id, mvt: 'retenue', montant: pe.ecartSoir, motif: 'Écart du soir', source: null, heure: heureMaintenant() })}>Le retenir</Bouton>
+            <Bouton variante="neutre" className="!border-braise/60 text-braise" onClick={() => dispatch({ type: 'PERSONNEL_MVT', id, mvt: 'retenue', montant: pe.ecartSoir, motif: 'Écart du jour', source: null, heure: heureMaintenant() })}>Le retenir</Bouton>
             <Bouton variante="fantome" onClick={() => setFeuille({ type: 'laisser' })}>Laisser tomber</Bouton>
           </div>
         </div>

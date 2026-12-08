@@ -21,7 +21,7 @@ const T = (nom, ok, info = '') => { res.push(ok); console.log(`${ok ? 'OK   ' : 
     }
     const parNom = (n) => p.getByRole('button', { name: n }).first()
 
-    await essai('« Encaissé ce soir » ouvre les tickets (filtre « Tous »)', () => parNom('Encaissé ce soir, voir tous les tickets').click(), async () => (await p.getByRole('button', { name: /^Tous \(/ }).getAttribute('aria-pressed')) === 'true')
+    await essai('« Encaissement de la journée » ouvre les tickets (filtre « Tous »)', () => parNom('Encaissement de la journée, voir tous les tickets').click(), async () => (await p.getByRole('button', { name: /^Tous \(/ }).getAttribute('aria-pressed')) === 'true')
     await essai('« Les serveurs te doivent » ouvre Équipe', () => parNom(/Les serveurs te doivent/).click(), async () => /Touche un serveur pour voir/.test(await texte()))
     await essai('« Clients qui n’ont pas payé » ouvre les prises à encaisser', () => parNom(/Clients qui n.ont pas payé/).click(), async () => (await p.getByRole('button', { name: /^À encaisser \(/ }).getAttribute('aria-pressed')) === 'true')
     await essai('« MoMo déclaré » ouvre Mobile Money', () => parNom(/MoMo déclaré/).click(), async () => (await p.getByRole('heading', { name: 'Mobile Money' }).count()) === 1)
@@ -29,9 +29,9 @@ const T = (nom, ok, info = '') => { res.push(ok); console.log(`${ok ? 'OK   ' : 
     await p.getByRole('button', { name: /^‹?\s*Accueil$/ }).first().click().catch(() => {}); await p.waitForTimeout(400)
     await essai('« Dépenses » ouvre Dépenses du jour', () => parNom(/^Dépenses/).click(), async () => /Dépenses du jour/.test(await texte()))
     await essai('« Ventes par heure » ouvre Rapports', () => parNom('Ventes par heure, ouvrir les rapports').click(), async () => (await p.getByRole('heading', { name: 'Rapports' }).count()) === 1)
-    await essai('« Soirée en cours » ouvre le Point du Soir', () => parNom(/Soirée en cours/).click(), async () => /Point du Soir - /.test(await texte()))
+    await essai('« Journée en cours » ouvre le Le Point', () => parNom(/Journée en cours/).click(), async () => /Le Point - /.test(await texte()))
     await essai('« Nouvelle prise » ouvre la Caisse', () => parNom('Nouvelle prise').click(), async () => /Quel serveur vient prendre/.test(await texte()))
-    await essai('« Faire le point » ouvre le Point du Soir', () => parNom('Faire le point').first().click(), async () => /Point du Soir - /.test(await texte()))
+    await essai('« Faire le point » ouvre le Le Point', () => parNom('Faire le point').first().click(), async () => /Le Point - /.test(await texte()))
     await essai('une ligne de stock ouvre Stock', () => parNom(/^Castel/).click(), async () => /Touche un produit pour ajouter/.test(await texte()))
     await essai('une alerte « À traiter » ouvre son écran (stock)', () => parNom(/bientôt épuisée/).click(), async () => /Touche un produit pour ajouter/.test(await texte()))
     await essai('une ligne « Ce qui se vend le mieux » ouvre Produits', () => parNom(/vendus/).click(), async () => /Carte, prix et stocks/.test(await texte()))

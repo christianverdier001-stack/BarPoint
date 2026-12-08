@@ -111,21 +111,21 @@ const payer = (e, who, lignes, pay = 'especes', extra = {}) => { e = prise(e, wh
   const v = e.ventes[sid(e, 'Jean')]
   T('T7a', 'Clôture avec écart : l’écart est visible', 'écart -1000 visible', `remis-espece=${v.remis - v.espece}`, v.remis - v.espece === -1000)
   let c = run(e, { type: 'CLOTURER' })
-  const soirée = c.soirees[0]
-  T('T7a2', 'Clôture : la soirée est gardée en entier et l’archive en découle', '1 soirée avec tickets/remises/caisse, archive.vendu=7000 manque=1000', `soirees=${c.soirees.length} tickets=${soirée.detail.journal.length} archive=${JSON.stringify(c.archive[0])}`, c.soirees.length === 1 && soirée.detail.journal.length === 1 && c.archive[0].vendu === 7000 && c.archive[0].manque === 1000)
+  const journée = c.soirees[0]
+  T('T7a2', 'Clôture : la journée est gardée en entier et l’archive en découle', '1 journée avec tickets/remises/caisse, archive.vendu=7000 manque=1000', `soirees=${c.soirees.length} tickets=${journée.detail.journal.length} archive=${JSON.stringify(c.archive[0])}`, c.soirees.length === 1 && journée.detail.journal.length === 1 && c.archive[0].vendu === 7000 && c.archive[0].manque === 1000)
   let c2 = run(c, { type: 'REMISE', id: sid(c, 'Jean'), montant: 1000 }, { type: 'AJOUTER_DEPENSE', label: 'Gaz', montant: 3000, caisse: true })
-  T('T7b', 'Après clôture : une remise et une dépense sont-elles refusées ?', 'refusées (soirée figée)', `remis=${c2.ventes[sid(c2, 'Jean')].remis} (avant 6000), dépenses=${c2.depenses.length} (avant 0)`, c2.ventes[sid(c2, 'Jean')].remis === 6000 && c2.depenses.length === 0)
+  T('T7b', 'Après clôture : une remise et une dépense sont-elles refusées ?', 'refusées (journée figée)', `remis=${c2.ventes[sid(c2, 'Jean')].remis} (avant 6000), dépenses=${c2.depenses.length} (avant 0)`, c2.ventes[sid(c2, 'Jean')].remis === 6000 && c2.depenses.length === 0)
   const tous = ['ANNULER_VENTE', 'SUPPRIMER_DEPENSE', 'CAISSE_MOUVEMENT', 'CAISSE_FOND', 'CAISSE_COMPTER', 'MOMO_STATUT', 'ARDOISE_PAYER', 'FIN_SERVICE', 'ROUVRIR_SERVICE', 'ANNULER_REMISE', 'ENCAISSER_COMMANDE']
   const avantJson = JSON.stringify({ ...c, toast: null, seqToast: 0 })
   let c3 = c; for (const t of tous) c3 = run(c3, { type: t, id: c.journal[0].id, montant: 100, sens: 'sortie', compte: 1, motif: 'x', statut: 'recu', clientId: 'x' })
-  T('T7b2', 'Après clôture : 11 autres gestes qui touchent la soirée', 'tous refusés, état identique', `identique=${JSON.stringify({ ...c3, toast: null, seqToast: 0 }) === avantJson}`, JSON.stringify({ ...c3, toast: null, seqToast: 0 }) === avantJson)
+  T('T7b2', 'Après clôture : 11 autres gestes qui touchent la journée', 'tous refusés, état identique', `identique=${JSON.stringify({ ...c3, toast: null, seqToast: 0 }) === avantJson}`, JSON.stringify({ ...c3, toast: null, seqToast: 0 }) === avantJson)
   const tir = run(c, { type: 'PERSONNEL_MVT', id: sid(c, 'Jean'), mvt: 'avance', montant: 5000, motif: 'Avance', source: 'tiroir' }, { type: 'FACTURE_PAYER', id: 'x', montant: 100, source: 'tiroir' })
-  T('T7b3', 'Après clôture : une avance prise dans le tiroir', 'refusée (le tiroir de la soirée ne bouge plus)', `mouvements personnel=${tir.personnel[sid(tir, 'Jean')].mouvements.length} caisse=${tir.caisse.mouvements.length}`, tir.personnel[sid(tir, 'Jean')].mouvements.length === 0 && tir.caisse.mouvements.length === 0)
+  T('T7b3', 'Après clôture : une avance prise dans le tiroir', 'refusée (le tiroir de la journée ne bouge plus)', `mouvements personnel=${tir.personnel[sid(tir, 'Jean')].mouvements.length} caisse=${tir.caisse.mouvements.length}`, tir.personnel[sid(tir, 'Jean')].mouvements.length === 0 && tir.caisse.mouvements.length === 0)
   const dep7 = c2.depenses.reduce((t, d) => t + d.montant, 0)
-  T('T7c', '… l’archive (rapports) reste-t-elle égale aux chiffres de la soirée ?', 'archive = soirée = chiffres en direct (dépenses 0, manque 1000)', `archive.depenses=${c2.archive[0].depenses} / réelles=${dep7} ; archive.manque=${c2.archive[0].manque} / écart réel=${Math.max(0, c2.ventes[sid(c2, 'Jean')].espece - c2.ventes[sid(c2, 'Jean')].remis)}`, c2.archive[0].depenses === dep7 && c2.archive[0].manque === 1000)
+  T('T7c', '… l’archive (rapports) reste-t-elle égale aux chiffres de la journée ?', 'archive = journée = chiffres en direct (dépenses 0, manque 1000)', `archive.depenses=${c2.archive[0].depenses} / réelles=${dep7} ; archive.manque=${c2.archive[0].manque} / écart réel=${Math.max(0, c2.ventes[sid(c2, 'Jean')].espece - c2.ventes[sid(c2, 'Jean')].remis)}`, c2.archive[0].depenses === dep7 && c2.archive[0].manque === 1000)
   let n = run(c2, { type: 'NOUVELLE_JOURNEE', fond: 0 })
   const sn = n.soirees[0]
-  T('T7d', 'Nouvelle soirée : le détail de la soirée précédente reste consultable', 'tickets, paiements, remises de la veille conservés dans la soirée gardée', `journal du jour=${n.journal.length}; soirée gardée: tickets=${sn.detail.journal.length} remises=${sn.detail.ventes[sid(n, 'Jean')].remises.length} caisse=${!!sn.detail.caisse}`, n.journal.length === 0 && sn.detail.journal.length === 1 && sn.detail.ventes[sid(n, 'Jean')].remises.length === 1 && n.soireeId === null)
+  T('T7d', 'Nouvelle journée : le détail de la journée précédente reste consultable', 'tickets, paiements, remises de la veille conservés dans la journée gardée', `journal du jour=${n.journal.length}; journée gardée: tickets=${sn.detail.journal.length} remises=${sn.detail.ventes[sid(n, 'Jean')].remises.length} caisse=${!!sn.detail.caisse}`, n.journal.length === 0 && sn.detail.journal.length === 1 && sn.detail.ventes[sid(n, 'Jean')].remises.length === 1 && n.soireeId === null)
 }
 { // T7f correction après clôture
   let e = prise(bar(), 'Jean', { beninoise: 10 })
@@ -136,19 +136,19 @@ const payer = (e, who, lignes, pay = 'especes', extra = {}) => { e = prise(e, wh
   c = run(c, { type: 'AJOUTER_DEPENSE', label: 'Gaz', montant: 3000, caisse: true }, { type: 'REMISE', id: sid(c, 'Jean'), montant: 1000 })
   c = run(c, { type: 'CORRECTION_FERMER' })
   const s = c.soirees[0]
-  T('T7f2', 'Correction après clôture : dépense oubliée + remise tardive', 'soirée marquée corrigée, avant/après gardés, version d’origine gardée, archive mise à jour, trace', `corrigee=${s.corrigee} avant.dépenses=${s.corrections[0].avant.depenses} après=${s.corrections[0].apres.depenses} avant.benefice=${s.corrections[0].avant.benefice} après=${s.corrections[0].apres.benefice} origineGardée=${s.corrections[0].detailAvant.depenses.length === 0} archive=${c.archive[0].depenses}/corrigee=${c.archive[0].corrigee} traces=${c.traces.map((t) => t.genre).join(',')} correctionOuverte=${c.correction}`, s.corrigee && s.corrections[0].avant.depenses === 0 && s.corrections[0].apres.depenses === 3000 && s.corrections[0].avant.benefice === 7000 && s.corrections[0].apres.benefice === 4000 && s.corrections[0].detailAvant.depenses.length === 0 && c.archive[0].depenses === 3000 && c.archive[0].corrigee === true && c.traces[0].genre === 'correction' && c.correction === null)
+  T('T7f2', 'Correction après clôture : dépense oubliée + remise tardive', 'journée marquée corrigée, avant/après gardés, version d’origine gardée, archive mise à jour, trace', `corrigee=${s.corrigee} avant.dépenses=${s.corrections[0].avant.depenses} après=${s.corrections[0].apres.depenses} avant.benefice=${s.corrections[0].avant.benefice} après=${s.corrections[0].apres.benefice} origineGardée=${s.corrections[0].detailAvant.depenses.length === 0} archive=${c.archive[0].depenses}/corrigee=${c.archive[0].corrigee} traces=${c.traces.map((t) => t.genre).join(',')} correctionOuverte=${c.correction}`, s.corrigee && s.corrections[0].avant.depenses === 0 && s.corrections[0].apres.depenses === 3000 && s.corrections[0].avant.benefice === 7000 && s.corrections[0].apres.benefice === 4000 && s.corrections[0].detailAvant.depenses.length === 0 && c.archive[0].depenses === 3000 && c.archive[0].corrigee === true && c.traces[0].genre === 'correction' && c.correction === null)
   const sans2 = run(e, { type: 'CORRECTION_OUVRIR', motif: 'Test' }, { type: 'CORRECTION_FERMER' })
-  T('T7f3', 'Correction ouverte puis fermée sans rien changer', 'la soirée n’est PAS marquée corrigée', `corrigee=${sans2.soirees[0].corrigee} corrections=${sans2.soirees[0].corrections.length}`, !sans2.soirees[0].corrigee && sans2.soirees[0].corrections.length === 0)
+  T('T7f3', 'Correction ouverte puis fermée sans rien changer', 'la journée n’est PAS marquée corrigée', `corrigee=${sans2.soirees[0].corrigee} corrections=${sans2.soirees[0].corrections.length}`, !sans2.soirees[0].corrigee && sans2.soirees[0].corrections.length === 0)
   const x = run(c, { type: 'CORRECTION_OUVRIR', motif: 'Deuxième retouche' }, { type: 'SUPPRIMER_DEPENSE', id: c.depenses[0].id, motif: 'Finalement non' }, { type: 'NOUVELLE_JOURNEE', fond: 0 })
-  T('T7f4', 'Nouvelle soirée lancée pendant une correction ouverte', 'la correction est terminée d’abord : 2 corrections gardées, la 1re version reste lisible', `corrections=${x.soirees[0].corrections.length} bénéfice=${x.soirees[0].bilan.benefice} 1reOrigine.dépenses=${x.soirees[0].corrections[0].detailAvant.depenses.length} correctionOuverte=${x.correction}`, x.soirees[0].corrections.length === 2 && x.soirees[0].bilan.benefice === 7000 && x.soirees[0].corrections[0].detailAvant.depenses.length === 0 && !x.soirees[0].corrections[1].detailAvant.depenses[0].annulee && !!x.soirees[0].detail.depenses[0].annulee)
+  T('T7f4', 'Nouvelle journée lancée pendant une correction ouverte', 'la correction est terminée d’abord : 2 corrections gardées, la 1re version reste lisible', `corrections=${x.soirees[0].corrections.length} bénéfice=${x.soirees[0].bilan.benefice} 1reOrigine.dépenses=${x.soirees[0].corrections[0].detailAvant.depenses.length} correctionOuverte=${x.correction}`, x.soirees[0].corrections.length === 2 && x.soirees[0].bilan.benefice === 7000 && x.soirees[0].corrections[0].detailAvant.depenses.length === 0 && !x.soirees[0].corrections[1].detailAvant.depenses[0].annulee && !!x.soirees[0].detail.depenses[0].annulee)
   const d = run(etatDepart(), { type: 'CLOTURER' }, { type: 'CORRECTION_OUVRIR', motif: 'x' })
   T('T7f5', 'Démo : correction après clôture', 'indisponible (message), la démo ne garde rien', `correction=${d.correction} soirees=${d.soirees.length}`, d.correction === null && d.soirees.length === 0)
   const auto = run(prise(bar(), 'Jean', { beninoise: 2 }), { type: 'NOUVELLE_JOURNEE', fond: 0 })
-  T('T7f6', 'Nouvelle soirée lancée SANS avoir clôturé', 'la soirée est clôturée d’abord (automatiquement) et gardée : rien ne se perd', `soirees=${auto.soirees.length} auto=${auto.soirees[0]?.auto} tickets=${auto.soirees[0]?.detail.journal.length} statut=${auto.soirees[0]?.detail.journal[0].statut} traces=${auto.traces.length}`, auto.soirees.length === 1 && auto.soirees[0].auto && auto.soirees[0].detail.journal.length === 1 && auto.soirees[0].detail.journal[0].statut === 'impayee')
+  T('T7f6', 'Nouvelle journée lancée SANS avoir clôturé', 'la journée est clôturée d’abord (automatiquement) et gardée : rien ne se perd', `soirees=${auto.soirees.length} auto=${auto.soirees[0]?.auto} tickets=${auto.soirees[0]?.detail.journal.length} statut=${auto.soirees[0]?.detail.journal[0].statut} traces=${auto.traces.length}`, auto.soirees.length === 1 && auto.soirees[0].auto && auto.soirees[0].detail.journal.length === 1 && auto.soirees[0].detail.journal[0].statut === 'impayee')
   const deux = run(c, { type: 'NOUVELLE_JOURNEE', fond: 0 }, { type: 'AJOUTER_SERVEUR', nom: 'Z', role: 'serveur' })
   const z = prise(deux, 'Z', { castel: 1 }); const z2 = run(z, { type: 'ENCAISSER_COMMANDE', id: z.journal[0].id, paiementId: 'especes' }, { type: 'CLOTURER' })
   const j = joursArchive(z2.archive)
-  T('T7f7', 'Deux soirées le même jour', 'deux soirées gardées, une seule ligne par jour dans les rapports (somme)', `soirees=${z2.soirees.length} archive=${z2.archive.length} jours=${j.length} vendu=${j[0]?.vendu}`, z2.soirees.length === 2 && j.length === 1 && j[0].vendu === 7000 + 700)
+  T('T7f7', 'Deux journées le même jour', 'deux journées gardées, une seule ligne par jour dans les rapports (somme)', `soirees=${z2.soirees.length} archive=${z2.archive.length} jours=${j.length} vendu=${j[0]?.vendu}`, z2.soirees.length === 2 && j.length === 1 && j[0].vendu === 7000 + 700)
 }
 { // T9 corrections / traces
   let e = payer(bar(), 'Jean', { beninoise: 2 })
@@ -175,6 +175,10 @@ const payer = (e, who, lignes, pay = 'especes', extra = {}) => { e = prise(e, wh
   const q0 = run(q, { type: 'ECART_IGNORER', id: sid(q, 'Jean') })
   q = run(q, { type: 'ECART_IGNORER', id: sid(q, 'Jean'), motif: 'Mariam règle demain' })
   const d = q.personnel[sid(q, 'Jean')].ecartDecision
+  for (const motif of ['Écart du jour', 'Écart du soir']) {
+    const bj = bar(); const qm = run(bj, { type: 'PERSONNEL_MVT', id: sid(bj, 'Jean'), mvt: 'retenue', montant: 500, motif, source: null })
+    T(`T9c-${motif.slice(9)}`, `La retenue « ${motif} » (nouveau nom ou ancien nom déjà gardé dans le journal) est une décision sur l’écart`, 'ecartDecision = retenue', JSON.stringify(qm.personnel[sid(qm, 'Jean')].ecartDecision?.type), qm.personnel[sid(qm, 'Jean')].ecartDecision?.type === 'retenue')
+  }
   T('T9c', 'Ignorer l’écart d’un serveur', 'refusé sans motif ; sinon décision datée avec motif et montant, écart plus compté', `sansMotif=${q0.personnel[sid(q0, 'Jean')].ecartDecision} décision=${JSON.stringify(d)} écartAvant=${avantEc} écartAprès=${calculer(q).personnel[sid(q, 'Jean')].ecartSoir}`, q0.personnel[sid(q0, 'Jean')].ecartDecision === null && d?.type === 'ignore' && d.motif && d.le && d.montant === 7000 && calculer(q).personnel[sid(q, 'Jean')].ecartSoir === 0)
 }
 { // T9d avoir (ardoise partiellement payée puis vente annulée)
@@ -262,11 +266,11 @@ const payer = (e, who, lignes, pay = 'especes', extra = {}) => { e = prise(e, wh
   T('T11d', '11 façons d’abîmer un fichier de sauvegarde', 'les 11 sont refusées', `refusées ${refus}/11 ; acceptées à tort : ${Object.entries(cas).filter(([, v]) => v).map(([k]) => k).join(', ') || 'aucune'}`, refus === 11)
   const bon = lireSauvegarde(JSON.stringify({ ...JSON.parse(txt), v: 1, etat: { ...JSON.parse(txt).etat, archive: [{ iso: '2026-11-30', mois: 10, date: 'Lun 30 Nov', vendu: 100000, momo: 0, cout: 0, depenses: 0, benefice: 100000, manque: 0 }], soirees: undefined, traces: undefined, opsFaites: undefined } }))
   T('T11e', 'Ancienne copie (version 1) : acceptée et remise à niveau', 'acceptée, archive marquée « ancienne », nouveaux champs présents', `acceptée=${!!bon} ancienne=${bon?.etat.archive[0]?.ancienne} soirees=${JSON.stringify(bon?.etat.soirees)} traces=${JSON.stringify(bon?.etat.traces)}`, !!bon && bon.etat.archive[0].ancienne === true && Array.isArray(bon.etat.soirees) && Array.isArray(bon.etat.traces))
-  if (bon) { // une vieille copie doit pouvoir continuer : clôturer une soirée à côté de l'archive ancienne
+  if (bon) { // une vieille copie doit pouvoir continuer : clôturer une journée à côté de l'archive ancienne
     let v = bon.etat
     v = run(v, { type: 'CLOTURER' })
     const j = joursArchive(v.archive)
-    T('T11f', 'Ancienne copie : on clôture une soirée à côté de l’archive ancienne', 'l’archive ancienne est gardée, la nouvelle s’ajoute', `lignes=${v.archive.length} jours=${j.map((x) => x.iso).join(',')}`, v.archive.some((x) => x.ancienne && x.vendu === 100000) && v.archive.length === 2)
+    T('T11f', 'Ancienne copie : on clôture une journée à côté de l’archive ancienne', 'l’archive ancienne est gardée, la nouvelle s’ajoute', `lignes=${v.archive.length} jours=${j.map((x) => x.iso).join(',')}`, v.archive.some((x) => x.ancienne && x.vendu === 100000) && v.archive.length === 2)
   }
   const e5 = run(bar(), { type: 'RESTAURER', etat: { serveurs: 'non' } })
   T('T11g', 'Action RESTAURER avec des données abîmées (même si l’écran n’a rien vu)', 'refusée, l’état actuel est intact', `serveurs=${e5.serveurs.length}`, e5.serveurs.length === 2)
@@ -276,7 +280,7 @@ const payer = (e, who, lignes, pay = 'especes', extra = {}) => { e = prise(e, wh
   e = run(e, { type: 'ENCAISSER_COMMANDE', id: e.journal[0].id, paiementId: 'especes' }, { type: 'REMISE', id: sid(e, 'Jean'), montant: 7000 })
   const v = e.ventes[sid(e, 'Jean')]
   const c = run(e, { type: 'CLOTURER' })
-  T('T7e', 'Clôture sans écart', 'écart = 0, soirée clôturée, 1 ligne d’archive', `écart=${v.remis - v.espece} cloture=${c.cloture} archive=${c.archive.length}`, v.remis - v.espece === 0 && c.cloture && c.archive.length === 1)
+  T('T7e', 'Clôture sans écart', 'écart = 0, journée clôturée, 1 ligne d’archive', `écart=${v.remis - v.espece} cloture=${c.cloture} archive=${c.archive.length}`, v.remis - v.espece === 0 && c.cloture && c.archive.length === 1)
   let k = run(bar(), { type: 'CAISSE_FOND', montant: 50000 })
   const att = detailCaisse(k).attendu
   k = run(k, { type: 'CAISSE_COMPTER', compte: 47000 })
@@ -296,10 +300,10 @@ const payer = (e, who, lignes, pay = 'especes', extra = {}) => { e = prise(e, wh
   const fa = run(f, { type: 'CAISSE_ANNULER', id: f.caisse.mouvements[0].id, motif: 'Payée par erreur' })
   T('T13b', 'Annuler la sortie de tiroir d’un paiement fournisseur', 'la facture redevient à payer (20 000), tiroir revenu à 100 000', `reste=${M.resteFacture(fa.factures[0])} tiroir=${detailCaisse(fa).attendu} paiementGardé=${fa.factures[0].paiements.length}`, M.resteFacture(fa.factures[0]) === 20000 && detailCaisse(fa).attendu === 100000 && fa.factures[0].paiements.length === 1)
 }
-{ // T14 écart de stock non tranché à travers une nouvelle soirée + capacité
+{ // T14 écart de stock non tranché à travers une nouvelle journée + capacité
   let e = run(bar(), { type: 'AJOUTER_CASIERS', id: 'beninoise', casiers: 2 })
   e = run(e, { type: 'STOCK_COMPTER', id: 'beninoise', compte: 20 }, { type: 'CLOTURER' }, { type: 'NOUVELLE_JOURNEE', fond: 0 })
-  T('T14a', 'Un écart de stock pas encore tranché traverse la nouvelle soirée', 'l’écart (-4) est toujours là, ouvert', `ligne=${JSON.stringify(e.inventaire?.lignes?.beninoise)}`, e.inventaire?.lignes?.beninoise?.statut === 'ouvert' && e.inventaire.lignes.beninoise.ecart === -4)
+  T('T14a', 'Un écart de stock pas encore tranché traverse la nouvelle journée', 'l’écart (-4) est toujours là, ouvert', `ligne=${JSON.stringify(e.inventaire?.lignes?.beninoise)}`, e.inventaire?.lignes?.beninoise?.statut === 'ouvert' && e.inventaire.lignes.beninoise.ecart === -4)
   e = run(e, { type: 'STOCK_ECART_REGLER', id: 'beninoise', decision: 'corriger' })
   T('T14b', '… et on peut le trancher le lendemain', 'stock = 20', `reste=${resteDe(e, 'beninoise')}`, resteDe(e, 'beninoise') === 20)
 }
@@ -374,10 +378,10 @@ const payer = (e, who, lignes, pay = 'especes', extra = {}) => { e = prise(e, wh
   T('T16d', 'Prise autonome invalide (produit inconnu, quantité négative, serveur inconnu) : refusée, rien noté', '0 ticket pour les 3', `${mauvais.journal.length}/${mauvais2.journal.length}/${mauvais3.journal.length}`, mauvais.journal.length + mauvais2.journal.length + mauvais3.journal.length === 0)
 }
 
-// ---- D14 : la soirée se coupe à 6 h du matin ----
+// ---- Journée libre : plus aucune coupure automatique (bar de jour, de nuit ou 24 h sur 24) ----
 {
   process.env.TZ = 'Africa/Porto-Novo' // heure du Bénin : l'appareil du gérant
-  const { coupureDue, coupureApres, jourActivite, idDeterministe } = M
+  const { jourActivite } = M
   const heure = (j, h, m = 0) => new Date(2026, 11, j, h, m, 0, 0).getTime()   // décembre 2026, heure de l'appareil
   const at = (e, le, a) => R(e, { ...H, opId: `d14-${N++}`, le, ...a })
   const preparer = (leOuverture) => {
@@ -388,36 +392,27 @@ const payer = (e, who, lignes, pay = 'especes', extra = {}) => { e = prise(e, wh
   }
   const lundi21 = heure(7, 21)
   let e = preparer(lundi21)
-  T('K1a', 'La soirée s’ouvre à la première vente (pas au réglage du bar)', `ouvertLe = lundi 21 h ; avant la vente : vide`, `ouvertLe=${e.ouvertLe === lundi21} avant=${preparer && etatVide('x').ouvertLe}`, e.ouvertLe === lundi21 && !etatVide('x').ouvertLe)
-  T('K1b', 'Mardi 5 h 59 : rien à couper', 'null', String(coupureDue(e, heure(8, 5, 59))), coupureDue(e, heure(8, 5, 59)) === null)
-  const g = coupureDue(e, heure(8, 6, 0))
-  T('K1c', 'Mardi 6 h 00 : la coupure est due, datée de 6 h pile', 'CLOTURER auto à mardi 6 h 00', `${g?.type} ${g?.auto} ${g && new Date(g.le).getHours()}h${g && new Date(g.le).getMinutes()}`, !!g && g.type === 'CLOTURER' && g.auto === 'coupure' && g.le === heure(8, 6, 0))
-  T('K1d', 'Même soirée = même identifiant (deux téléphones ne coupent pas deux fois)', 'identiques et au format uuid', `${g.opId}`, g.opId === coupureDue(e, heure(8, 9, 0)).opId && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-8[0-9a-f]{3}-[0-9a-f]{12}$/.test(g.opId) && idDeterministe('a') !== idDeterministe('b'))
-  const c = R(e, g)
+  T('K1a', 'La journée s’ouvre à la première vente (pas au réglage du bar)', `ouvertLe = lundi 21 h ; avant la vente : vide`, `ouvertLe=${e.ouvertLe === lundi21} avant=${etatVide('x').ouvertLe}`, e.ouvertLe === lundi21 && !etatVide('x').ouvertLe)
+  T('K1b', 'Il n’existe plus de coupure automatique (ni calcul d’heure de coupure, ni geste automatique)', 'coupureDue, coupureApres absents', `${typeof M.coupureDue} ${typeof M.coupureApres}`, M.coupureDue === undefined && M.coupureApres === undefined && M.HEURE_COUPURE === undefined)
+  // Un geste très tard (mardi 14 h, 17 h après la « 6 h » d'avant) est accepté : la journée du lundi est toujours ouverte
+  const tard = at(e, heure(8, 14, 0), { type: 'AJOUTER_DEPENSE', label: 'Gaz', montant: 3000 })
+  T('K1c', 'Mardi 14 h, la journée ouverte lundi 21 h est toujours ouverte : on y note une dépense', 'pas clôturée, dépense notée', `cloture=${tard.cloture} depenses=${tard.depenses.length}`, !tard.cloture && tard.depenses.length === e.depenses.length + 1 && tard.soirees.length === e.soirees.length)
+  // On clôture quand on veut, avec l'heure qu'on veut
+  const c = at(tard, heure(8, 14, 30), { type: 'CLOTURER', heure: '14:30' })
   const s = c.soirees.at(-1)
-  T('K2a', 'La coupure clôture la soirée, qui porte le nom du jour d’OUVERTURE (lundi) et non de la coupure (mardi)', 'cloture, date « Lun 7 Déc », auto=coupure', `cloture=${c.cloture} date=${s?.date} auto=${s?.auto}`, c.cloture && s.date === 'Lun 7 Déc' && s.auto === 'coupure' && s.iso === '2026-12-07')
-  T('K2b', 'La commande pas encore payée passe en impayée (rien ne disparaît), et une trace dit pourquoi', 'impayee + trace « à 6 h du matin »', `${c.journal[0].statut} / ${c.traces?.at(-1)?.label}`, c.journal[0].statut === 'impayee' && /6 h du matin/.test(c.traces.at(-1).label))
-  T('K2c', 'Rejouer la coupure ne change rien (double réception)', 'même état', 'identique=' + (R(c, g) === c), R(c, g) === c)
-  T('K2d', 'Une fois coupée, plus de nouvelle coupure', 'null', String(coupureDue(c, heure(9, 7))), coupureDue(c, heure(9, 7)) === null)
-  const refus = at(c, heure(8, 7, 0), { type: 'PRISE' })
-  T('K2e', 'Une vente à 7 h après la coupure est refusée avec un message (la soirée est close)', 'journal inchangé', `${refus.journal.length} ticket(s)`, refus.journal.length === c.journal.length)
-  // nouvelle journée, nouvelle soirée
-  let n = at(c, heure(8, 8, 0), { type: 'NOUVELLE_JOURNEE', fond: 5000 })
-  T('K3a', 'Nouvelle journée : plus d’ouverture en cours', 'ouvertLe vide, soirée ouverte', `ouvertLe=${n.ouvertLe} cloture=${n.cloture}`, !n.ouvertLe && !n.cloture)
-  T('K3b', 'Sans vente, aucune coupure (une soirée vide ne s’archive pas toute seule)', 'null', String(coupureDue(n, heure(10, 6))), coupureDue(n, heure(10, 6)) === null)
+  T('K2a', 'Le point se fait à la main, à l’heure choisie ; la journée porte le nom du jour d’OUVERTURE (lundi)', 'cloture, date « Lun 7 Déc », pas auto', `cloture=${c.cloture} date=${s?.date} auto=${s?.auto}`, c.cloture && s.date === 'Lun 7 Déc' && !s.auto && s.clotureHeure === '14:30')
+  // Les anciennes clôtures automatiques (déjà dans le journal du vrai bar) se relisent toujours
+  const ancien = R(e, { ...H, type: 'CLOTURER', auto: 'coupure', opId: 'ancienne-coupure', le: heure(8, 6, 0), heure: '06:00' })
+  T('K2b', 'Une ancienne clôture automatique « à 6 h » déjà gardée se relit encore (commande non payée → impayée, trace)', 'cloture, impayee, trace « 6 h du matin »', `${ancien.cloture} ${ancien.journal[0].statut} / ${ancien.traces?.at(-1)?.label}`, ancien.cloture && ancien.journal[0].statut === 'impayee' && /6 h du matin/.test(ancien.traces.at(-1).label) && ancien.soirees.at(-1).auto === 'coupure')
+  T('K2c', 'Rejouer une clôture ne change rien (double réception)', 'même état', 'identique=' + (R(c, { ...H, type: 'CLOTURER', opId: 'x2', le: heure(8, 15) }) === c), R(c, { ...H, type: 'CLOTURER', opId: 'x2', le: heure(8, 15) }) === c)
+  const refus = at(c, heure(8, 15, 0), { type: 'PRISE' })
+  T('K2e', 'Une vente après le point est refusée avec un message (la journée est close)', 'journal inchangé', `${refus.journal.length} ticket(s)`, refus.journal.length === c.journal.length)
+  // nouvelle journée quand on veut
+  let n = at(c, heure(8, 16, 0), { type: 'NOUVELLE_JOURNEE', fond: 5000 })
+  T('K3a', 'Nouvelle journée quand on veut : plus d’ouverture en cours', 'ouvertLe vide, journée ouverte', `ouvertLe=${n.ouvertLe} cloture=${n.cloture}`, !n.ouvertLe && !n.cloture)
   n = at(n, heure(8, 20), { type: 'AJOUTER_CASIERS', id: 'beninoise', casiers: 1 }); n = at(n, heure(8, 20, 1), { type: 'CHOISIR_SERVEUR', id: n.serveurs[0].id }); n = at(n, heure(8, 20, 2), { type: 'SET_QTE', id: 'beninoise', qte: 1 }); n = at(n, heure(8, 20, 3), { type: 'PRISE' })
-  T('K3c', 'La soirée suivante s’ouvre à sa propre première vente', 'ouvertLe = mardi 20 h 03 (heure de la première vente)', `${new Date(n.ouvertLe).toISOString()}`, n.ouvertLe === heure(8, 20, 3))
-  // ouverte après minuit : coupée à 6 h le même matin
-  const nuit = preparer(heure(8, 2, 30))
-  T('K4', 'Ouverte à 2 h 30 du matin : coupée à 6 h le MÊME matin, et nommée la veille', 'coupure mardi 6 h, date « Lun 7 Déc »', `${new Date(coupureDue(nuit, heure(8, 6, 1)).le).getDate()} ${R(nuit, coupureDue(nuit, heure(8, 6, 1))).soirees.at(-1).date}`, coupureDue(nuit, heure(8, 6, 1)).le === heure(8, 6) && R(nuit, coupureDue(nuit, heure(8, 6, 1))).soirees.at(-1).date === 'Lun 7 Déc')
-  T('K5a', 'Jour d’activité : 2 h du matin appartient à la veille', 'lundi', jourActivite(heure(8, 2)).getDate() + '', jourActivite(heure(8, 2)).getDate() === 7 && jourActivite(heure(8, 6)).getDate() === 8)
-  T('K5b', 'La 6 h suivante est strictement après l’instant donné (6 h pile → le lendemain)', 'mardi 6 h puis mercredi 6 h', `${new Date(coupureApres(heure(8, 5, 59))).getDate()} ${new Date(coupureApres(heure(8, 6))).getDate()}`, coupureApres(heure(8, 5, 59)) === heure(8, 6) && coupureApres(heure(8, 6)) === heure(9, 6))
-  // démo : jamais
-  let d = etatDepart(); d = at(d, heure(7, 21), { type: 'AJOUTER_SERVEUR', nom: 'X', role: 'serveur' })
-  T('K6', 'En démo : aucune coupure', 'null', String(coupureDue(d, heure(20, 6))), coupureDue(d, heure(20, 6)) === null)
-  // correction ouverte : pas de coupure
-  const corr = at(c, heure(8, 6, 30), { type: 'CORRECTION_OUVRIR', motif: 'Oubli' })
-  T('K7', 'Pendant une correction, pas de coupure', 'null', String(coupureDue(corr, heure(10, 6))), coupureDue(corr, heure(10, 6)) === null)
+  T('K3c', 'La journée suivante s’ouvre à sa propre première vente', 'ouvertLe = mardi 20 h 03 (heure de la première vente)', `${new Date(n.ouvertLe).toISOString()}`, n.ouvertLe === heure(8, 20, 3))
+  T('K5a', 'Date d’une journée : un premier geste à 2 h du matin porte le nom de la veille (règle gardée pour les journées déjà gardées)', 'lundi', jourActivite(heure(8, 2)).getDate() + '', jourActivite(heure(8, 2)).getDate() === 7 && jourActivite(heure(8, 6)).getDate() === 8)
   // rejouer depuis une sauvegarde : l'heure d'ouverture est gardée
   const relu = lireSauvegarde(exporterSauvegarde(e))
   T('K8', 'L’heure d’ouverture survit à une sauvegarde / restauration', 'ouvertLe identique', `${relu?.etat?.ouvertLe === lundi21}`, relu?.etat?.ouvertLe === lundi21)
@@ -480,9 +475,9 @@ const payer = (e, who, lignes, pay = 'especes', extra = {}) => { e = prise(e, wh
   T('C12', 'Une charge payée ne s’affiche plus en alerte', 'le 10 : Eau!', noms(le(10)), noms(le(10)) === 'Eau!')
   const j = (a, b) => M.echeance(a, b)
   T('C13', 'Le 31 d’un mois de 30 jours tombe le 30 ; sans jour : pas d’échéance', '30 avril ; null', `${j('2026-04', 31)?.getDate()} ; ${j('2026-04', 0)}`, j('2026-04', 31).getDate() === 30 && j('2026-04', 0) === null)
-  // les charges du mois ne touchent ni le bénéfice du soir ni le tiroir
+  // les charges du mois ne touchent ni le bénéfice du jour ni le tiroir
   const avant = calculer(e, LE0), apres = calculer(p, LE0)
-  T('C14', 'Payer une charge ne change ni le bénéfice du soir ni le tiroir', 'identiques', `${avant.benefice}=${apres.benefice} / ${avant.caisse.attendu}=${apres.caisse.attendu}`, avant.benefice === apres.benefice && avant.caisse.attendu === apres.caisse.attendu)
+  T('C14', 'Payer une charge ne change ni le bénéfice du jour ni le tiroir', 'identiques', `${avant.benefice}=${apres.benefice} / ${avant.caisse.attendu}=${apres.caisse.attendu}`, avant.benefice === apres.benefice && avant.caisse.attendu === apres.caisse.attendu)
   // le même geste rejoué ne paie pas deux fois
   const g1 = { type: 'CHARGE_PAYER', chargeId: loyer.id, mois: MOIS, montant: 160000, opId: 'rejeu1', le: LE0, heure: '10:00' }
   const rejoue = R(R(e, g1), g1)

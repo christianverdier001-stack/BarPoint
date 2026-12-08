@@ -122,7 +122,7 @@ const cinqOps = () => { let e = M.etatVide('Synchro'); const ops = []; for (cons
   const f = nouvelleFile(bar)
   f.sync.ajouter(choix.refuse.op); f.sync.ajouter(choix.suite.op); await calme(f.sync)
   const e = f.sync.etat()
-  T('S6', 'La base refuse (soirée clôturée ailleurs) : l’opération sort de la file avec sa raison, la suivante part', `refus « soiree_cloturee » pour ${choix.refuse.type}, suivante (${choix.suite.type}) enregistrée, file vide`, `refus=${JSON.stringify(e.refus.map((r) => [r.type, r.raison]))}, en attente=${e.nbEnAttente}, base=${await compte(bar)} (préparation ${choix.avant.length} + 1)`, e.refus.length === 1 && e.refus[0].raison === 'soiree_cloturee' && e.refus[0].type === choix.refuse.type && e.nbEnAttente === 0 && (await compte(bar)) === choix.avant.length + 1 && !e.horsLigne)
+  T('S6', 'La base refuse (journée clôturée ailleurs) : l’opération sort de la file avec sa raison, la suivante part', `refus « soiree_cloturee » pour ${choix.refuse.type}, suivante (${choix.suite.type}) enregistrée, file vide`, `refus=${JSON.stringify(e.refus.map((r) => [r.type, r.raison]))}, en attente=${e.nbEnAttente}, base=${await compte(bar)} (préparation ${choix.avant.length} + 1)`, e.refus.length === 1 && e.refus[0].raison === 'soiree_cloturee' && e.refus[0].type === choix.refuse.type && e.nbEnAttente === 0 && (await compte(bar)) === choix.avant.length + 1 && !e.horsLigne)
 }
 
 // ---------- S7 : la connexion a expiré ----------

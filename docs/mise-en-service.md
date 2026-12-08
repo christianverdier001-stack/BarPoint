@@ -28,7 +28,7 @@ Tu pousses sur `main` : Vercel reconstruit et publie tout seul. Chaque construct
 
 - **Authentication, URL Configuration** : mets **Site URL** = l'adresse de ton site Vercel. Elle servira dès qu'un e-mail contiendra un lien.
 - **Plan gratuit conservé (choix du propriétaire).** Deux conséquences :
-  - **Mise en pause.** Supabase met un projet gratuit en pause après environ une semaine sans activité. Un bar qui sert chaque soir n'est pas concerné : ses requêtes comptent comme de l'activité. Le risque existe en cas de fermeture d'une semaine ou plus, ou pendant les essais. Si le projet est en pause : Supabase, **Restore project** (les données sont conservées 90 jours). Pour l'éviter sans payer, Vercel appelle `/api/ping` une fois par jour vers 5 h 17 UTC (`crons` dans `vercel.json`, code dans `api/ping.js`) : une seule requête à la base, sans rien lire ni écrire, avec la clé publique uniquement. Ça dépend du site Vercel (s'il est suspendu, l'appel s'arrête) et je n'ai pas de confirmation écrite de Supabase que cette requête compte comme activité : en cas de doute, ouvre l'app et connecte-toi au moins une fois par semaine. Pour vérifier qu'il tourne : Vercel, ton projet, **Settings, Cron Jobs** (il s'affiche après le prochain déploiement).
+  - **Mise en pause.** Supabase met un projet gratuit en pause après environ une semaine sans activité. Un bar qui sert chaque jour n'est pas concerné : ses requêtes comptent comme de l'activité. Le risque existe en cas de fermeture d'une semaine ou plus, ou pendant les essais. Si le projet est en pause : Supabase, **Restore project** (les données sont conservées 90 jours). Pour l'éviter sans payer, Vercel appelle `/api/ping` une fois par jour vers 5 h 17 UTC (`crons` dans `vercel.json`, code dans `api/ping.js`) : une seule requête à la base, sans rien lire ni écrire, avec la clé publique uniquement. Ça dépend du site Vercel (s'il est suspendu, l'appel s'arrête) et je n'ai pas de confirmation écrite de Supabase que cette requête compte comme activité : en cas de doute, ouvre l'app et connecte-toi au moins une fois par semaine. Pour vérifier qu'il tourne : Vercel, ton projet, **Settings, Cron Jobs** (il s'affiche après le prochain déploiement).
   - **Pas de sauvegarde automatique côté serveur.** Ce qui la remplace (Menu, Paramètres, Sauvegarde et copies, « Copie automatique » : chaque jour, chaque semaine, chaque mois ou jamais ; semaine par défaut) : (1) chaque téléphone garde une copie complète du bar, et, pour un bar non synchronisé, les 5 dernières copies automatiques (elles sauvent d'une fausse manœuvre, pas d'un téléphone perdu), (2) **Menu, Sauvegarde** exporte un fichier que le gérant range ailleurs (l'app le rappelle selon la fréquence choisie ; un site web ne peut pas ranger un fichier tout seul ailleurs), (3) le journal en base ne s'efface jamais. Ce n'est **pas** une vraie sauvegarde : si le projet Supabase était supprimé ou corrompu, seules ces copies sauvent les données. Acceptable pour des essais ; pour un bar qui dépend de BarPoint, le plan **Pro** (environ 25 $ par mois) devient le bon réflexe.
 - **« Confirm email »** : il est **désactivé** aujourd'hui. Conséquence : n'importe qui peut créer un compte avec n'importe quelle adresse, sans la prouver. L'activer est inutile tant qu'il n'y a pas un service d'envoi d'e-mails à toi (le service intégré à Supabase n'envoie qu'aux membres de ton équipe Supabase). Quand tu auras un domaine et un service d'envoi (Resend, Brevo...), on branchera les e-mails, puis on activera la confirmation.
 - **Mot de passe oublié** : pas de réinitialisation automatique pour la même raison. En attendant, tu le fais à la main : **Authentication, Users**, ouvre le compte, **Send password recovery** ou change le mot de passe.
@@ -64,9 +64,9 @@ Aucun de mes tests n'a tourné sur un vrai téléphone. Fais cette liste sur le 
 5. **Mets le téléphone en mode avion.** Fais deux prises. La pastille dit « à envoyer » ou « Hors ligne », mais tu peux continuer.
 6. **Ferme complètement l'app** (retire-la des applications récentes), rouvre-la, toujours en mode avion : elle s'ouvre, tes deux prises sont là.
 7. **Désactive le mode avion.** En quelques secondes, la pastille repasse à **Synchronisé**.
-8. Essaie de **clôturer** pendant une coupure (mode avion, une prise, puis Point du Soir) : l'app refuse et explique.
+8. Essaie de **clôturer** pendant une coupure (mode avion, une prise, puis Le Point) : l'app refuse et explique.
 9. Sur **un deuxième téléphone** (ou un ordinateur), connecte-toi avec le même compte, **Mes bars**, ouvre le bar : tout est là.
-10. Laisse une prise **non payée** à la fin de la soirée et vérifie le lendemain après 6 h : le bandeau « clôturée automatiquement à 6 h » apparaît.
+10. Laisse la journée **ouverte** (ne clôture pas) et regarde le lendemain après 6 h : rien ne se clôture tout seul. Tu fais le point quand tu veux (Le Point, « Clôturer la journée »), puis « Nouvelle journée ».
 
 Si une étape échoue, note laquelle, l'heure, le modèle du téléphone et envoie-moi une capture : je corrige.
 
@@ -77,7 +77,7 @@ Si une étape échoue, note laquelle, l'heure, le modèle du téléphone et envo
 - **Pas de réinitialisation de mot de passe par e-mail** ni de confirmation d'e-mail (voir plus haut).
 - **Pas d'intégration Mobile Money automatique** : le gérant vérifie lui-même sur son téléphone (écran Mobile Money).
 - **Pas testé sur un vrai réseau mobile instable** : les coupures sont simulées.
-- Une action refusée par la base (par exemple une soirée clôturée depuis un autre téléphone) est perdue : la raison s'affiche et l'écran se recale sur la base.
+- Une action refusée par la base (par exemple une journée clôturée depuis un autre téléphone) est perdue : la raison s'affiche et l'écran se recale sur la base.
 
 ## 6. Relancer les tests (pour un développeur)
 

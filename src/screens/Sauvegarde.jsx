@@ -187,7 +187,7 @@ function Restaurer({ s, onFermer, dispatch, allerA }) {
       <div className="rounded-xl bg-black/25 p-3 text-lg">
         <div className="text-xl font-bold">{s.etat.nomBar}</div>
         <div className="text-white/65">{s.enregistre ? `Copie du ${jourDe(s.enregistre)} à ${heureDe(s.enregistre)}` : 'Date inconnue'}</div>
-        <div className="text-white/65">{s.etat.serveurs.length} serveur{s.etat.serveurs.length > 1 ? 's' : ''} · {(s.etat.archive?.length || 0)} ligne{(s.etat.archive?.length || 0) > 1 ? 's' : ''} d’historique · {(s.etat.soirees?.length || 0)} soirée{(s.etat.soirees?.length || 0) > 1 ? 's' : ''} gardée{(s.etat.soirees?.length || 0) > 1 ? 's' : ''} en détail</div>
+        <div className="text-white/65">{s.etat.serveurs.length} serveur{s.etat.serveurs.length > 1 ? 's' : ''} · {(s.etat.archive?.length || 0)} ligne{(s.etat.archive?.length || 0) > 1 ? 's' : ''} d’historique · {(s.etat.soirees?.length || 0)} journée{(s.etat.soirees?.length || 0) > 1 ? 's' : ''} gardée{(s.etat.soirees?.length || 0) > 1 ? 's' : ''} en détail</div>
       </div>
       <p className="mt-3 text-lg text-white/75">Ce que tu as maintenant sur ce téléphone sera remplacé.</p>
       <Bouton variante="alerte" className="mt-3" onClick={() => { dispatch({ type: 'RESTAURER', etat: s.etat }); onFermer(); allerA('accueil') }}>Oui, restaurer</Bouton>

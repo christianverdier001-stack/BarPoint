@@ -21,7 +21,7 @@ const T = (nom, ok, info = '') => { res.push({ nom, ok }); console.log(`${ok ? '
   T('S3 Une requête vers un site inconnu est bloquée (aucune fuite de données possible)', ext === 'bloqué', ext)
   await page.evaluate(() => { window.__csp = [] }); consoles.length = 0   // les deux blocages ci-dessus étaient voulus : on repart de zéro
   // on parcourt les écrans
-  const ecrans = ['Équipe', 'Stock', 'Point du Soir', 'Caisse', 'Accueil']
+  const ecrans = ['Équipe', 'Stock', 'Le Point', 'Caisse', 'Accueil']
   for (const e of ecrans) { await page.getByRole('navigation', { name: 'Menu principal' }).getByRole('button', { name: e }).click(); await page.waitForTimeout(250) }
   await page.getByRole('button', { name: 'Menu', exact: true }).click(); await page.waitForTimeout(250)
   for (const e of ['Ardoise', 'Personnel', 'Fournisseurs', 'Mobile Money', 'Dépenses du jour', 'Charges du mois', 'Promotions', 'Rapports', 'Paramètres']) {

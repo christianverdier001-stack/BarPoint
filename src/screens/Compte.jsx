@@ -51,7 +51,7 @@ export default function Compte({ allerA, onConnexion }) {
   })
   const nomLocal = local?.nom || null
   const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`
-  const contenuLocal = local ? [local.prises && pluriel(local.prises, 'prise'), local.soirees && pluriel(local.soirees, 'soirée gardée'), local.depenses && pluriel(local.depenses, 'dépense')].filter(Boolean).join(', ') : ''
+  const contenuLocal = local ? [local.prises && pluriel(local.prises, 'prise'), local.soirees && pluriel(local.soirees, 'journée gardée'), local.depenses && pluriel(local.depenses, 'dépense')].filter(Boolean).join(', ') : ''
   const dateLocal = local?.derniere ? new Date(local.derniere).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }) : null
   const [reseau, setReseau] = useState(() => (typeof navigator === 'undefined' || navigator.onLine !== false))
   useEffect(() => {

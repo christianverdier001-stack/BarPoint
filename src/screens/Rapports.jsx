@@ -39,7 +39,7 @@ function Exporter({ jours, nom, charges, onFermer }) {
   const total = (k) => somme(jours, k)
   const resume = [
     `BarPoint · Rapport : ${nom}`,
-    `${jours.length} soirée${jours.length > 1 ? 's' : ''}`,
+    `${jours.length} journée${jours.length > 1 ? 's' : ''}`,
     `Ventes : ${fcfa(total('vendu'))}`,
     `Coût des boissons : ${fcfa(total('cout'))}`,
     `Dépenses : ${fcfa(total('depenses'))}`,
@@ -68,7 +68,7 @@ function Exporter({ jours, nom, charges, onFermer }) {
     <Feuille titre="Envoyer au comptable" onFermer={onFermer}>
       <pre className="whitespace-pre-wrap rounded-xl bg-black/25 p-3 text-lg leading-snug text-white/85">{resume}</pre>
       <Bouton brille className="mt-4" onClick={telecharger}>Télécharger le détail (Excel)</Bouton>
-      <p className="mt-1 text-base text-white/55">Un tableau, une ligne par soirée, avec les totaux en bas{charges ? ', puis les charges du mois et le résultat' : ''}.</p>
+      <p className="mt-1 text-base text-white/55">Un tableau, une ligne par journée, avec les totaux en bas{charges ? ', puis les charges du mois et le résultat' : ''}.</p>
       <Bouton variante="neutre" className="mt-3" onClick={copier}>Copier le résumé</Bouton>
       <Bouton variante="fantome" className="mt-2" onClick={onFermer}>Fermer</Bouton>
     </Feuille>
@@ -82,11 +82,11 @@ export default function Rapports({ allerA, retour }) {
   const [export_, setExport] = useState(false)
   const large = useEcranLarge()
 
-  // toutes les soirées, ce soir compris : la démo a un faux historique, le vrai bar a ses soirées clôturées
+  // toutes les journées, ce soir compris : la démo a un faux historique, le vrai bar a ses journées clôturées
   const aujourdhui = isoJour()
   const jours = useMemo(() => {
     const passees = etat.reel ? joursArchive(etat.archive) : HISTORIQUE
-    // une fois clôturée, la soirée est déjà dans l'archive : on ne la compte pas deux fois
+    // une fois clôturée, la journée est déjà dans l'archive : on ne la compte pas deux fois
     const ceSoir = etat.reel && etat.cloture ? [] : [
       { iso: aujourdhui, date: libelleJour(), vendu: calc.totalVendu, momo: calc.momoRecu, cout: calc.coutMarchandises, depenses: calc.totalDepenses, benefice: calc.benefice, manque: 0, enCours: !etat.cloture },
     ]
@@ -96,7 +96,7 @@ export default function Rapports({ allerA, retour }) {
     ]
   }, [etat.reel, etat.archive, etat.cloture, aujourdhui, calc.totalVendu, calc.momoRecu, calc.coutMarchandises, calc.totalDepenses, calc.benefice])
 
-  // les deux derniers mois qui ont au moins 3 soirées (sinon le dernier mois qu'on a)
+  // les deux derniers mois qui ont au moins 3 journées (sinon le dernier mois qu'on a)
   const mois = useMemo(() => {
     const nb = {}
     for (const j of jours) nb[j.iso.slice(0, 7)] = (nb[j.iso.slice(0, 7)] || 0) + 1
@@ -124,11 +124,11 @@ export default function Rapports({ allerA, retour }) {
   const momo = somme(choisie, 'momo')
   const pctMomo = ventes > 0 ? Math.round((momo / ventes) * 100) : 0
   const marge = ventes > 0 ? Math.round((benefice / ventes) * 100) : 0
-  // le résultat d'un MOIS : les soirées moins les charges du mois (loyer, électricité...). Pas pour 7 ou 30 jours.
+  // le résultat d'un MOIS : les journées moins les charges du mois (loyer, électricité...). Pas pour 7 ou 30 jours.
   const chargesMois = cleMois ? chargesDuMois(etat, cleMois) : null
   const avecCharges = chargesMois && (chargesMois.lignes.length > 0 || chargesMois.imprevus.length > 0) ? chargesMois : null
 
-  // graphique : une barre par soirée jusqu'à 8 soirées, sinon une barre par semaine
+  // graphique : une barre par journée jusqu'à 8 journées, sinon une barre par semaine
   const donnees = useMemo(() => {
     if (choisie.length <= 8) return choisie.map((j) => ({ l: j.date.slice(0, 3), v: j.vendu }))
     const semaines = []
@@ -162,9 +162,9 @@ export default function Rapports({ allerA, retour }) {
       <div className="lg:pt-1"><Retour onClick={() => allerA(retour || 'menu')} label={retour === 'accueil' ? 'Accueil' : 'Menu'} /></div>
       <div className="entre-doux text-base font-semibold uppercase tracking-[0.16em] text-braise">Ton bar en chiffres</div>
       <h1 className="entre-doux text-[26px] font-bold leading-tight tracking-tight">Rapports</h1>
-      <p className="mb-4 mt-1.5 text-lg text-white/65">{etat.reel ? 'Tes soirées clôturées, et ce soir.' : 'Tes ventes et ton bénéfice sur plusieurs soirées (fausses données).'}</p>
+      <p className="mb-4 mt-1.5 text-lg text-white/65">{etat.reel ? 'Tes journées clôturées, et la journée en cours.' : 'Tes ventes et ton bénéfice sur plusieurs journées (fausses données).'}</p>
 
-      {etat.reel && etat.archive.length === 0 && <p className="mb-3 rounded-xl border border-braise/40 bg-braise/10 p-3 text-lg">Ton historique se remplit chaque soir, quand tu clôtures dans Point du Soir. Pour l'instant, il n'y a que ce soir.</p>}
+      {etat.reel && etat.archive.length === 0 && <p className="mb-3 rounded-xl border border-braise/40 bg-braise/10 p-3 text-lg">Ton historique se remplit à chaque point, quand tu clôtures dans Le Point. Pour l'instant, il n'y a que la journée en cours.</p>}
       <div className="lg:max-w-xl"><Segment options={periodes} valeur={periode} onChange={(p) => { setPeriode(p); setTout(false) }} /></div>
 
       <div className="lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-start lg:gap-5">
@@ -188,7 +188,7 @@ export default function Rapports({ allerA, retour }) {
 
       <div className="cascade mt-3 grid grid-cols-2 gap-2.5">
         <div className="carte bord !rounded-2xl p-3.5 pl-4" style={{ '--bord': '#ff7a00' }}>
-          <div className="text-base text-white/60">Moyenne par soirée</div>
+          <div className="text-base text-white/60">Moyenne par journée</div>
           <div className="chiffres text-xl font-bold leading-tight">{fcfa(moyenne)}</div>
           {evolution !== null ? (
             <div className={`text-base font-semibold ${evolution >= 0 ? 'text-argent' : 'text-[#ff7b7b]'}`}>{evolution >= 0 ? '▲' : '▼'} {Math.abs(evolution)} % {cleMois ? 'par rapport au mois d’avant' : 'par rapport à avant'}</div>
@@ -197,14 +197,14 @@ export default function Rapports({ allerA, retour }) {
           )}
         </div>
         <div className="carte bord !rounded-2xl p-3.5 pl-4" style={{ '--bord': '#22c55e' }}>
-          <div className="text-base text-white/60">Meilleure soirée</div>
+          <div className="text-base text-white/60">Meilleure journée</div>
           <div className="chiffres text-xl font-bold leading-tight text-argent">{fcfa(meilleure.vendu)}</div>
           <div className="text-base text-white/55">{meilleure.date}</div>
         </div>
         <div className="carte bord !rounded-2xl p-3.5 pl-4" style={{ '--bord': manques > 0 ? '#ef4444' : '#22c55e' }}>
           <div className="text-base text-white/60">Manques d'argent</div>
           <div className={`chiffres text-xl font-bold leading-tight ${manques > 0 ? 'text-[#ff7b7b]' : 'text-argent'}`}>{fcfa(manques)}</div>
-          <div className="text-base text-white/55">{nbManques === 0 ? 'Aucun' : `Sur ${nbManques} soirée${nbManques > 1 ? 's' : ''}`}</div>
+          <div className="text-base text-white/55">{nbManques === 0 ? 'Aucun' : `Sur ${nbManques} journée${nbManques > 1 ? 's' : ''}`}</div>
         </div>
         <div className="carte bord !rounded-2xl p-3.5 pl-4" style={{ '--bord': '#4ade80' }}>
           <div className="text-base text-white/60">Mobile Money</div>
@@ -219,7 +219,7 @@ export default function Rapports({ allerA, retour }) {
           <div className="mb-2 flex items-center gap-2 text-lg font-semibold text-white/80"><span aria-hidden="true" className="h-4 w-1 rounded-full bg-gradient-to-b from-[#ffa24a] to-braise" />Résultat de {MOIS_LONG(cleMois + '-01')} après charges</div>
           {avecCharges ? (
             <>
-              <div className="flex items-baseline justify-between gap-2 py-1 text-lg"><span className="text-white/70">Bénéfice des soirées</span><span className="chiffres font-bold">{fcfa(benefice)}</span></div>
+              <div className="flex items-baseline justify-between gap-2 py-1 text-lg"><span className="text-white/70">Bénéfice des journées</span><span className="chiffres font-bold">{fcfa(benefice)}</span></div>
               {avecCharges.lignes.length > 0 && <div className="flex items-baseline justify-between gap-2 py-1 text-lg"><span className="text-white/70">Charges du mois</span><span className="chiffres font-bold text-[#ff7b7b]">− {fcfa(avecCharges.total)}</span></div>}
               {avecCharges.reste > 0 && <div className="text-base text-white/55">dont {fcfa(avecCharges.reste)} pas encore payés (montant habituel ou estimé)</div>}
               {avecCharges.totalImprevus > 0 && <div className="flex items-baseline justify-between gap-2 py-1 text-lg"><span className="text-white/70">Imprévus du mois</span><span className="chiffres font-bold text-[#ff7b7b]">− {fcfa(avecCharges.totalImprevus)}</span></div>}
@@ -242,7 +242,7 @@ export default function Rapports({ allerA, retour }) {
       </div>
       <div className="lg:-mt-3">
       <div className="carte mt-3 p-4">
-        <div className="mb-1 flex items-center gap-2 text-lg font-semibold text-white/80"><span aria-hidden="true" className="h-4 w-1 rounded-full bg-gradient-to-b from-[#ffa24a] to-braise" />{parSemaine ? 'Ventes par semaine (début de semaine)' : 'Ventes par soirée'}</div>
+        <div className="mb-1 flex items-center gap-2 text-lg font-semibold text-white/80"><span aria-hidden="true" className="h-4 w-1 rounded-full bg-gradient-to-b from-[#ffa24a] to-braise" />{parSemaine ? 'Ventes par semaine (début de semaine)' : 'Ventes par journée'}</div>
         <Barres donnees={donnees} formater={(v) => `${Math.round(v / 1000)}k`} />
         {derniereIncomplete && <div className="mt-1 text-base text-white/55">La dernière semaine n'est pas finie : sa barre est plus courte.</div>}
       </div>
@@ -251,7 +251,7 @@ export default function Rapports({ allerA, retour }) {
         <div className="carte mt-3 p-4">
           <div className="mb-1 flex items-center gap-2 text-lg font-semibold text-white/80"><span aria-hidden="true" className="h-4 w-1 rounded-full bg-gradient-to-b from-[#ffa24a] to-braise" />Quel jour rapporte le plus ? <b className="text-braise">{meilleurJour.l}</b></div>
           <Barres donnees={parJour} formater={(v) => `${Math.round(v / 1000)}k`} dernierMisEnAvant={false} />
-          <div className="mt-1 text-base text-white/55">Moyenne par soirée, selon le jour de la semaine.</div>
+          <div className="mt-1 text-base text-white/55">Moyenne par journée, selon le jour de la semaine.</div>
         </div>
       )}
 
@@ -260,20 +260,20 @@ export default function Rapports({ allerA, retour }) {
 
       <Bouton brille className="mt-4 lg:max-w-xs" onClick={() => setExport(true)}>Envoyer au comptable</Bouton>
 
-      <h2 className="mb-2 mt-6 flex items-center gap-2 text-2xl font-bold tracking-tight"><span aria-hidden="true" className="h-5 w-1 rounded-full bg-gradient-to-b from-[#ffa24a] to-braise" />Soirée par soirée</h2>
+      <h2 className="mb-2 mt-6 flex items-center gap-2 text-2xl font-bold tracking-tight"><span aria-hidden="true" className="h-5 w-1 rounded-full bg-gradient-to-b from-[#ffa24a] to-braise" />Journée par journée</h2>
       {large ? (
         <div className="carte !rounded-2xl" data-testid="tableau-soirees">
           <table className="w-full text-lg">
             <thead>
               <tr className="border-b border-white/10 text-left text-sm uppercase tracking-wider text-white/55">
-                <th className="sticky top-0 z-10 rounded-tl-2xl bg-[#1d1d1d] px-3 py-2 font-semibold">Soirée</th>
+                <th className="sticky top-0 z-10 rounded-tl-2xl bg-[#1d1d1d] px-3 py-2 font-semibold">Journée</th>
                 {['Ventes', 'Espèces', 'Mobile Money', 'Boissons', 'Dépenses', 'Bénéfice', 'Manque'].map((t) => <th key={t} className="sticky top-0 z-10 bg-[#1d1d1d] px-3 py-2 text-right font-semibold last:rounded-tr-2xl">{t}</th>)}
               </tr>
             </thead>
             <tbody>
               {liste.map((j) => (
                 <tr key={`${j.iso}-${j.enCours ? 'ce-soir' : 'passee'}`} className={`border-b border-white/5 transition hover:bg-white/[0.04] ${j.enCours ? 'bg-braise/10' : ''}`}>
-                  <td className="px-3 py-2 font-semibold">{j.date}{j.enCours ? ' (ce soir)' : ''}{j.corrigee && <span className="ml-2 rounded-md border border-braise/50 bg-braise/10 px-1.5 py-0.5 align-middle text-sm font-bold uppercase tracking-wider text-braise">Corrigé</span>}</td>
+                  <td className="px-3 py-2 font-semibold">{j.date}{j.enCours ? ' (en cours)' : ''}{j.corrigee && <span className="ml-2 rounded-md border border-braise/50 bg-braise/10 px-1.5 py-0.5 align-middle text-sm font-bold uppercase tracking-wider text-braise">Corrigé</span>}</td>
                   <td className="chiffres px-3 py-2 text-right font-bold">{nombre(j.vendu)}</td>
                   <td className="chiffres px-3 py-2 text-right">{nombre(j.vendu - j.momo)}</td>
                   <td className="chiffres px-3 py-2 text-right">{nombre(j.momo)}</td>
@@ -304,7 +304,7 @@ export default function Rapports({ allerA, retour }) {
         {visibles.map((j) => (
           <div key={`${j.iso}-${j.enCours ? 'ce-soir' : 'passee'}`} className={`carte bord !rounded-2xl p-3 pl-4 ${j.enCours ? '!border-braise/60' : ''}`} style={{ '--bord': j.enCours ? '#ff7a00' : j.manque > 0 ? '#ef4444' : '#22c55e' }}>
             <div className="flex items-baseline justify-between">
-              <span className="text-xl font-bold">{j.date}{j.enCours ? ' (ce soir)' : ''}{j.corrigee && <span className="ml-2 rounded-md border border-braise/50 bg-braise/10 px-1.5 py-0.5 align-middle text-sm font-bold uppercase tracking-wider text-braise">Corrigé après clôture</span>}</span>
+              <span className="text-xl font-bold">{j.date}{j.enCours ? ' (en cours)' : ''}{j.corrigee && <span className="ml-2 rounded-md border border-braise/50 bg-braise/10 px-1.5 py-0.5 align-middle text-sm font-bold uppercase tracking-wider text-braise">Corrigé après clôture</span>}</span>
               <span className="chiffres text-xl font-bold">{fcfa(j.vendu)}</span>
             </div>
             <div className="mt-1 flex flex-wrap gap-x-4 text-lg text-white/65">
@@ -313,7 +313,7 @@ export default function Rapports({ allerA, retour }) {
               <span>Bénéfice : <b className="text-argent">{nombre(j.benefice)}</b></span>
             </div>
             {j.enCours ? (
-              <div className="text-lg text-white/65">Soirée en cours : le manque d'argent se calcule à la clôture.</div>
+              <div className="text-lg text-white/65">Journée en cours : le manque d'argent se calcule à la clôture.</div>
             ) : (
               <div className={`text-lg ${j.manque > 0 ? 'font-semibold text-[#ff7b7b]' : 'text-argent'}`}>{j.manque > 0 ? `Manque d'argent : ${fcfa(j.manque)}` : '✓ Aucun manque'}</div>
             )}
@@ -321,11 +321,11 @@ export default function Rapports({ allerA, retour }) {
         ))}
       </div>
       {liste.length > 10 && (
-        <button onClick={() => setTout(!tout)} className="mt-2 min-h-11 w-full rounded-xl text-lg font-semibold text-braise">{tout ? 'Voir moins' : `Voir les ${liste.length} soirées`}</button>
+        <button onClick={() => setTout(!tout)} className="mt-2 min-h-11 w-full rounded-xl text-lg font-semibold text-braise">{tout ? 'Voir moins' : `Voir les ${liste.length} journées`}</button>
       )}
         </>
       )}
-      {etat.reel && <button onClick={() => allerA('historique')} className="mt-3 min-h-11 w-full rounded-xl text-lg font-semibold text-braise">Voir le détail de chaque soirée et les corrections ›</button>}
+      {etat.reel && <button onClick={() => allerA('historique')} className="mt-3 min-h-11 w-full rounded-xl text-lg font-semibold text-braise">Voir le détail de chaque journée et les corrections ›</button>}
       <p className="mt-3 rounded-xl bg-white/5 p-3 text-lg text-white/65">Le bénéfice ici = ventes − coût des boissons − dépenses. Les salaires du personnel ne sont pas retirés.</p>
 
       {export_ && <Exporter jours={choisie} charges={chargesMois} nom={nomPeriode.replace('les ', '').replace('tout ce que BarPoint a gardé', 'tout')} onFermer={() => setExport(false)} />}

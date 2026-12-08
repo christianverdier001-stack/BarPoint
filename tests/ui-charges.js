@@ -132,8 +132,8 @@ const nbDe = (t, re) => { const m = t.replace(/\s/g, '').match(re); return m ? N
     await p.getByRole('tab', { name: new RegExp(`^${MOIS(moisAvant)}`, 'i') }).click(); await p.waitForTimeout(400)
     const carte = p.getByTestId('resultat-mois')
     const tc = await carte.innerText()
-    T(`${nom} : Rapports du mois dernier : bénéfice, charges 230 500, imprévus 40 000 et résultat`, /Bénéfice des soirées/.test(tc) && nbDe(tc, /Chargesdumois−(\d+)FCFA/i) === 230500 && nbDe(tc, /Imprévusdumois−(\d+)FCFA/i) === 40000 && (await p.getByTestId('resultat-chiffre').count()) === 1, tc.replace(/\s+/g, ' ').slice(0, 140))
-    { const flat = tc.replace(/\s/g, ''); const be = nbDe(tc, /Bénéficedessoirées(\d+)FCFA/i), re = nbDe(flat, /Résultat(-?\d+)FCFA/i); T(`${nom} : résultat = bénéfice − charges − imprévus`, be != null && re === be - 230500 - 40000, `${be} ${re}`) }
+    T(`${nom} : Rapports du mois dernier : bénéfice, charges 230 500, imprévus 40 000 et résultat`, /Bénéfice des journées/.test(tc) && nbDe(tc, /Chargesdumois−(\d+)FCFA/i) === 230500 && nbDe(tc, /Imprévusdumois−(\d+)FCFA/i) === 40000 && (await p.getByTestId('resultat-chiffre').count()) === 1, tc.replace(/\s+/g, ' ').slice(0, 140))
+    { const flat = tc.replace(/\s/g, ''); const be = nbDe(tc, /Bénéficedesjournées(\d+)FCFA/i), re = nbDe(flat, /Résultat(-?\d+)FCFA/i); T(`${nom} : résultat = bénéfice − charges − imprévus`, be != null && re === be - 230500 - 40000, `${be} ${re}`) }
     await ctx.close()
     T(`${nom} : aucune erreur JavaScript (démo)`, erreurs.length === 0, erreurs.join('|'))
   }

@@ -42,7 +42,7 @@ const ONGLETS = [
   { id: 'caisse', nom: 'Caisse', Icone: IconeCaisse },
   { id: 'equipe', nom: 'Équipe', Icone: IconeServeurs },
   { id: 'stock', nom: 'Stock', Icone: IconeStock },
-  { id: 'point', nom: 'Point du Soir', Icone: IconeSoir },
+  { id: 'point', nom: 'Le Point', Icone: IconeSoir },
 ]
 // sous-pages : l'onglet qui reste allumé
 const PARENT = { serveur: 'equipe', depenses: 'point' }
@@ -183,14 +183,8 @@ export default function App() {
 
         {!sorti && etat.correction && ecran !== 'point' && (
           <button onClick={() => allerA('point')} className="mx-4 mb-2 flex min-h-10 shrink-0 items-center justify-between gap-2 rounded-xl border border-braise/60 bg-braise/15 px-3 text-left text-base font-semibold text-braise">
-            <span className="min-w-0 truncate">Correction de soirée ouverte : {etat.correction.motif}</span>
+            <span className="min-w-0 truncate">Correction de journée ouverte : {etat.correction.motif}</span>
             <span className="shrink-0">Terminer ›</span>
-          </button>
-        )}
-        {!sorti && etat.reel && etat.cloture && !etat.correction && ecran !== 'point' && etat.soirees?.at(-1)?.id === etat.soireeId && etat.soirees.at(-1)?.auto === 'coupure' && (
-          <button onClick={() => allerA('point')} data-testid="bandeau-coupure" className="mx-4 mb-2 flex min-h-10 shrink-0 items-center justify-between gap-2 rounded-xl border border-braise/60 bg-braise/15 px-3 text-left text-base font-semibold text-braise">
-            <span className="min-w-0">La soirée du {etat.soirees.at(-1).date} a été clôturée automatiquement à 6 h. Compte le tiroir, puis lance la nouvelle journée.</span>
-            <span className="shrink-0">Voir ›</span>
           </button>
         )}
         <main key={ecran} className="contenu-large page-entre flex min-h-0 flex-1 flex-col">

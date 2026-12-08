@@ -52,7 +52,7 @@ const tel = M.creerDepotSupabase({ client: G.c, etablissementId: barId })
 const neuf = await tel.charger()
 T('R5', 'Bar neuf relu', 'état vide au nom du bar, 0 opération', `nom=${neuf.etat.nomBar} ops=${neuf.nbOperations}`, neuf.etat.nomBar === `test-barpoint-${suffixe}` && neuf.nbOperations === 0)
 
-// 3. Une vraie soirée simulée, envoyée par le réseau
+// 3. Une vraie journée simulée, envoyée par le réseau
 const { trace } = jouer(3, { trace: [], nom: 'Test' })
 const extrait = trace.slice(0, 120)
 const faux = [], mauvais = []; const envoyees = []
@@ -64,7 +64,7 @@ for (const x of extrait) {
 }
 const ms = Math.round((Date.now() - t0) / extrait.length)
 const refus = extrait.filter((x) => x.attendu !== 'accepte').length
-T('R6', `${extrait.length} gestes envoyés au vrai projet`, 'acceptés sauf ceux d’une soirée clôturée, refusés pour la bonne raison', `${envoyees.length} acceptés, ${refus} refus attendus, ${faux.length} faux refus, ${mauvais.length} mauvais refus ${[...faux, ...mauvais].slice(0, 2).join(' ; ')} (≈ ${ms} ms par geste depuis ce serveur)`, faux.length === 0 && mauvais.length === 0 && envoyees.length > 20)
+T('R6', `${extrait.length} gestes envoyés au vrai projet`, 'acceptés sauf ceux d’une journée clôturée, refusés pour la bonne raison', `${envoyees.length} acceptés, ${refus} refus attendus, ${faux.length} faux refus, ${mauvais.length} mauvais refus ${[...faux, ...mauvais].slice(0, 2).join(' ; ')} (≈ ${ms} ms par geste depuis ce serveur)`, faux.length === 0 && mauvais.length === 0 && envoyees.length > 20)
 
 // 4. Relire le journal : mêmes lignes, même ordre, même contenu
 const lues = []

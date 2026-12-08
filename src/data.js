@@ -45,7 +45,7 @@ export const TYPES_DEPENSE = [
   { id: 'autre', nom: 'Autre', emoji: '➕' },
 ]
 
-// État de départ de la soirée (187 000 FCFA vendus)
+// État de départ de la journée (187 000 FCFA vendus)
 // Ce que chaque serveur est venu prendre au comptoir ce soir (= ce qu'il a servi), par produit.
 const vendu = {
   jean: { beninoise: 18, beaufort: 17, castel: 16, poisson: 9, brochettes: 6, jus: 4 }, //   95 000 payés + 6 400 à encaisser
@@ -70,7 +70,7 @@ export const PROMOS_DEPART = [
   { id: 'pr2', nom: 'Promo Castel', mode: 'manuel', jours: [], debut: '', fin: '', lignes: { castel: 600 }, actif: true },
 ]
 
-// Paiements Mobile Money de la soirée (fausses données). statut : 'recu' = vu sur le téléphone du gérant, 'attendu' = à vérifier.
+// Paiements Mobile Money de la journée (fausses données). statut : 'recu' = vu sur le téléphone du gérant, 'attendu' = à vérifier.
 const mm = (id, operateur, serveurId, libelle, montant, heure, reference, statut, ticketId = null) => ({ id, operateur, reference, heure, statut, libelle, ticketParts: [{ ticketId, serveurId, montant }] })
 export const MOMO_DEPART = [
   mm('m1', 'mtn', 'jean', 'Jean', 10000, '20:14', 'MP2412.2014.B31', 'recu'),
@@ -131,7 +131,7 @@ export const CLIENTS_DEPART = [
 export const ARDOISE_DEPART = [
   { id: 'a1', clientId: 'c1', type: 'dette', montant: 12000, note: 'Boissons du week-end', heure: 'Hier' },
   { id: 'a2', clientId: 'c2', type: 'dette', montant: 8000, note: 'Anniversaire', heure: 'Il y a 3 jours' },
-  { id: 'a3', clientId: 'c3', type: 'dette', montant: 15000, note: 'Soirée match', heure: 'Il y a 5 jours' },
+  { id: 'a3', clientId: 'c3', type: 'dette', montant: 15000, note: 'Match de foot', heure: 'Il y a 5 jours' },
   { id: 'a4', clientId: 'c3', type: 'paiement', montant: 5000, moyen: 'Espèces', note: '', heure: 'Il y a 2 jours' },
 ]
 
@@ -147,7 +147,7 @@ export const COURBE_DEPART = [
   { l: '00h', v: 20000 },
 ]
 
-// Soirées précédentes (fausses données) : du 1er octobre au 30 novembre.
+// Journées précédentes (fausses données) : du 1er octobre au 30 novembre.
 // Les 7 dernières sont écrites à la main, les autres sont fabriquées avec un petit calcul fixe.
 const DERNIERES = [
   { vendu: 142500, cout: 42000, depenses: 31000, manque: 0, momo: 52000 },

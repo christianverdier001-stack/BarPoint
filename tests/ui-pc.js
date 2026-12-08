@@ -3,7 +3,7 @@ const { chromium } = require('playwright')
 const URL_APP = process.env.URL_APP || 'http://localhost:8765/index.html'
 const res = []
 const T = (nom, ok, info = '') => { res.push(ok); console.log(`${ok ? 'OK   ' : 'ECHEC'} ${nom}${info ? ' : ' + info : ''}`) }
-const ONG = ['Accueil', 'Caisse', 'Équipe', 'Stock', 'Point du Soir']
+const ONG = ['Accueil', 'Caisse', 'Équipe', 'Stock', 'Le Point']
 const MENU = ['Ardoise', 'Personnel', 'Fournisseurs', 'Mobile Money', 'Caisse du gérant', 'Dépenses du jour', 'Carte, prix et stocks', 'Promotions']
 ;(async () => {
   const b = await chromium.launch({ ignoreDefaultArgs: ['--hide-scrollbars'], proxy: process.env.HTTPS_PROXY ? { server: process.env.HTTPS_PROXY, bypass: 'localhost,127.0.0.1' } : undefined })

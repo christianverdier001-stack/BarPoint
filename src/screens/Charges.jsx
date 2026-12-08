@@ -212,7 +212,7 @@ export default function Charges({ allerA }) {
   return (
     <div className="flex-1 overflow-y-auto px-4 pb-6 pt-1 sans-barre col-etroite">
       <Retour onClick={() => allerA('menu')} label="Menu" />
-      <Titre eyebrow="Chaque mois" sous="Loyer, électricité, eau, internet, et les imprévus : à part des dépenses du soir.">Charges du mois</Titre>
+      <Titre eyebrow="Chaque mois" sous="Loyer, électricité, eau, internet, et les imprévus : à part des dépenses du jour.">Charges du mois</Titre>
 
       <div className="mb-3 flex items-center justify-between gap-2">
         <button aria-label="Mois précédent" onClick={() => setMois(moisAvantCle(mois))} className="btn-verre flex h-11 w-11 items-center justify-center rounded-full text-2xl font-bold active:scale-90">‹</button>
@@ -289,7 +289,7 @@ export default function Charges({ allerA }) {
       </section>
 
       <div className="mt-5 rounded-2xl border border-white/10 bg-white/[0.03] p-3 text-lg text-white/65">
-        <b className="text-white/85">Bon à savoir :</b> les charges et les imprévus ne sont retirés ni du bénéfice du soir, ni du tiroir. Ils sont retirés du bénéfice total des soirées du mois, dans Rapports (page du mois), pour te donner ton vrai résultat. Si tu paies avec l’argent du tiroir, ajoute aussi une sortie dans Caisse du gérant.
+        <b className="text-white/85">Bon à savoir :</b> les charges et les imprévus ne sont retirés ni du bénéfice du jour, ni du tiroir. Ils sont retirés du bénéfice total des journées du mois, dans Rapports (page du mois), pour te donner ton vrai résultat. Si tu paies avec l’argent du tiroir, ajoute aussi une sortie dans Caisse du gérant.
       </div>
 
       {feuille === 'imprevu' && <ImprevuForm mois={mois} onFermer={() => setFeuille(null)} />}

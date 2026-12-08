@@ -1,9 +1,9 @@
 // Test différentiel : le réducteur (téléphone) et la base (PostgreSQL local) doivent dire la même chose.
 //  1. chaque geste accepté par le réducteur est ACCEPTÉ par la base (jamais de faux refus) ;
-//  2. chaque geste que le réducteur refuse parce que la soirée est clôturée est REFUSÉ par la base, avec la même raison ;
+//  2. chaque geste que le réducteur refuse parce que la journée est clôturée est REFUSÉ par la base, avec la même raison ;
 //  3. l'état « clôturée / en correction » tenu par la base suit celui du réducteur à chaque étape ;
 //  4. si on relit le journal de la base et qu'on le rejoue, on retrouve EXACTEMENT l'état en direct (F3, F4) ;
-//  5. les rapports du mois recalculés à partir du détail donnent le même total que la somme des soirées (F11) ;
+//  5. les rapports du mois recalculés à partir du détail donnent le même total que la somme des journées (F11) ;
 //  6. envoyer tout une 2e fois ne change rien (F5).
 import { pool, req, admin, T, bilan, creerUtilisateur, creerBar, randomUUID } from './base-lib.mjs'
 import * as M from './store.bundle.mjs'
@@ -47,7 +47,7 @@ async function unSeed(seed) {
   const memes = stable(direct) === stable(relu)
   let ecart = ''
   if (!memes) { const ks = [...new Set([...Object.keys(direct), ...Object.keys(relu)])]; const k = ks.find((c) => stable(direct[c]) !== stable(relu[c])); ecart = `champ « ${k} » : direct=${stable(direct[k])?.slice(0, 160)} relu=${stable(relu[k])?.slice(0, 160)}` }
-  // F11 : un mois à partir du détail = somme des soirées
+  // F11 : un mois à partir du détail = somme des journées
   const parMois = {}
   for (const j of M.joursArchive(rejoue.archive.filter((x) => !x.ancienne))) parMois[j.mois] = (parMois[j.mois] || 0) + j.benefice
   const parSoiree = {}
@@ -67,17 +67,17 @@ const sorties = []
 for (let i = 0; i < seeds.length; i += 6) sorties.push(...await Promise.all(seeds.slice(i, i + 6).map(unSeed)))
 
 const tot = (k) => sorties.reduce((s, r) => s + (typeof r[k] === 'number' ? r[k] : r[k].length), 0)
-console.log(`${NB} simulations : ${tot('envoyes')} gestes envoyés à la base (${tot('acceptes')} acceptés par le réducteur, ${tot('refusGel')} refus « soirée clôturée » vérifiés), ${tot('soirees')} soirées clôturées dont ${tot('corrigees')} corrigées`)
+console.log(`${NB} simulations : ${tot('envoyes')} gestes envoyés à la base (${tot('acceptes')} acceptés par le réducteur, ${tot('refusGel')} refus « journée clôturée » vérifiés), ${tot('soirees')} journées clôturées dont ${tot('corrigees')} corrigées`)
 const mauvais = (k) => sorties.filter((r) => r[k].length).map((r) => `seed ${r.seed}: ${r[k].slice(0, 2)}`)
 T('D1', 'Tout geste accepté par le réducteur est accepté par la base', '0 faux refus', `${tot('fauxRefus')} faux refus ${mauvais('fauxRefus').slice(0, 3).join(' ; ')}`, tot('fauxRefus') === 0 && tot('acceptes') > 1000)
-T('D2', 'Tout geste refusé par le réducteur parce que la soirée est clôturée est refusé par la base pour la même raison', `${tot('refusGel')} refus, 0 écart`, `${tot('refusGel')} refus vérifiés, ${tot('mauvaisRefus')} écarts ${mauvais('mauvaisRefus').slice(0, 3).join(' ; ')}`, tot('mauvaisRefus') === 0 && tot('refusGel') > 20)
+T('D2', 'Tout geste refusé par le réducteur parce que la journée est clôturée est refusé par la base pour la même raison', `${tot('refusGel')} refus, 0 écart`, `${tot('refusGel')} refus vérifiés, ${tot('mauvaisRefus')} écarts ${mauvais('mauvaisRefus').slice(0, 3).join(' ; ')}`, tot('mauvaisRefus') === 0 && tot('refusGel') > 20)
 T('D3', 'L’état « clôturée / correction » tenu par la base suit celui du réducteur à chaque étape', '0 écart', `${tot('etatBase')} écarts ${mauvais('etatBase').slice(0, 3).join(' ; ')}`, tot('etatBase') === 0 && tot('nbCloture') > 10)
 const diff = sorties.filter((r) => !r.memes)
 T('D4', 'F3 / F4 : relire le journal de la base et le rejouer redonne EXACTEMENT l’état en direct (rechargement, autre téléphone)', `${NB}/${NB} états identiques`, `${NB - diff.length}/${NB} identiques ${diff.slice(0, 2).map((r) => `seed ${r.seed}: ${r.ecart}`).join(' ; ')}`, diff.length === 0)
 const dbl = sorties.filter((r) => r.lignes !== r.acceptes || r.uniques !== r.lignes)
 T('D5', 'F3 : après rechargement, toutes les opérations confirmées sont là, aucune en double', 'lignes = opérations acceptées, identifiants tous distincts', `${NB - dbl.length}/${NB} simulations OK ${dbl.slice(0, 2).map((r) => `seed ${r.seed}: acceptées=${r.acceptes} lignes=${r.lignes} uniques=${r.uniques}`).join(' ; ')}`, dbl.length === 0)
 const f11 = sorties.filter((r) => !r.f11)
-T('D6', 'F11 : le bénéfice de chaque mois recalculé à partir du détail = somme des soirées', `${NB}/${NB}`, `${NB - f11.length}/${NB}`, f11.length === 0)
+T('D6', 'F11 : le bénéfice de chaque mois recalculé à partir du détail = somme des journées', `${NB}/${NB}`, `${NB - f11.length}/${NB}`, f11.length === 0)
 const redo = sorties.filter((r) => r.nonDoublons || r.apresN !== r.lignes)
 T('D7', 'F5 : tout renvoyer une 2e fois n’ajoute rien', '« deja_enregistree » partout, même nombre de lignes', `${NB - redo.length}/${NB} OK ${redo.slice(0, 2).map((r) => `seed ${r.seed}: autres réponses=${r.nonDoublons} lignes ${r.lignes}→${r.apresN}`).join(' ; ')}`, redo.length === 0)
 
