@@ -1,4 +1,5 @@
 import './installer.js' // en premier : il doit attraper l'événement d'installation même s'il arrive avant l'affichage
+import './clavier.js' // le clavier du téléphone ne doit pas pousser ni décaler l'app
 import './lancement.js' // l'écran de lancement (logo qui pulse) : son minuteur démarre tout de suite
 import { createRoot } from 'react-dom/client'
 import '@fontsource/inter/latin-400.css'

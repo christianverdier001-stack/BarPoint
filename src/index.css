@@ -27,6 +27,11 @@
 }
 
 html, body, #root { height: 100%; margin: 0; }
+/* Rien ne doit dépasser sur les côtés, ni se décaler quand le clavier s'ouvre */
+html, body { max-width: 100%; overflow-x: hidden; touch-action: manipulation; }
+/* Le clavier du téléphone est ouvert : l'app prend exactement la place qui reste au-dessus (voir clavier.js) */
+html.clavier, html.clavier body { overflow: hidden; }
+html.clavier #root { position: fixed; left: 0; right: 0; top: var(--decalage-app, 0px); height: var(--hauteur-app, 100%); }
 html { color-scheme: dark; }
 body {
   background: #121212;
@@ -39,7 +44,9 @@ body {
 }
 button { font-family: inherit; touch-action: manipulation; cursor: pointer; }
 button:disabled { cursor: default; }
-input { font-family: inherit; font-size: 16px; }
+/* 16 px minimum dans un champ : en dessous, l'iPhone zoome tout seul quand on le touche. Jamais plus large que ce qui le contient. */
+input, textarea { font-family: inherit; font-size: 16px; }
+input, select, textarea { min-width: 0; max-width: 100%; box-sizing: border-box; }
 :focus-visible { outline: 3px solid #ff7a00; outline-offset: 2px; }
 
 @keyframes secoue {
