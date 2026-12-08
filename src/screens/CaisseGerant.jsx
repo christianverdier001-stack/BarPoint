@@ -144,6 +144,7 @@ export default function CaisseGerant({ allerA, retour }) {
         {c.apports > 0 && <Ligne signe="+" label="Argent ajouté" valeur={c.apports} ton="text-argent" />}
         <Ligne signe="−" label="Dépenses payées avec le tiroir" valeur={c.depenses} ton="text-[#ff7b7b]" />
         {c.sorties > 0 && <Ligne signe="−" label="Argent sorti" valeur={c.sorties} ton="text-[#ff7b7b]" />}
+        {c.ecartsNotes !== 0 && <Ligne signe={c.ecartsNotes < 0 ? '−' : '+'} label="Écarts notés aux changements d’équipe" valeur={Math.abs(c.ecartsNotes)} ton={c.ecartsNotes < 0 ? 'text-[#ff7b7b]' : 'text-argent'} />}
         <div className="flex items-center gap-2 py-2">
           <span className="w-5 text-center text-xl font-bold text-white/45">=</span>
           <span className="min-w-0 flex-1 text-xl font-bold">Dans le tiroir</span>

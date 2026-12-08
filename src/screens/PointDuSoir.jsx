@@ -4,6 +4,7 @@ import { useStore, useDroits } from '../store.jsx'
 import { Carte, Bouton, Feuille, Titre } from '../components/ui.jsx'
 import Braises from '../components/Braises.jsx'
 import Remise from '../components/Remise.jsx'
+import { ReleveSheet, ListeReleves } from '../components/Releve.jsx'
 import { useCompteur } from '../hooks.js'
 import { fcfa, nombre, heureMaintenant } from '../utils'
 
@@ -63,6 +64,7 @@ export default function PointDuSoir({ allerA }) {
   const [confirmer, setConfirmer] = useState(false)
   const [bilan, setBilan] = useState(false)
   const [corriger, setCorriger] = useState(false)
+  const [releve, setReleve] = useState(false)
   const soiree = etat.soirees.find((s) => s.id === etat.soireeId)
   const [remise, setRemise] = useState(null)
   const debiteurs = calc.lignesVente.filter((l) => l.doit > 0)
@@ -206,9 +208,14 @@ export default function PointDuSoir({ allerA }) {
         )}
       </div>
 
+      <ListeReleves />
+
       <div className="mt-7">
         {!etat.cloture && (
-          <p className="mb-2 text-center text-lg text-white/60">À faire quand tu veux : fin de journée, fin d’équipe ou fermeture.</p>
+          <>
+            <p className="mb-2 text-center text-lg text-white/60">Si une autre équipe prend le relais, change d’équipe : tu comptes le tiroir et la journée continue. Sinon, fais le point quand tu veux.</p>
+            <Bouton variante="neutre" className="mb-2" data-testid="changer-equipe" onClick={() => setReleve(true)}>Changer d’équipe</Bouton>
+          </>
         )}
         {etat.cloture && etat.reel && !etat.correction && (
           <Bouton variante="neutre" className="mb-2" onClick={() => setCorriger(true)}>Corriger cette journée</Bouton>
@@ -223,6 +230,8 @@ export default function PointDuSoir({ allerA }) {
           </Bouton>
         )}
       </div>
+
+      {releve && <ReleveSheet onFermer={() => setReleve(false)} />}
 
       {confirmer && (
         <Feuille titre="Faire le point maintenant ?" onFermer={() => setConfirmer(false)}>

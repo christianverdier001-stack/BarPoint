@@ -45,6 +45,7 @@ export function photoSoiree(etat, a, ancienne, auto = false) {
       caisse: copie(etat.caisse),
       ardoise: copie(etat.ardoise.filter((l) => l.ceSoir)),
       courbe: copie(etat.courbe),
+      releves: copie(etat.releves || []),
       presence: Object.fromEntries(c.lignes.map((l) => [l.id, c.personnel[l.id]?.present ?? false])),
       lignes: c.lignesVente.map(({ id, nom, vendu, espece, momo, remis, doit, impayes, ardoise, aEncaisser }) => ({ id, nom, vendu, espece, momo, remis, doit, impayes, ardoise, aEncaisser })),
     },
@@ -753,6 +754,39 @@ export function reducteurMetier(etat, a) {
       return avecToast({ ...etat, caisse: { ...etat.caisse, comptage: { heure: a.heure, le: a.le, compte, attendu, ecart } } }, msg[0], msg[1])
     }
 
+    // ---------- Changement d'équipe ----------
+    // L'équipe qui part compte le tiroir. L'écart (compté moins attendu) est noté pour elle ; la journée continue, et l'équipe suivante
+    // repart du montant compté (voir detailCaisse). Un bar sans équipes qui se relaient n'utilise jamais ce geste.
+    case 'RELEVE': {
+      if (a.compte === undefined || a.compte === null || String(a.compte).trim() === '') return avecToast(etat, 'Compte le tiroir et écris le total.', 'erreur')
+      const compte = Math.max(0, entier(a.compte))
+      const attendu = detailCaisse(etat).attendu
+      const ecart = compte - attendu
+      const vues = (etat.releves || []).filter(vivante)
+      const precedente = vues.at(-1)
+      const releve = {
+        id: sid(a, 'r'), le: a.le, heure: a.heure,
+        de: precedente?.a || '', a: String(a.equipe || '').trim().slice(0, 30),
+        compte, attendu, ecart,
+        vendu: calculer(etat, maintenant(jourDe(a))).totalVendu, // total vendu de la journée à ce moment (la part de chaque équipe = la différence avec le changement d'avant)
+      }
+      const msg = ecart === 0 ? ['Changement d’équipe noté : le tiroir est juste.', 'ok'] : ecart < 0 ? [`Changement d’équipe noté. Il manque ${fcfa(-ecart)} : c’est pour l’équipe qui part.`, 'erreur'] : [`Changement d’équipe noté. Il y a ${fcfa(ecart)} de plus que prévu.`, 'info']
+      return avecToast({ ...etat, releves: [...(etat.releves || []), releve], caisse: { ...etat.caisse, comptage: { heure: a.heure, le: a.le, compte, attendu, ecart } } }, msg[0], msg[1])
+    }
+    // Se tromper de chiffre arrive : on annule la dernière ligne (elle reste écrite, avec son motif), et on recommence.
+    case 'RELEVE_ANNULER': {
+      const motif = motifOk(a.motif)
+      if (!motif) return avecToast(etat, 'Dis pourquoi tu annules ce changement d’équipe.', 'erreur')
+      const liste = [...(etat.releves || [])]
+      let i = liste.length - 1
+      while (i >= 0 && liste[i].annulee) i--
+      if (i < 0) return etat
+      const r = liste[i]
+      liste[i] = { ...r, annulee: marque(a, motif) }
+      const apres = ajouterTraces({ ...etat, releves: liste }, a, { genre: 'annulation', objet: 'changement d’équipe', label: `Changement d’équipe de ${r.heure} (compté ${fcfa(r.compte)}, écart ${fcfa(r.ecart)})`, montant: r.compte, motif, ref: r.id || null, avant: { compte: r.compte, ecart: r.ecart }, apres: null })
+      return avecToast(apres, 'Dernier changement d’équipe annulé.', 'info')
+    }
+
     // ---------- Dépenses ----------
     case 'AJOUTER_DEPENSE': {
       const montant = montantOk(a.montant)
@@ -974,6 +1008,7 @@ export function reducteurMetier(etat, a) {
         table: '',
         cloture: false,
         ouvertLe: null,
+        releves: [], // les changements d'équipe appartiennent à la journée qui vient d'être gardée
       }, 'Nouvelle journée prête. Le stock restant et l’argent du tiroir sont gardés.', 'ok')
     }
 

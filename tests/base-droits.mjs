@@ -20,7 +20,7 @@ await ajouterMembre(S, barA, 'serveur')
 
 // ---------- F1 : un serveur ne peut pas faire ce qui est réservé au gérant, même en contournant l'écran ----------
 {
-  const interdits = ['CLOTURER', 'ANNULER_VENTE', 'PRODUIT_SAUVER', 'PERSONNEL_MVT', 'CAISSE_MOUVEMENT', 'SALAIRE', 'CORRECTION_OUVRIR', 'NOUVELLE_JOURNEE']
+  const interdits = ['CLOTURER', 'ANNULER_VENTE', 'PRODUIT_SAUVER', 'PERSONNEL_MVT', 'CAISSE_MOUVEMENT', 'SALAIRE', 'CORRECTION_OUVRIR', 'NOUVELLE_JOURNEE', 'RELEVE', 'RELEVE_ANNULER']
   const res = {}
   for (const t of interdits) res[t] = await envoyer(S, barA, t, { prix_achat: 5000 })
   const tous = interdits.every((t) => res[t].error?.message === 'reserve_au_gerant' && res[t].error.code === '42501')

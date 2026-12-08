@@ -40,6 +40,7 @@ export function etatDepart() {
     soirees: [], // le détail complet de chaque journée clôturée (tickets, dépenses, MoMo, caisse...)
     traces: [], // journal permanent : annulations, corrections, décisions. Jamais effacé.
     soireeId: null, // la journée clôturée qui est encore affichée (corrigeable)
+    releves: [], // les changements d'équipe de la journée en cours : { id, le, heure, de, a, compte, attendu, ecart, vendu, annulee? }
     correction: null, // { motif, le, heure } tant que le gérant corrige une journée clôturée
     opsFaites: [], // les dernières opérations déjà appliquées : rejouer la même ne fait rien
     seq: 0,

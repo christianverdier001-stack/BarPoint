@@ -11,6 +11,7 @@ const LOTS = [
   { fichier: '20261205000000_droits_charges.sql', gestes: ['CHARGE_ANNULER_PAIEMENT', 'CHARGE_PAYER', 'CHARGE_SAUVER', 'CHARGE_SUPPRIMER'] },
   { fichier: '20261206000000_droits_imprevus.sql', gestes: ['IMPREVU_AJOUTER', 'IMPREVU_ANNULER'] },
   { fichier: '20261207000000_droits_logo.sql', gestes: ['LOGO_BAR'] },
+  { fichier: '20261219000000_droits_releve.sql', gestes: ['RELEVE', 'RELEVE_ANNULER'] },
 ]
 const lit = (v) => (v === null ? 'null' : `'${String(v).replace(/'/g, "''")}'`)
 const reclames = new Set(LOTS.flatMap((l) => l.gestes || []))
@@ -55,7 +56,7 @@ for (const lot of LOTS) {
 
 // ---- Le droit de chaque geste (comptes utilisateurs) : un fichier à part, qui met à jour la colonne « droit » ----
 // Un geste ajouté plus tard : le mettre dans DROIT_DU_GESTE, puis ajouter un fichier daté dans DROITS_PAR_GESTE ci-dessous.
-const DROITS_PAR_GESTE = [{ fichier: '20261208000100_droits_par_geste.sql', gestes: null }]
+const DROITS_PAR_GESTE = [{ fichier: '20261208000100_droits_par_geste.sql', gestes: null }, { fichier: '20261219000100_droits_par_geste_releve.sql', gestes: ['RELEVE', 'RELEVE_ANNULER'] }]
 const dejaDroit = new Set(DROITS_PAR_GESTE.flatMap((l) => l.gestes || []))
 for (const lot of DROITS_PAR_GESTE) {
   const gestes = (lot.gestes || tous.filter((t) => !dejaDroit.has(t))).filter((t) => tous.includes(t))

@@ -6,7 +6,7 @@
 // Les gestes qui OUVRENT une journée : tant qu'aucun n'a eu lieu, il n'y a rien d'ouvert (régler un prix n'ouvre pas de journée).
 export const OUVRENT_SOIREE = new Set([
   'PRISE', 'AJOUTER_DEPENSE', 'CAISSE_FOND', 'CAISSE_MOUVEMENT', 'CAISSE_COMPTER', 'ARDOISE_DETTE', 'ARDOISE_PAYER',
-  'PERSONNEL_MVT', 'FACTURE_PAYER', 'COMMANDE_RECUE', 'FIN_SERVICE',
+  'PERSONNEL_MVT', 'FACTURE_PAYER', 'COMMANDE_RECUE', 'FIN_SERVICE', 'RELEVE',
 ])
 
 // Le nom (la date) d'une journée : celle de son ouverture. Un premier geste avant 6 h du matin compte pour la veille.

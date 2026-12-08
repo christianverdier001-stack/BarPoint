@@ -34,6 +34,19 @@ const T = (nom, ok, info = '') => { res.push({ nom, ok }); console.log(`${ok ? '
   // on clôture quand on veut : par le Point
   await page.getByRole('navigation', { name: 'Menu principal' }).getByRole('button', { name: /Le Point/ }).click(); await page.waitForTimeout(500)
   T('D6b Le Point s’ouvre, avec un bouton pour clôturer', /CLÔTURER LA JOURNÉE/i.test(await txt()))
+  // Changement d'équipe : l'équipe qui part compte le tiroir, la journée continue
+  await page.getByTestId('changer-equipe').click(); await page.waitForTimeout(400)
+  T('D8 Le bouton « Changer d’équipe » ouvre la feuille, avec ce que l’équipe a encaissé et le tiroir attendu', /Changement d’équipe/.test(await txt()) && /Encaissé par cette équipe/.test(await txt()) && /Dans le tiroir normalement/.test(await txt()))
+  await page.locator('#releve-compte').fill('1000'); await page.waitForTimeout(200)
+  T('D9 Dès que le montant est écrit, l’écart s’affiche', (await page.getByTestId('releve-ecart').count()) === 1 && /Il manque|Il y a/.test(await page.getByTestId('releve-ecart').innerText()))
+  await page.locator('#releve-equipe').fill('Équipe de nuit')
+  await page.getByRole('button', { name: /CHANGER D’ÉQUIPE/ }).click(); await page.waitForTimeout(600)
+  const e3 = await lu()
+  T('D10 Le changement est noté, la journée n’est pas clôturée', (e3.releves || []).length === 1 && e3.releves[0].compte === 1000 && e3.releves[0].a === 'Équipe de nuit' && e3.cloture !== true, JSON.stringify(e3.releves))
+  T('D11 La liste « Changements d’équipe » s’affiche dans Le Point', (await page.getByTestId('liste-releves').count()) === 1 && /Équipe de nuit/.test(await page.getByTestId('liste-releves').innerText()))
+  await page.getByRole('button', { name: /Annuler le dernier changement/ }).click(); await page.waitForTimeout(300)
+  await page.getByRole('button', { name: 'Erreur de saisie' }).click(); await page.getByRole('button', { name: 'Oui, annuler' }).click(); await page.waitForTimeout(500)
+  T('D12 Annuler le dernier changement : la ligne reste, barrée, avec le motif', /Annulé : Erreur de saisie/.test(await page.getByTestId('liste-releves').innerText()) && (await lu()).releves[0].annulee?.motif === 'Erreur de saisie')
   T('D7 Aucune erreur JavaScript', erreurs.length === 0, erreurs.join(' | '))
   const ko = res.filter((x) => !x.ok).length
   console.log(`RÉSUMÉ ui-journee : ${res.length - ko} conformes / ${res.length}`)

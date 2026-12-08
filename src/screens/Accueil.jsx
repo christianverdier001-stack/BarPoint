@@ -104,11 +104,11 @@ export default function Accueil({ allerA }) {
       )}
 
       {/* La grosse carte : l'argent encaissé ce soir */}
-      <button onClick={() => allerA('caisse', 'tickets')} aria-label="Encaissement de la journée, voir tous les tickets" className="carte-braise cliquable group entre-doux relative block w-full overflow-hidden p-5 pb-6 text-left" style={{ animationDelay: '.04s' }}>
+      <button onClick={() => allerA('caisse', 'tickets')} aria-label="Encaissé, voir tous les tickets" className="carte-braise cliquable group entre-doux relative block w-full overflow-hidden p-5 pb-6 text-left" style={{ animationDelay: '.04s' }}>
         <span aria-hidden="true" className="pointer-events-none absolute -right-16 -top-20 h-56 w-56 rounded-full bg-argent/15 blur-3xl" />
         <div className="relative flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <div className="text-base font-semibold uppercase tracking-[0.16em] text-white/60">Encaissement de la journée</div>
+            <div className="text-base font-semibold uppercase tracking-[0.16em] text-white/60">Encaissé</div>
             <div className="chiffres degrade-argent mt-1 text-[38px] font-bold leading-[1.02]">{nombre(total)} <span className="text-2xl font-semibold">FCFA</span></div>
             {evolution !== null && (
               <span className={`mt-2 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-base font-bold ${evolution >= 0 ? 'bg-argent/15 text-argent' : 'bg-alerte/15 text-[#ff7b7b]'}`}>

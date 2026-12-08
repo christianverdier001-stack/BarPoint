@@ -21,7 +21,7 @@ const T = (nom, ok, info = '') => { res.push(ok); console.log(`${ok ? 'OK   ' : 
     }
     const parNom = (n) => p.getByRole('button', { name: n }).first()
 
-    await essai('« Encaissement de la journée » ouvre les tickets (filtre « Tous »)', () => parNom('Encaissement de la journée, voir tous les tickets').click(), async () => (await p.getByRole('button', { name: /^Tous \(/ }).getAttribute('aria-pressed')) === 'true')
+    await essai('« Encaissé » ouvre les tickets (filtre « Tous »)', () => parNom('Encaissé, voir tous les tickets').click(), async () => (await p.getByRole('button', { name: /^Tous \(/ }).getAttribute('aria-pressed')) === 'true')
     await essai('« Les serveurs te doivent » ouvre Équipe', () => parNom(/Les serveurs te doivent/).click(), async () => /Touche un serveur pour voir/.test(await texte()))
     await essai('« Clients qui n’ont pas payé » ouvre les prises à encaisser', () => parNom(/Clients qui n.ont pas payé/).click(), async () => (await p.getByRole('button', { name: /^À encaisser \(/ }).getAttribute('aria-pressed')) === 'true')
     await essai('« MoMo déclaré » ouvre Mobile Money', () => parNom(/MoMo déclaré/).click(), async () => (await p.getByRole('heading', { name: 'Mobile Money' }).count()) === 1)

@@ -90,6 +90,17 @@ export const suiteRetour = (c, r, a) => ({
 export const vivante = (x) => !x.annulee
 export const resteFacture = (f) => f.montant - f.paiements.filter(vivante).reduce((t, p) => t + p.montant, 0)
 
+// Les changements d'équipe de la journée, avec ce que chaque équipe a encaissé (la différence avec le changement d'avant, annulés ignorés)
+export function servicesDe(etat) {
+  let avant = 0
+  return (etat.releves || []).map((r) => {
+    if (r.annulee) return { ...r, part: 0 }
+    const s = { ...r, part: Math.max(0, r.vendu - avant) }
+    avant = r.vendu
+    return s
+  })
+}
+
 export function detailCaisse(etat) {
   const fond = etat.caisse.fond
   const remis = Object.values(etat.ventes).reduce((t, v) => t + (v.remis || 0), 0)
@@ -97,7 +108,9 @@ export function detailCaisse(etat) {
   const mvts = etat.caisse.mouvements.filter(vivante)
   const sorties = mvts.filter((m) => m.type === 'sortie').reduce((t, m) => t + m.montant, 0)
   const apports = mvts.filter((m) => m.type === 'apport').reduce((t, m) => t + m.montant, 0)
-  return { fond, remis, depenses, sorties, apports, attendu: fond + remis - depenses - sorties + apports, comptage: etat.caisse.comptage }
+  // Changement d'équipe : l'écart noté (compté moins attendu) est à l'équipe qui part. L'équipe suivante repart du montant compté.
+  const ecartsNotes = (etat.releves || []).filter(vivante).reduce((t, r) => t + r.ecart, 0)
+  return { fond, remis, depenses, sorties, apports, ecartsNotes, attendu: fond + remis - depenses - sorties + apports + ecartsNotes, comptage: etat.caisse.comptage }
 }
 
 // ---- L'ardoise : ce qu'un client doit ----

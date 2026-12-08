@@ -121,6 +121,18 @@ let codeC
   T('U5f', 'Il ne touche pas aux comptes d\'un autre bar', 'refusé', code(horsBar), !!horsBar.error)
 }
 
+// ---------- Changement d'équipe : le droit « Le Point » ----------
+{
+  const avec = await envoyer(C, bar, 'RELEVE', { compte: 1000, equipe: 'Nuit' })
+  const annule = await envoyer(C, bar, 'RELEVE_ANNULER', { motif: 'Erreur de saisie' })
+  T('U5g', 'Un caissier qui a le droit « Le Point » peut changer d’équipe, et annuler', 'les 2 acceptés', `${code(avec)} | ${code(annule)}`, !avec.error && !annule.error)
+  await req(P, 'select public.definir_acces($1, $2, $3, $4, true)', [bar, C, 'Caissier chef', ['caisse', 'ardoise', 'momo', 'benefice', 'personnel']])
+  const sans = await envoyer(C, bar, 'RELEVE', { compte: 1 })
+  const sansA = await envoyer(C, bar, 'RELEVE_ANNULER', { motif: 'x' })
+  T('U5h', 'Sans le droit « Le Point », la base refuse les deux gestes (« droit_manquant »)', 'refusés', `${sans.error?.message} | ${sansA.error?.message}`, sans.error?.message === 'droit_manquant' && sansA.error?.message === 'droit_manquant')
+  await req(P, 'select public.definir_acces($1, $2, $3, $4, true)', [bar, C, 'Caissier chef', ['caisse', 'ardoise', 'momo', 'point', 'benefice', 'personnel']])
+}
+
 // ---------- Suspendre : rien ne s'efface, mais plus d'accès ----------
 {
   const r = await req(P, 'select public.definir_acces($1, $2, $3, $4, false)', [bar, C, 'Caissier chef', ['caisse']])

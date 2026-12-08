@@ -1,5 +1,5 @@
 import * as M from './store.bundle.mjs'
-const { reducteur: R, etatVide, etatDepart, lireSauvegarde, diagnostiquerSauvegarde, exporterSauvegarde, duClient, detailCaisse, resteDe, calculer, joursArchive } = M
+const { reducteur: R, etatVide, etatDepart, lireSauvegarde, diagnostiquerSauvegarde, exporterSauvegarde, duClient, detailCaisse, servicesDe, DROIT_DU_GESTE, peutServeur, resteDe, calculer, joursArchive } = M
 const H = { heure: '21:00' }
 let N = 0
 const LE0 = Date.UTC(2026, 11, 1, 20, 0) // 1er décembre 2026, 21h à Cotonou
@@ -704,6 +704,39 @@ const payer = (e, who, lignes, pay = 'especes', extra = {}) => { e = prise(e, wh
       ['ardoise_prise', 'Koffi', 12000], ['ardoise_remboursee', 'Koffi|Espèces', 5000]]
     const longs = exemples.map(([t, o, m]) => M.texteNotif(t, o, m)).filter((x) => x.titre.length > 38 || x.detail !== '').map((x) => x.titre)
     T('N10', 'Chaque notification tient en une phrase courte (38 caractères au plus, rien dans le détail)', 'aucune trop longue', longs.join(' | ') || 'aucune', longs.length === 0)
+  }
+  // ---- Changement d'équipe (RELEVE) : un seul tiroir, l'équipe qui part compte, l'écart est pour elle, l'équipe suivante repart du montant compté ----
+  {
+    const tiroir = (x) => detailCaisse(x).attendu
+    let e0 = run(bar(), { type: 'CAISSE_FOND', montant: 10000 })
+    e0 = payer(e0, 'Jean', { castel: 2 }); e0 = run(e0, { type: 'REMISE', id: sid(e0, 'Jean'), montant: calculer(e0).totalVendu })
+    const a1 = tiroir(e0)
+    T('E1', 'Avant tout changement d’équipe : le tiroir attendu est le fond plus ce que le serveur a remis', `10 000 + remis = ${a1}`, String(a1), a1 === 10000 + calculer(e0).totalVendu && (e0.releves || []).length === 0)
+    const e1 = run(e0, { type: 'RELEVE', compte: a1 - 500, equipe: 'Équipe de nuit', heure: '22:00' })
+    const r1 = e1.releves[0]
+    T('E2', 'L’équipe qui part compte 500 F de moins : un changement noté, écart -500, la journée reste ouverte', 'releves=1, écart -500, pas clôturée', `releves=${e1.releves.length} écart=${r1?.ecart} cloture=${e1.cloture}`, e1.releves.length === 1 && r1.ecart === -500 && r1.compte === a1 - 500 && r1.attendu === a1 && r1.a === 'Équipe de nuit' && r1.de === '' && !e1.cloture)
+    T('E3', 'L’équipe suivante repart du montant compté (le manque n’est pas pour elle)', `attendu = ${a1 - 500}`, String(tiroir(e1)), tiroir(e1) === a1 - 500 && detailCaisse(e1).ecartsNotes === -500)
+    let e2 = payer(e1, 'Mariam', { castel: 2 }); e2 = run(e2, { type: 'REMISE', id: sid(e2, 'Mariam'), montant: calculer(e2).totalVendu - calculer(e1).totalVendu })
+    const e3 = run(e2, { type: 'RELEVE', compte: tiroir(e2), equipe: 'Équipe de jour', heure: '06:00' })
+    const sv = servicesDe(e3)
+    T('E4', 'Deuxième changement : tiroir juste, « de » = l’équipe arrivée au premier, et chaque équipe garde sa part encaissée', 'écart 0, de=Équipe de nuit, parts = vendu1 puis le reste', `${e3.releves[1].ecart} ${e3.releves[1].de} ${sv.map((x) => x.part)}`, e3.releves[1].ecart === 0 && e3.releves[1].de === 'Équipe de nuit' && sv[0].part === calculer(e0).totalVendu && sv[1].part === calculer(e2).totalVendu - calculer(e0).totalVendu)
+    const cc = run(e3, { type: 'CAISSE_COMPTER', compte: tiroir(e3) })
+    T('E5', 'Un comptage du tiroir après un changement d’équipe se compare au montant ajusté (pas au cumul de la journée)', 'écart 0', String(cc.caisse.comptage.ecart), cc.caisse.comptage.ecart === 0)
+    const sans = run(e0, { type: 'RELEVE', equipe: 'X' }), vide = run(e0, { type: 'RELEVE', compte: '', equipe: 'X' })
+    T('E6', 'Sans montant compté, rien n’est noté (un tiroir vide compté « 0 » reste possible)', '0 changement, puis 1 avec 0', `${sans.releves.length} ${vide.releves.length} ${run(e0, { type: 'RELEVE', compte: 0 }).releves.length}`, sans.releves.length === 0 && vide.releves.length === 0 && run(e0, { type: 'RELEVE', compte: 0 }).releves.length === 1)
+    const nm = run(e1, { type: 'RELEVE_ANNULER', motif: '' })
+    const an = run(e1, { type: 'RELEVE_ANNULER', motif: 'Mauvais montant', heure: '22:05' })
+    T('E7', 'Annuler le dernier changement : sans motif refusé ; avec motif la ligne reste (barrée), le tiroir redevient comme avant, une trace est écrite', 'refus ; attendu retrouvé ; trace', `${nm === e1 || nm.releves[0].annulee} ${tiroir(an)} ${an.releves[0].annulee?.motif} ${an.traces[0]?.objet}`, !nm.releves[0].annulee && tiroir(an) === a1 && an.releves.length === 1 && an.releves[0].annulee.motif === 'Mauvais montant' && an.traces[0].objet === 'changement d’équipe' && servicesDe(an)[0].part === 0)
+    const clos = run(e1, { type: 'CLOTURER' })
+    const tard = run(clos, { type: 'RELEVE', compte: 1 })
+    T('E8', 'Une fois la journée clôturée, on ne change plus d’équipe ; la journée gardée contient les changements ; la nouvelle journée repart à zéro', 'refusé, gardé, remis à zéro', `${tard.releves.length} ${clos.soirees.at(-1).detail.releves.length} ${run(clos, { type: 'NOUVELLE_JOURNEE', fond: 5000 }).releves.length}`, tard.releves.length === 1 && clos.soirees.at(-1).detail.releves.length === 1 && run(clos, { type: 'NOUVELLE_JOURNEE', fond: 5000 }).releves.length === 0)
+    const prevenus = detect(e0, e1).filter((n) => n.type === 'ecart_caisse')
+    T('E9', 'Un écart au changement d’équipe prévient le promoteur comme un écart de caisse', '1 notification, -500', JSON.stringify(prevenus.map((n) => [n.type, n.montant])), prevenus.length === 1 && prevenus[0].montant === -500)
+    const ancien = { ...e0 }; delete ancien.releves
+    const dAnc = run(ancien, { type: 'RELEVE', compte: tiroir(ancien) })
+    T('E10', 'Un bar dont la sauvegarde date d’avant cette fonction (pas de liste de changements) marche quand même', 'attendu calculé, 1 changement', `${tiroir(ancien)} ${dAnc.releves.length}`, tiroir(ancien) === a1 && dAnc.releves.length === 1)
+    const ouvre = run(run(bar(), { type: 'CAISSE_FOND', montant: 100 }), { type: 'RELEVE', compte: 100 })
+    T('E11', 'Un changement d’équipe est un geste réservé à qui a le droit « Le Point » (promoteur, gérant, caissier autorisé), jamais un serveur', 'droit point, pas serveur', `${DROIT_DU_GESTE.RELEVE} ${peutServeur('RELEVE')}`, DROIT_DU_GESTE.RELEVE === 'point' && DROIT_DU_GESTE.RELEVE_ANNULER === 'point' && !peutServeur('RELEVE') && ouvre.releves.length === 1)
   }
   T('N7e', 'Prise de Mariam payée en MoMo MTN (1 400 F) : « Mariam a payé », opérateur dans le détail, vers Mobile Money', '1, 1400, MTN MoMo, momo', JSON.stringify(dm2.map((n) => [n.montant, n.titre, n.vers[0]])), dm2.length === 1 && dm2[0].montant === 1400 && /^Mariam a payé 1\s400\sFCFA par MTN MoMo$/.test(dm2[0].titre) && dm2[0].vers[0] === 'momo')
   const em2 = run(em, { type: 'MOMO_STATUT', id: em.momo[0].id, statut: 'recu' })
