@@ -28,6 +28,7 @@ export default function ArgentPanel({ serveurId }) {
         <Ligne label={`${s.nom} a vendu :`} valeur={fcfa(s.vendu)} />
         <Ligne label="En espèces :" valeur={fcfa(s.espece)} />
         <Ligne label="En MoMo (déjà chez toi) :" valeur={fcfa(s.momo)} />
+        {s.direct > 0 && <Ligne label="Encaissé par toi (tiroir) :" valeur={fcfa(s.direct)} />}
         <Ligne label="Déjà remis :" valeur={fcfa(s.remis)} />
       </div>
 

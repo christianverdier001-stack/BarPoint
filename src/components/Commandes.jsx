@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import Motif from './Motif.jsx'
-import { useStore } from '../store.jsx'
+import { useStore, useDroits } from '../store.jsx'
 import { PAIEMENTS } from '../data'
 import { Feuille, Bouton } from './ui.jsx'
 import { fcfa, nombre, heureMaintenant, cleTable } from '../utils'
@@ -69,6 +69,7 @@ const ModeArdoise = ({ mode, setMode }) => (
 // Le client paie : il n'a peut-être pas bu tout ce qu'il a pris
 function Encaisser({ commande, onFermer }) {
   const { etat, dispatch } = useStore()
+  const { serveur } = useDroits()
   const { nomProduit, prixDe } = useCarte()
   const [mode, setMode] = useState('especes')
   const [ref, setRef] = useState('')
@@ -142,7 +143,7 @@ function Encaisser({ commande, onFermer }) {
               <ChampReference valeur={ref} set={setRef} />
             </>
           ) : (
-            <p className="mt-2 text-lg text-white/60">{`Espèces : ${commande.serveur} doit te remettre cette somme.`}</p>
+            <p className="mt-2 text-lg text-white/60">{serveur ? `Espèces : ${commande.serveur} te remet cette somme.` : 'Espèces : tu prends l’argent, il va dans le tiroir.'}</p>
           )}
         </>
       )}
@@ -153,7 +154,7 @@ function Encaisser({ commande, onFermer }) {
         className={`mt-3 ${!toutRetourne && surArdoise && !ar.ok ? '!bg-none !bg-white/10 !text-white/45 !shadow-none' : ''}`}
         onClick={() => {
           if (!toutRetourne && surArdoise && !ar.ok) return dispatch({ type: 'TOAST', texte: ar.depasse ? 'La limite du client est dépassée.' : 'Choisis le client.', ton: 'erreur' })
-          dispatch({ type: 'ENCAISSER_COMMANDE', id: commande.id, paiementId: mode, retours, reference: ref, clientId: ar.clientId, nouveauClient: ar.nom, heure: heureMaintenant() }); onFermer()
+          dispatch({ type: 'ENCAISSER_COMMANDE', id: commande.id, paiementId: mode, retours, reference: ref, clientId: ar.clientId, nouveauClient: ar.nom, heure: heureMaintenant(), tiroir: !serveur }); onFermer()
         }}
       >
         {toutRetourne ? 'Tout est retourné : annuler la commande' : surArdoise ? `Mettre ${fcfa(aPayer)} sur l'ardoise` : `Encaisser ${fcfa(aPayer)}`}
@@ -242,6 +243,7 @@ function ModifTable({ commande, onFermer }) {
 // Le client d'une table paie tout d'un coup
 export function EncaisserTable({ groupe, onFermer }) {
   const { etat, dispatch } = useStore()
+  const { serveur } = useDroits()
   const { texteLignes } = useCarte()
   const [mode, setMode] = useState('especes')
   const [ref, setRef] = useState('')
@@ -280,7 +282,7 @@ export function EncaisserTable({ groupe, onFermer }) {
       {surArdoise ? <PanneauArdoise ar={ar} montant={total} /> : PAIEMENTS.find((p) => p.id === mode).momo && <ChampReference valeur={ref} set={setRef} />}
       <Bouton variante="argent" brille={!surArdoise || ar.ok} className={`mt-3 ${surArdoise && !ar.ok ? '!bg-none !bg-white/10 !text-white/45 !shadow-none' : ''}`} onClick={() => {
         if (surArdoise && !ar.ok) return dispatch({ type: 'TOAST', texte: ar.depasse ? 'La limite du client est dépassée.' : 'Choisis le client.', ton: 'erreur' })
-        dispatch({ type: 'ENCAISSER_TABLE', cle: groupe.cle, paiementId: mode, reference: ref, clientId: ar.clientId, nouveauClient: ar.nom, heure: heureMaintenant() }); onFermer()
+        dispatch({ type: 'ENCAISSER_TABLE', cle: groupe.cle, paiementId: mode, reference: ref, clientId: ar.clientId, nouveauClient: ar.nom, heure: heureMaintenant(), tiroir: !serveur }); onFermer()
       }}>
         {surArdoise ? `Mettre ${fcfa(total)} sur l'ardoise` : `Encaisser ${fcfa(total)}`}
       </Bouton>

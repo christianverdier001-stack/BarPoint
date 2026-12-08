@@ -38,6 +38,7 @@ export function useDroits() {
   return {
     invite,
     promoteur: !invite,
+    serveur: !!a && a.role === 'serveur', // un serveur qui encaisse lui-même garde l'argent : il le remettra
     libelle: a?.libelle || '',
     // Le titre affiché sur l'accueil : Promoteur, Gérant, Caissier… (rien pour la démo ou un bar gardé sur le téléphone)
     titre: !nuage.actif || !a ? '' : a.role === 'gerant' ? 'Promoteur' : a.role === 'serveur' ? 'Serveur' : (a.libelle || 'Utilisateur'),

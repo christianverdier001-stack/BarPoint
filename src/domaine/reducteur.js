@@ -1,7 +1,7 @@
 // Les règles du bar : chaque geste (PRISE, ENCAISSER, CLÔTURER...) transforme l’état. Pur : pas de React, pas de réseau, pas de stockage.
 import { copie, etatDepart, etatVide } from './etat.js'
 import { verifierEtat } from './sauvegarde.js'
-import { PLAFOND, estFeminin, posteValide, ajouterTraces, annulerCaisseLiee, appliquerRetours, avecToast, clientPourArdoise, detailCaisse, duClient, ecartOuvert, entier, indiceCourbe, jourDe, maintenant, marque, marquerArdoise, marquerPersonnel, montantOk, motifOk, prixEffectif, produit, resteDe, resteFacture, serveurDe, sid, suiteRetour, totalPanier, vendable, vivante } from './outils.js'
+import { PLAFOND, auTiroir, directDe, estFeminin, posteValide, ajouterTraces, annulerCaisseLiee, appliquerRetours, avecToast, clientPourArdoise, detailCaisse, duClient, ecartOuvert, entier, indiceCourbe, jourDe, maintenant, marque, marquerArdoise, marquerPersonnel, montantOk, motifOk, prixEffectif, produit, resteDe, resteFacture, serveurDe, sid, suiteRetour, totalPanier, vendable, vivante } from './outils.js'
 import { calculer } from './calcul.js'
 import { GELEES, toucheLeTiroir } from './droits.js'
 import { cleTable, fcfa, isoJour, libelleJour } from '../utils'
@@ -47,7 +47,7 @@ export function photoSoiree(etat, a, ancienne, auto = false) {
       courbe: copie(etat.courbe),
       releves: copie(etat.releves || []),
       presence: Object.fromEntries(c.lignes.map((l) => [l.id, c.personnel[l.id]?.present ?? false])),
-      lignes: c.lignesVente.map(({ id, nom, vendu, espece, momo, remis, doit, impayes, ardoise, aEncaisser }) => ({ id, nom, vendu, espece, momo, remis, doit, impayes, ardoise, aEncaisser })),
+      lignes: c.lignesVente.map(({ id, nom, vendu, espece, momo, remis, direct, doit, impayes, ardoise, aEncaisser }) => ({ id, nom, vendu, espece, momo, remis, direct, doit, impayes, ardoise, aEncaisser })),
     },
   }
 }
@@ -239,7 +239,7 @@ export function reducteurMetier(etat, a) {
       else ventes[c.serveurId][pay.momo ? 'momo' : 'espece'] += r.total
       const h = indiceCourbe(etat.courbe, a.heure)
       const courbe = surArdoise ? etat.courbe : etat.courbe.map((x, i) => (i === h ? { ...x, v: x.v + r.total } : x))
-      const journal = etat.journal.map((x) => (x.id === c.id ? { ...x, ...suite, lignes: r.lignes, total: r.total, statut: 'payee', paiement: pay.nom, momo: pay.momo, ardoise: cl?.clientId || null, heurePaiement: a.heure, lePaiement: a.le, h } : x))
+      const journal = etat.journal.map((x) => (x.id === c.id ? { ...x, ...suite, lignes: r.lignes, total: r.total, statut: 'payee', paiement: pay.nom, momo: pay.momo, ardoise: cl?.clientId || null, heurePaiement: a.heure, lePaiement: a.le, h, ...auTiroir(a, surArdoise, pay) } : x))
       const ardoise = surArdoise ? [{ id: sid(a, 'a'), clientId: cl.clientId, type: 'dette', montant: r.total, note: c.table || `Prise n°${c.num ?? c.id} de ${c.serveur}`, heure: a.heure, le: a.le, ticketIds: [c.id], ceSoir: true }, ...etat.ardoise] : etat.ardoise
       const retourne = Object.entries(r.rendus).map(([pid, n]) => `${n} ${produit(etat, pid).nom}`).join(', ')
       const momo = pay.momo
@@ -267,7 +267,7 @@ export function reducteurMetier(etat, a) {
       const h = indiceCourbe(etat.courbe, a.heure)
       const courbe = surArdoise ? etat.courbe : etat.courbe.map((x, i) => (i === h ? { ...x, v: x.v + total } : x))
       const ids = new Set(ouvertes.map((c) => c.id))
-      const journal = etat.journal.map((x) => (ids.has(x.id) ? { ...x, statut: 'payee', paiement: pay.nom, momo: pay.momo, ardoise: cl?.clientId || null, heurePaiement: a.heure, lePaiement: a.le, h } : x))
+      const journal = etat.journal.map((x) => (ids.has(x.id) ? { ...x, statut: 'payee', paiement: pay.nom, momo: pay.momo, ardoise: cl?.clientId || null, heurePaiement: a.heure, lePaiement: a.le, h, ...auTiroir(a, surArdoise, pay) } : x))
       const ardoise = surArdoise ? [{ id: sid(a, 'a'), clientId: cl.clientId, type: 'dette', montant: total, note: ouvertes[0].table || 'Table', heure: a.heure, le: a.le, ticketIds: ouvertes.map((c) => c.id), ceSoir: true }, ...etat.ardoise] : etat.ardoise
       const momo = pay.momo
         ? [{ id: sid(a, 'm'), operateur: pay.id, reference: (a.reference || '').trim().slice(0, 30), heure: a.heure, le: a.le, statut: 'attendu', libelle: ouvertes[0].table || 'Table', ticketParts: ouvertes.map((c) => ({ ticketId: c.id, serveurId: c.serveurId, montant: c.total })) }, ...etat.momo]
@@ -396,7 +396,7 @@ export function reducteurMetier(etat, a) {
       const v = etat.ventes[a.id]
       if (!v) return etat
       const nom = serveurDe(etat, a.id).nom
-      const attendu = v.espece - v.remis
+      const attendu = v.espece - v.remis - directDe(etat, a.id)
       const ventes = copie(etat.ventes)
       ventes[a.id].remis += montant
       ventes[a.id].remises.push({ id: sid(a, 'r'), montant, heure: a.heure, le: a.le })

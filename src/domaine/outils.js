@@ -138,16 +138,23 @@ export function servicesDe(etat) {
   })
 }
 
+// Espèces encaissées directement par le gérant ou le caissier : l'argent va tout de suite dans le tiroir, le serveur ne doit rien remettre.
+// Le geste porte la marque « tiroir » ; les gestes d'avant (sans marque) gardent l'ancien fonctionnement : le serveur remet après (« A payé »).
+export const auTiroir = (a, surArdoise, pay) => (a.tiroir === true && !surArdoise && !pay.momo ? { tiroir: true } : {})
+export const directDe = (etat, serveurId) =>
+  etat.journal.filter((j) => j.serveurId === serveurId && j.statut === 'payee' && j.tiroir && !j.momo && !j.ardoise).reduce((t, j) => t + j.total, 0)
+
 export function detailCaisse(etat) {
   const fond = etat.caisse.fond
   const remis = Object.values(etat.ventes).reduce((t, v) => t + (v.remis || 0), 0)
+  const direct = etat.journal.filter((j) => j.statut === 'payee' && j.tiroir && !j.momo && !j.ardoise).reduce((t, j) => t + j.total, 0)
   const depenses = etat.depenses.filter((d) => d.caisse !== false && vivante(d)).reduce((t, d) => t + d.montant, 0)
   const mvts = etat.caisse.mouvements.filter(vivante)
   const sorties = mvts.filter((m) => m.type === 'sortie').reduce((t, m) => t + m.montant, 0)
   const apports = mvts.filter((m) => m.type === 'apport').reduce((t, m) => t + m.montant, 0)
   // Changement d'équipe : l'écart noté (compté moins attendu) est à l'équipe qui part. L'équipe suivante repart du montant compté.
   const ecartsNotes = (etat.releves || []).filter(vivante).reduce((t, r) => t + r.ecart, 0)
-  return { fond, remis, depenses, sorties, apports, ecartsNotes, attendu: fond + remis - depenses - sorties + apports + ecartsNotes, comptage: etat.caisse.comptage }
+  return { fond, remis, direct, depenses, sorties, apports, ecartsNotes, attendu: fond + remis + direct - depenses - sorties + apports + ecartsNotes, comptage: etat.caisse.comptage }
 }
 
 // ---- L'ardoise : ce qu'un client doit ----

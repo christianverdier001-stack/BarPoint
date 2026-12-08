@@ -817,5 +817,34 @@ const payer = (e, who, lignes, pay = 'especes', extra = {}) => { e = prise(e, wh
   const demo = etatDepart()
   T('V6', 'La démonstration garde ses barres d’exemple', 'même tableau que etat.courbe', `${SV(demo) === demo.courbe}`, SV(demo) === demo.courbe)
 }
+// ---- Encaisser en espèces : l'argent va dans le tiroir tout de suite (le serveur ne doit plus rien remettre) ----
+{
+  const ligne = (e, who) => calculer(e).lignes.find((l) => l.id === sid(e, who))
+  const enc = (e, who, lignes, extra = {}) => { e = prise(e, who, lignes); return run(e, { type: 'ENCAISSER_COMMANDE', id: e.journal[0].id, paiementId: 'especes', ...extra }) }
+  const att = (e) => detailCaisse(e).attendu
+  const base0 = att(bar())
+  let e1 = enc(bar(), 'Jean', { beninoise: 3 }, { tiroir: true }) // 2 100
+  T('TI1', 'Espèces encaissées par le caissier : rien à remettre, l’argent est dans le tiroir', 'doit 0, direct 2100, vendu 2100, tiroir +2100, à récupérer 0', `${ligne(e1, 'Jean').doit}, ${ligne(e1, 'Jean').direct}, ${ligne(e1, 'Jean').vendu}, ${att(e1) - base0}, ${calculer(e1).especesARecevoir}`, ligne(e1, 'Jean').doit === 0 && ligne(e1, 'Jean').direct === 2100 && ligne(e1, 'Jean').vendu === 2100 && att(e1) - base0 === 2100 && calculer(e1).especesARecevoir === 0)
+  let e2 = enc(bar(), 'Jean', { beninoise: 3 })
+  T('TI2', 'Un geste d’avant (sans la marque « tiroir ») garde l’ancien fonctionnement : le serveur doit remettre', 'doit 2100, direct 0, tiroir inchangé', `${ligne(e2, 'Jean').doit}, ${ligne(e2, 'Jean').direct}, ${att(e2) - base0}`, ligne(e2, 'Jean').doit === 2100 && ligne(e2, 'Jean').direct === 0 && att(e2) - base0 === 0)
+  let e3 = enc(bar(), 'Jean', { castel: 2 }, { tiroir: true, paiementId: 'mtn', reference: 'TX1' })
+  T('TI3', 'Mobile Money : la marque « tiroir » ne change rien (pas d’espèces)', 'direct 0, momo 1400, tiroir inchangé', `${ligne(e3, 'Jean').direct}, ${ligne(e3, 'Jean').momo}, ${att(e3) - base0}`, ligne(e3, 'Jean').direct === 0 && ligne(e3, 'Jean').momo === 1400 && att(e3) - base0 === 0)
+  // ardoise : jamais d'argent dans le tiroir
+  let e4 = prise(bar(), 'Jean', { beninoise: 2 })
+  e4 = run(e4, { type: 'ENCAISSER_COMMANDE', id: e4.journal[0].id, paiementId: 'ardoise', nouveauClient: 'Koffi', tiroir: true })
+  T('TI4', 'Mise sur l’ardoise : rien dans le tiroir, rien à remettre', 'direct 0, tiroir inchangé', `${ligne(e4, 'Jean').direct}, ${att(e4) - base0}`, ligne(e4, 'Jean').direct === 0 && att(e4) - base0 === 0)
+  // annuler la vente : le tiroir revient comme avant
+  let e5 = run(e1, { type: 'ANNULER_VENTE', id: e1.journal[0].id, motif: 'erreur' })
+  T('TI5', 'Vente annulée : l’argent du tiroir repart, le serveur ne doit rien', 'direct 0, tiroir inchangé, doit 0', `${ligne(e5, 'Jean').direct}, ${att(e5) - base0}, ${ligne(e5, 'Jean').doit}`, ligne(e5, 'Jean').direct === 0 && att(e5) - base0 === 0 && ligne(e5, 'Jean').doit === 0)
+  // mélange : une vieille dette de 2 100 + une vente au tiroir de 700 : « A payé » ne réclame que la dette
+  let e6 = enc(enc(bar(), 'Jean', { beninoise: 3 }), 'Jean', { beninoise: 1 }, { tiroir: true })
+  const avantRem = ligne(e6, 'Jean').doit
+  e6 = run(e6, { type: 'REMISE', id: sid(e6, 'Jean'), montant: 2100 })
+  T('TI6', 'Une dette d’avant (2 100) et une vente au tiroir (700) : le serveur ne doit que 2 100, et le compte est bon après sa remise', 'doit 2100 puis 0, tiroir +2800', `${avantRem} puis ${ligne(e6, 'Jean').doit}, ${att(e6) - base0}`, avantRem === 2100 && ligne(e6, 'Jean').doit === 0 && att(e6) - base0 === 2800)
+  // toute la table d'un coup
+  let e7 = prise(prise(bar(), 'Jean', { beninoise: 1 }, 'T9'), 'Mariam', { beninoise: 2 }, 'T9')
+  e7 = run(e7, { type: 'ENCAISSER_TABLE', cle: M.cleTable ? M.cleTable('T9') : 't9', paiementId: 'especes', tiroir: true })
+  T('TI7', 'Table payée d’un coup en espèces : les deux serveurs ne doivent rien, 2 100 dans le tiroir', 'doit 0 et 0, tiroir +2100', `${ligne(e7, 'Jean').doit}, ${ligne(e7, 'Mariam').doit}, ${att(e7) - base0}`, ligne(e7, 'Jean').doit === 0 && ligne(e7, 'Mariam').doit === 0 && att(e7) - base0 === 2100)
+}
 console.log('\nRÉSUMÉ', res.filter((r) => r.ok).length, 'conformes /', res.length)
 import { writeFileSync } from 'node:fs'; writeFileSync('tests-result.json', JSON.stringify(res, null, 1))

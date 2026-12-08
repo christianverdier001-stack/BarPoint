@@ -140,6 +140,7 @@ export default function CaisseGerant({ allerA, retour }) {
       <h2 className="mb-1 mt-5 text-2xl font-bold tracking-tight">Comment c'est calculé</h2>
       <div className="carte divide-y divide-white/10 px-4 py-1">
         <Ligne signe="" label="Argent de départ" valeur={c.fond} action={<button onClick={() => setFeuille('fond')} className="min-h-9 rounded-lg px-2 text-lg font-semibold text-braise">Changer</button>} />
+        {c.direct > 0 && <Ligne signe="+" label="Espèces encaissées" valeur={c.direct} ton="text-argent" />}
         <Ligne signe="+" label="Remis par les serveurs" valeur={c.remis} ton="text-argent" />
         {c.apports > 0 && <Ligne signe="+" label="Argent ajouté" valeur={c.apports} ton="text-argent" />}
         <Ligne signe="−" label="Dépenses payées avec le tiroir" valeur={c.depenses} ton="text-[#ff7b7b]" />

@@ -25,7 +25,7 @@ export default function FinService({ serveurId, onFermer, allerA }) {
         <div className={`rounded-xl border p-3 ${argentOk ? 'border-argent/30 bg-argent/10' : 'border-braise/40 bg-braise/10'}`}>
           <div className="text-lg font-semibold text-white/70">Argent (espèces)</div>
           {argentOk ? (
-            <div className="text-xl font-bold text-argent">✓ {s.vendu === 0 ? 'Rien à remettre' : `Remis : ${fcfa(s.remis)}`}</div>
+            <div className="text-xl font-bold text-argent">✓ {s.vendu === 0 ? 'Rien à remettre' : `Remis : ${fcfa(s.remis + s.direct)}`}</div>
           ) : (
             <>
               <div className="text-xl font-bold">{s.il} doit encore te remettre {fcfa(s.doit)}</div>

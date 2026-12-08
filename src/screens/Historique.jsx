@@ -45,7 +45,7 @@ function Soiree({ s }) {
           {impayees.length > 0 && <div className="mt-2 text-base text-[#ff7b7b]">{impayees.length} commande{impayees.length > 1 ? 's' : ''} laissée{impayees.length > 1 ? 's' : ''} impayée{impayees.length > 1 ? 's' : ''} : {fcfa(impayees.reduce((t, c) => t + c.total, 0))}</div>}
           <div className="mt-3 text-base font-semibold uppercase tracking-wider text-white/50">Par serveur</div>
           {d.lignes.map((l) => (
-            <div key={l.id} className="flex justify-between gap-2 text-base text-white/75"><span>{l.nom}</span><span className="chiffres">{fcfa(l.vendu)} · remis {fcfa(l.remis)}{l.doit > 0 ? ` · doit ${fcfa(l.doit)}` : ''}</span></div>
+            <div key={l.id} className="flex justify-between gap-2 text-base text-white/75"><span>{l.nom}</span><span className="chiffres">{fcfa(l.vendu)} · remis {fcfa(l.remis + (l.direct || 0))}{l.doit > 0 ? ` · doit ${fcfa(l.doit)}` : ''}</span></div>
           ))}
           {(d.releves || []).length > 0 && (
             <>

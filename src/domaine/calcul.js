@@ -1,5 +1,5 @@
 // Tous les chiffres, calculés à un seul endroit : les écrans, la clôture et les Rapports lisent le même calcul.
-import { detailCaisse, duClient, estFeminin, estVendeur, maintenant, momoMort, prixEffectif, promoEnCours, resteFacture, totalPanier, vendusTotal, vivante } from './outils.js'
+import { detailCaisse, directDe, duClient, estFeminin, estVendeur, maintenant, momoMort, prixEffectif, promoEnCours, resteFacture, totalPanier, vendusTotal, vivante } from './outils.js'
 
 // ---- Tous les chiffres, calculés à un seul endroit : les écrans, la clôture et les Rapports lisent le même calcul ----
 export function calculer(etat, now = maintenant()) {
@@ -43,6 +43,7 @@ export function calculer(etat, now = maintenant()) {
     const aEncaisser = cmds.filter((j) => j.statut === 'ouverte').reduce((t, j) => t + j.total, 0)
     const nbOuvertes = cmds.filter((j) => j.statut === 'ouverte').length
     const impayes = cmds.filter((j) => j.statut === 'impayee').reduce((t, j) => t + j.total, 0)
+    const direct = directDe(etat, s.id) // espèces prises par le caissier : rien à remettre
     const valeurPrises = etat.produits.reduce((t, p) => t + (v.qte?.[p.id] || 0) * p.prix, 0)
     return {
       ...s,
@@ -52,11 +53,12 @@ export function calculer(etat, now = maintenant()) {
       espece: v.espece,
       momo: v.momo,
       remis: v.remis,
+      direct,
       remises: (v.remises || []).filter(vivante),
       remisesAnnulees: (v.remises || []).filter((r) => r.annulee),
       fin: v.fin || null,
-      ecart: v.remis - v.espece,
-      doit: v.espece - v.remis, // négatif = excédent
+      ecart: v.remis + direct - v.espece,
+      doit: v.espece - v.remis - direct, // négatif = excédent
       qte: v.qte || {},
       sorties,
       aEncaisser,
