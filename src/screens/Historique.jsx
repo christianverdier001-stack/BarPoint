@@ -3,6 +3,7 @@ import { useStore } from '../store.jsx'
 import { Retour, Segment, Carte } from '../components/ui.jsx'
 import { fcfa, nombre } from '../utils'
 import { servicesDe } from '../domaine/outils.js'
+import { ParCaisseJour } from '../components/ParCaisse.jsx'
 
 // Les journées clôturées, gardées en entier, et le journal de tout ce qui a été annulé ou corrigé.
 // Rien ici ne se modifie : c'est la mémoire du bar.
@@ -47,6 +48,7 @@ function Soiree({ s }) {
           {d.lignes.map((l) => (
             <div key={l.id} className="flex justify-between gap-2 text-base text-white/75"><span>{l.nom}</span><span className="chiffres">{fcfa(l.vendu)} · remis {fcfa(l.remis + (l.direct || 0))}{l.doit > 0 ? ` · doit ${fcfa(l.doit)}` : ''}</span></div>
           ))}
+          <ParCaisseJour detail={d} />
           {(d.releves || []).length > 0 && (
             <>
               <div className="mt-3 text-base font-semibold uppercase tracking-wider text-white/50">Changements d’équipe</div>

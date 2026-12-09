@@ -5,6 +5,7 @@ import { HISTORIQUE } from '../data'
 import { Retour, Barres, Segment, Bouton, Feuille, Courbe } from '../components/ui.jsx'
 import { fcfa, nombre, isoJour, libelleJour } from '../utils'
 import { proposerFichier } from '../fichier.js'
+import { CaissiersPeriode } from '../components/ParCaisse.jsx'
 
 const JOURS_SEMAINE = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim']
 const MOIS_LONG = (iso) => new Date(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, 1).toLocaleDateString('fr-FR', { month: 'long' })
@@ -257,6 +258,8 @@ export default function Rapports({ allerA, retour }) {
 
       </div>
       </div>
+
+      {etat.reel && <CaissiersPeriode nomPeriode={nomPeriode} soirees={(etat.soirees || []).filter((x) => choisie.some((j) => j.iso === x.iso))} />}
 
       <Bouton brille className="mt-4 lg:max-w-xs" onClick={() => setExport(true)}>Envoyer au comptable</Bouton>
 

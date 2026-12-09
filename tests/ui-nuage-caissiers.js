@@ -261,6 +261,20 @@ const attendre = async (f, ms = 20000, pas = 250) => { const t0 = Date.now(); fo
   const jour = await attendre(async () => (await opsDe('CLOTURER')).length >= 1)
   T('N17 La journée est clôturée et écrite dans la base', !!jour)
 
+  // ---------- Après coup : l'historique et les rapports par caisse ----------
+  await recharger(p); await versMenu(p, 'Journées passées')
+  await p.locator('button[aria-expanded]', { hasText: 'FCFA' }).first().click(); await p.waitForTimeout(500)
+  const parCaisse = await p.getByTestId('par-caisse').innerText().catch(() => '')
+  T('N18 Journées passées : le détail « Par caisse » (Gérant, Awa 2 100 compte bon, Kofi 1 400 compte bon)', /Gérant/.test(parCaisse) && /Awa/.test(parCaisse) && /2\s?100\sFCFA encaissés/.test(parCaisse) && /Kofi/.test(parCaisse) && /1\s?400\sFCFA encaissés/.test(parCaisse) && /compte bon/.test(parCaisse), parCaisse.replace(/\n+/g, ' | '))
+  await photo(p, 'historique-par-caisse')
+  await p.getByRole('button', { name: /Menu|Retour/ }).first().click().catch(() => {})
+  await recharger(p); await versMenu(p, 'Rapports')
+  const rapC = await p.getByTestId('rapport-caissiers').innerText().catch(() => '')
+  T('N19 Rapports : la carte « Les caissiers » avec Awa et Kofi, ce que leurs serveurs ont encaissé', /Awa/.test(rapC) && /Kofi/.test(rapC) && /2[\s  ]?100/.test(rapC) && /1[\s  ]?400/.test(rapC) && /aucun écart/.test(rapC), rapC.replace(/\n+/g, ' | '))
+  await photo(p, 'rapports-caissiers')
+  // Awa n'a plus accès aux journées passées du bar : sa vue n'en garde rien
+  T('N20 Aucune erreur de script côté promoteur (étape 3)', p.erreurs.length === 0, p.erreurs.join(' | '))
+
   // ---------- Un caissier qui n'a pas « sa caisse » voit tout, comme avant ----------
   const cA2 = cree(); await cA2.auth.signInWithPassword({ email: emailA, password: mdp })
   const lignes = (await cA2.from('operation').select('type').eq('etablissement_id', barId)).data || []

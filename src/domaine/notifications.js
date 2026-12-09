@@ -15,6 +15,7 @@ export const TYPES_NOTIF = {
   ecart_stock: { droit: 'stock', sensible: true },
   depense_elevee: { droit: 'benefice', sensible: true },
   ecart_caisse: { droit: 'tiroir', sensible: true },
+  caisse_cloturee: { droit: 'tiroir', sensible: true },
   invitation_acceptee: { droit: null, sensible: true },
   remise_serveur: { droit: 'caisse', sensible: true },
   paiement_serveur: { droit: 'caisse', sensible: true },
@@ -37,7 +38,13 @@ export function texteNotif(type, objet = '', montant = 0) {
     case 'stock_bas': return une(`${o || 'Une boisson'} : stock critique`, ['stock'])
     case 'ecart_stock': return une(montant ? `Stock ${o || 'd’une boisson'} : il en manque ${montant}` : `Écart de stock : ${o || 'une boisson'}`, ['stock'])
     case 'depense_elevee': return une(`Dépense élevée : ${fcfa(montant)}`, ['depenses'])
-    case 'ecart_caisse': return une(montant < 0 ? `Tiroir : il manque ${fcfa(Math.abs(montant))}` : `Tiroir : ${fcfa(Math.abs(montant))} de trop`, ['caissegerant'])
+    case 'ecart_caisse': {
+      // objet vide : le tiroir du gérant ; sinon le prénom du caissier qui a compté sa caisse
+      const lieu = o ? `Caisse de ${o}` : 'Tiroir'
+      return une(montant < 0 ? `${lieu} : il manque ${fcfa(Math.abs(montant))}` : `${lieu} : ${fcfa(Math.abs(montant))} de trop`, ['caissegerant'])
+    }
+    // un caissier a clôturé sa caisse (montant : l'écart ; 0 = le compte est bon)
+    case 'caisse_cloturee': return une(montant === 0 ? `${o || 'Un caissier'} a clôturé sa caisse` : montant < 0 ? `${o || 'Un caissier'} clôture : il manque ${fcfa(Math.abs(montant))}` : `${o || 'Un caissier'} clôture : ${fcfa(montant)} de trop`, ['caissegerant'])
     case 'invitation_acceptee': return une(`${o || 'Quelqu’un'} a rejoint ton bar`, ['comptes'])
     case 'remise_serveur': return une(`${o || 'Un serveur'} a remis ${fcfa(montant)}`, ['equipe'])
     case 'paiement_serveur': {
@@ -61,6 +68,10 @@ export function texteNotif(type, objet = '', montant = 0) {
     default: return null
   }
 }
+
+// Le prénom du caissier d'une caisse (« Caissier 1 · Awa » -> « Awa »), pris sur ses serveurs.
+// Écrit ici et non importé de outils.js : ce fichier est aussi chargé par la fonction serveur /api/notifier, qui ne doit rien tirer d'autre que utils.js.
+const prenomCaissier = (etat, k) => String((etat.serveurs || []).find((s) => s.caissier === k && s.caissierNom)?.caissierNom || 'ce caissier').split(' · ').pop()
 
 const fait = (type, cle, objet, montant, extra = {}) => ({ type, cle, objet, montant, sensible: TYPES_NOTIF[type].sensible, ...texteNotif(type, objet, montant), ...extra })
 
@@ -86,9 +97,19 @@ export function detecter({ avant, apres, calcAvant, calcApres, seuilDepense = SE
     }
   }
 
-  // 3) le tiroir a été compté et ne tombe pas juste
-  const c = apres.caisse?.comptage
-  if (c && c.le !== avant.caisse?.comptage?.le && c.ecart) sorties.push(fait('ecart_caisse', `ecart_caisse:${c.le}`, '', c.ecart))
+  // 3) un tiroir a été compté et ne tombe pas juste ; un caissier a clôturé sa caisse
+  // Un compte qui ne voit que sa caisse (vue restreinte) a un seul tiroir, le sien ; le promoteur les voit tous. Même clé des deux côtés : pas de doublon.
+  const tiroirs = (e) => (e.caisseId ? { [e.caisseId]: e.caisse } : { '': e.caisse, ...(e.caissesC || {}) })
+  const tAvant = tiroirs(avant)
+  for (const [k, t] of Object.entries(tiroirs(apres))) {
+    const av = tAvant[k]
+    const c = t?.comptage, cl = t?.cloture
+    const prenom = k ? prenomCaissier(apres, k).replace(/\|/g, ' ').slice(0, 14) : ''
+    const clotureNouvelle = !!cl && cl.le !== av?.cloture?.le
+    if (k && clotureNouvelle) sorties.push(fait('caisse_cloturee', `caisse_cloturee:${k}:${cl.le}`, prenom, cl.ecart || 0))
+    // le comptage de la clôture est déjà dit par « caisse_cloturee » : on ne le répète pas
+    else if (c && c.le !== av?.comptage?.le && c.ecart && c.le !== cl?.le) sorties.push(fait('ecart_caisse', k ? `ecart_caisse:${k}:${c.le}` : `ecart_caisse:${c.le}`, prenom, c.ecart))
+  }
 
   // 4) un comptage de stock donne un écart (manque)
   const ancien = avant.inventaire?.lignes || {}
