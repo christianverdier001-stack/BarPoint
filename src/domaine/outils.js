@@ -67,6 +67,17 @@ export function prochainIntitule(poste, existants = []) {
   return `${brut} ${max + 1}`
 }
 
+// Le mot de bienvenue de l'accueil, selon le jour et l'heure du téléphone :
+// samedi et dimanche : « Bon week-end » ; vendredi : « Bon vendredi » ; les autres jours : « Bonjour » (0 h à 11 h 59),
+// « Bon après-midi » (12 h à 17 h 59), « Bonsoir » (18 h à 23 h 59).
+export function salutation(date = new Date()) {
+  const j = date.getDay() // 0 dimanche ... 6 samedi
+  if (j === 0 || j === 6) return 'Bon week-end'
+  if (j === 5) return 'Bon vendredi'
+  const h = date.getHours()
+  return h < 12 ? 'Bonjour' : h < 18 ? 'Bon après-midi' : 'Bonsoir'
+}
+
 export const produit = (etat, id) => etat.produits.find((p) => p.id === id)
 
 // ---- Promotions : un prix cassé pendant un horaire, ou allumé à la main ----

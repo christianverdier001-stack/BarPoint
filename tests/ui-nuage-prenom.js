@@ -29,11 +29,11 @@ const nomBar = `Bar prénom ${suffixe}`
   await p.waitForTimeout(1500)
   for (let i = 0; i < 20 && !/Synchronisé/.test(await txt()); i++) await p.waitForTimeout(500)
   const titre = async () => (await p.locator('h1').first().innerText().catch(() => '')).trim()
-  T('P4 L’accueil dit « Bonjour Céline »', (await titre()) === 'Bonjour Céline', await titre())
+  T('P4 L’accueil dit « <salut> Céline »', /^(Bonjour|Bon après-midi|Bonsoir|Bon vendredi|Bon week-end) Céline$/.test(await titre()), await titre())
   T('P5 Plus de pastille « Journée en cours »', !/Journée en cours/.test(await txt()))
   await p.screenshot({ path: process.env.CAPTURE || 'accueil-prenom.png' })
   await p.reload(); await p.waitForTimeout(1500)
-  T('P6 Après rechargement, le prénom est toujours là', (await titre()) === 'Bonjour Céline', await titre())
+  T('P6 Après rechargement, le prénom est toujours là', /^(Bonjour|Bon après-midi|Bonsoir|Bon vendredi|Bon week-end) Céline$/.test(await titre()), await titre())
   // modifier le prénom dans Compte (Paramètres)
   await p.getByTestId('pastille-synchro').first().click(); await p.waitForTimeout(800)
   T('P7 Compte propose de changer le prénom', (await p.getByTestId('prenom-compte').count()) === 1)
@@ -41,7 +41,7 @@ const nomBar = `Bar prénom ${suffixe}`
     await p.locator('#compte-prenom-modif').fill('awa'); await clic('Enregistrer'); await p.waitForTimeout(1200)
     T('P8 Le prénom modifié est enregistré', /Enregistré/.test(await txt()))
     await p.getByRole('navigation', { name: 'Menu principal' }).getByRole('button', { name: /Accueil/ }).click(); await p.waitForTimeout(800)
-    T('P9 L’accueil dit « Bonjour Awa »', (await titre()) === 'Bonjour Awa', await titre())
+    T('P9 L’accueil dit « <salut> Awa »', /^(Bonjour|Bon après-midi|Bonsoir|Bon vendredi|Bon week-end) Awa$/.test(await titre()), await titre())
   }
   T('P10 Aucune erreur JavaScript', erreurs.length === 0, erreurs.join(' | '))
   const ko = res.filter((x) => !x.ok).length

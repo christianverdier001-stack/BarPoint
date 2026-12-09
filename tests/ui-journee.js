@@ -24,8 +24,10 @@ const T = (nom, ok, info = '') => { res.push({ nom, ok }); console.log(`${ok ? '
   const txt = () => page.locator('body').innerText()
   const lu = async () => JSON.parse(await page.evaluate(() => localStorage.getItem('barpoint-sauvegarde'))).etat
   T('D1 Lundi 21 h : la journée est ouverte, pas de bandeau', !(await page.getByTestId('bandeau-coupure').count()) && !(await lu()).cloture)
+  T('D1b Lundi 21 h : l’accueil dit « Bonsoir »', /^Bonsoir/m.test(await page.locator('h1').first().innerText()), await page.locator('h1').first().innerText())
   await page.clock.runFor('08:30:00')   // mardi 05:30
   T('D2 Mardi 5 h 30 : rien n’a changé', !(await lu()).cloture)
+  T('D2b Mardi 5 h 30 : l’accueil dit « Bonjour »', /^Bonjour/m.test(await page.locator('h1').first().innerText()))
   await page.clock.runFor('00:31:00')   // mardi 06:01
   await page.waitForTimeout(800)
   const e = await lu()
@@ -34,6 +36,7 @@ const T = (nom, ok, info = '') => { res.push({ nom, ok }); console.log(`${ok ? '
   await page.reload(); await page.waitForTimeout(600)
   await page.clock.runFor('08:00:00'); await page.waitForTimeout(500)   // mardi 14:01
   const e2 = await lu()
+  T('D6a Mardi 14 h : l’accueil dit « Bon après-midi »', /^Bon après-midi/m.test(await page.locator('h1').first().innerText()), await page.locator('h1').first().innerText())
   T('D6 Après rechargement, mardi 14 h : toujours ouverte, rien n’a été clôturé', e2.cloture !== true && (e2.soirees?.length || 0) === (seed.etat.soirees?.length || 0), `cloture=${e2.cloture}`)
   // on clôture quand on veut : par le Point
   await page.getByRole('navigation', { name: 'Menu principal' }).getByRole('button', { name: /Le Point/ }).click(); await page.waitForTimeout(500)

@@ -860,5 +860,16 @@ const payer = (e, who, lignes, pay = 'especes', extra = {}) => { e = prise(e, wh
   T('CX3', 'On prend le plus grand numéro + 1, majuscules et espaces ignorés, autres postes ignorés', 'Caissier 4', pi('Caissier', ['Caissier 1', ' caissier  3 ', 'Caissière 9', 'Gérant 7']), pi('Caissier', ['Caissier 1', ' caissier  3 ', 'Caissière 9', 'Gérant 7']) === 'Caissier 4')
   T('CX4', 'Valeurs absentes ou abîmées : pas de plantage', 'Caissier 1', pi('Caissier', [null, undefined, 5]), pi('Caissier', [null, undefined, 5]) === 'Caissier 1')
 }
+// ---- Le mot de bienvenue de l'accueil ----
+{
+  const sa = M.salutation
+  const d = (jour, h, m = 0) => new Date(2026, 11, jour, h, m) // 9 déc. 2026 = mercredi
+  T('SA1', 'Un jour de semaine : Bonjour de 0 h à 11 h 59, Bon après-midi de 12 h à 17 h 59, Bonsoir de 18 h à 23 h 59', 'Bonjour / Bonjour / Bon après-midi / Bon après-midi / Bonsoir / Bonsoir', [sa(d(9, 0, 0)), sa(d(9, 11, 59)), sa(d(9, 12, 0)), sa(d(9, 17, 59)), sa(d(9, 18, 0)), sa(d(9, 23, 59))].join(' / '),
+    sa(d(9, 0, 0)) === 'Bonjour' && sa(d(9, 11, 59)) === 'Bonjour' && sa(d(9, 12, 0)) === 'Bon après-midi' && sa(d(9, 17, 59)) === 'Bon après-midi' && sa(d(9, 18, 0)) === 'Bonsoir' && sa(d(9, 23, 59)) === 'Bonsoir')
+  T('SA2', 'Le vendredi, toute la journée : Bon vendredi (de 0 h à 23 h 59)', 'Bon vendredi x4', [sa(d(11, 0, 0)), sa(d(11, 9)), sa(d(11, 15)), sa(d(11, 23, 59))].join(' / '), [d(11, 0, 0), d(11, 9), d(11, 15), d(11, 23, 59)].every((x) => sa(x) === 'Bon vendredi'))
+  T('SA3', 'Samedi et dimanche, toute la journée : Bon week-end', 'Bon week-end x6', [sa(d(12, 0, 0)), sa(d(12, 14)), sa(d(12, 23, 59)), sa(d(13, 0, 0)), sa(d(13, 10)), sa(d(13, 23, 59))].join(' / '), [d(12, 0, 0), d(12, 14), d(12, 23, 59), d(13, 0, 0), d(13, 10), d(13, 23, 59)].every((x) => sa(x) === 'Bon week-end'))
+  T('SA4', 'Lundi à 0 h : on repart sur Bonjour (ni vendredi ni week-end)', 'Bonjour / Bon après-midi (lundi 14 h)', `${sa(d(14, 0, 0))} / ${sa(d(14, 14))}`, sa(d(14, 0, 0)) === 'Bonjour' && sa(d(14, 14)) === 'Bon après-midi')
+  T('SA5', 'Jeudi soir : Bonsoir (le vendredi ne commence qu’à minuit)', 'Bonsoir / Bon vendredi (minuit)', `${sa(d(10, 22))} / ${sa(d(11, 0, 0))}`, sa(d(10, 22)) === 'Bonsoir' && sa(d(11, 0, 0)) === 'Bon vendredi')
+}
 console.log('\nRÉSUMÉ', res.filter((r) => r.ok).length, 'conformes /', res.length)
 import { writeFileSync } from 'node:fs'; writeFileSync('tests-result.json', JSON.stringify(res, null, 1))

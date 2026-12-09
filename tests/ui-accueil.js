@@ -30,7 +30,7 @@ const T = (nom, ok, info = '') => { res.push(ok); console.log(`${ok ? 'OK   ' : 
     await essai('« Dépenses » ouvre Dépenses du jour', () => parNom(/^Dépenses/).click(), async () => /Dépenses du jour/.test(await texte()))
     await essai('« Ventes par heure » ouvre Rapports', () => parNom('Ventes par heure, ouvrir les rapports').click(), async () => (await p.getByRole('heading', { name: 'Rapports' }).count()) === 1)
     await accueil()
-    T(`${nom} : plus de pastille « Journée en cours » en haut de l’accueil, et le titre dit « Bonjour »`, !/Journée en cours/.test(await texte()) && /^Bonjour/m.test(await texte()))
+    T(`${nom} : plus de pastille « Journée en cours » en haut de l’accueil, et le titre dit « Bonjour »`, !/Journée en cours/.test(await texte()) && /^(Bonjour|Bon après-midi|Bonsoir|Bon vendredi|Bon week-end)/m.test(await texte()))
     await essai('« Nouvelle prise » ouvre la Caisse', () => parNom('Nouvelle prise').click(), async () => /Quel serveur vient prendre/.test(await texte()))
     await essai('« Faire le point » ouvre le Le Point', () => parNom('Faire le point').first().click(), async () => /Le Point - /.test(await texte()))
     await essai('une ligne de stock ouvre Stock', () => parNom(/^Castel/).click(), async () => /Touche un produit pour ajouter/.test(await texte()))

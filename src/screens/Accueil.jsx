@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useStore, useDroits, joursArchive, rappelFichierDu, chargesUrgentes } from '../store.jsx'
 import { lireReglage } from '../donnees/copiesAuto.js'
 import { HIER } from '../data'
-import { serieVentesParHeure } from '../domaine/outils.js'
+import { salutation, serieVentesParHeure } from '../domaine/outils.js'
 import { Barres, Section, Bouton, Puce, Fleche, Courbe, IconeCaisse, IconePrises, IconeSoir } from '../components/ui.jsx'
 import { Art } from '../components/Art.jsx'
 import { useCompteur } from '../hooks.js'
@@ -69,7 +69,7 @@ export default function Accueil({ allerA }) {
       <div className="entre mb-4 flex items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="text-base font-semibold uppercase tracking-[0.16em] text-braise">{dateLongue()}</div>
-          <h1 className="mt-0.5 truncate text-[26px] font-bold leading-tight tracking-tight">{prenom ? `Bonjour ${prenom}` : 'Bonjour'}</h1>
+          <h1 className="mt-0.5 truncate text-[26px] font-bold leading-tight tracking-tight">{prenom ? `${salutation()} ${prenom}` : salutation()}</h1>
           {titre && <span data-testid="titre-connecte" className="mt-1 inline-block max-w-full truncate rounded-full border border-braise/40 bg-braise/10 px-3 py-0.5 text-base font-bold text-braise">{titre}</span>}
         </div>
         {/* rien à dire tant que la journée est ouverte ; on ne signale que la journée clôturée */}
