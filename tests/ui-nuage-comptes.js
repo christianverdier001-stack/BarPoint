@@ -54,6 +54,7 @@ const attendre = async (f, ms = 20000, pas = 250) => { const t0 = Date.now(); fo
   await p.getByText('Comptes utilisateurs').first().click(); await p.waitForTimeout(600)
   await clic(p, '+ Nouveau compte')
   await p.locator('#cu-nom').fill('Awa Caissière'); await p.locator('#cu-tel').fill('01 97 20 19 09')
+  T('K2b0 Le formulaire demande le prénom, pas le nom complet', /Prénom/i.test(await p.locator('label[for="cu-nom"]').innerText()) && !/Nom complet/i.test(await txt(p)))
   T('K2b Le rôle par défaut est Caissier, sans accès au bénéfice', (await p.locator('#cu-role').inputValue()) === 'Caissier')
   T('K2b2 Le poste est proposé avec un numéro : « Caissier 1 »', (await p.locator('#cu-intitule').inputValue()) === 'Caissier 1')
   await clic(p, "Créer l'invitation"); await p.waitForTimeout(1200)

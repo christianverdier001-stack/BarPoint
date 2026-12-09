@@ -90,7 +90,7 @@ function NouveauCompte({ eid, bar, existants = [], onFermer, onCree }) {
     <Feuille titre={code ? 'Invitation prête' : 'Nouveau compte'} onFermer={onFermer}>
       {code ? <InvitationPrete nom={nom.trim()} bar={bar} code={code} tel={tel} onFermer={onFermer} /> : (
         <form onSubmit={(e) => { e.preventDefault(); creer() }}>
-          <Champ id="cu-nom" label="Nom complet" autoComplete="off" required value={nom} onChange={(e) => setNom(e.target.value)} />
+          <Champ id="cu-nom" label="Prénom" placeholder="Ex : Awa" maxLength={30} autoComplete="off" required value={nom} onChange={(e) => setNom(e.target.value)} />
           <div className="mb-3">
             <label htmlFor="cu-role" className="mb-1 block text-base font-bold uppercase tracking-wider text-white/55">Rôle</label>
             <select id="cu-role" value={role} onChange={(e) => choisirRole(e.target.value)} className="h-12 w-full rounded-2xl border-2 border-white/15 bg-[#1e1e1e] px-3 text-xl text-white">
