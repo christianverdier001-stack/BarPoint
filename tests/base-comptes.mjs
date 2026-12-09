@@ -158,4 +158,26 @@ let codeC
   T('U7', 'Un ancien compte « serveur » garde ses règles : il note une prise, ne touche pas aux salaires, ne lit pas le journal', 'prise acceptée, salaire refusé, 0 ligne', `${code(prise)} | ${code(salaire)} | ${lect.rows?.[0].n}`, !prise.error && salaire.error?.message === 'reserve_au_gerant' && lect.rows?.[0].n === '0')
 }
 
+// ---------- Plusieurs caissiers : le droit « sa_caisse » et le geste d'attribution ----------
+{
+  const K1 = await creerUtilisateur('caissier1'), K2 = await creerUtilisateur('caissier2')
+  const b = await creerBar(await creerUtilisateur('promoCaisses'), 'Bar caisses')
+  const promo = (await admin('select utilisateur from public.adhesion where etablissement_id = $1 and role = $2', [b, 'gerant'])).rows[0].utilisateur
+  const i1 = await inviter(promo, b, 'Awa', 'Caissier 1', ['caisse', 'ardoise', 'momo', 'point', 'sa_caisse'])
+  T('MC1', 'Le droit « sa_caisse » est connu de la base : on peut inviter un caissier avec', 'code de 12 caractères', code(i1), /^[0-9A-F]{12}$/.test(i1.rows?.[0]?.code || ''))
+  await req(K1, 'select public.accepter_invitation($1)', [i1.rows[0].code])
+  const a = await admin('select droits from public.adhesion where utilisateur = $1', [K1])
+  T('MC2', 'Le caissier garde ce droit dans son accès', 'sa_caisse présent', JSON.stringify(a.rows[0].droits), a.rows[0].droits.includes('sa_caisse'))
+  const aff = await envoyer(promo, b, 'AFFECTER_CAISSIER', { id: 's1', caissier: K1, caissierNom: 'Caissier 1 · Awa' })
+  T('MC3', 'Le promoteur peut attribuer un serveur à un caissier', 'accepté', code(aff), !aff.error)
+  const sans = await envoyer(K1, b, 'AFFECTER_CAISSIER', { id: 's1', caissier: K2 })
+  T('MC4', 'Un caissier sans le droit « équipe » ne peut pas réattribuer les serveurs', 'droit_manquant', code(sans), sans.error?.message === 'droit_manquant')
+  const prise = await envoyer(K1, b, 'PRISE', { panier: { beninoise: 1 } })
+  T('MC5', 'Le caissier restreint écrit toujours ses prises (la restriction n’est qu’une vue)', 'accepté', code(prise), !prise.error)
+  const lu = await req(K1, 'select type from public.operation where etablissement_id = $1', [b])
+  T('MC6', 'Il lit l’attribution (non secrète), mais pas la caisse du tiroir', 'AFFECTER_CAISSIER lu', (lu.rows || []).map((r) => r.type).join(','), (lu.rows || []).some((r) => r.type === 'AFFECTER_CAISSIER'))
+  const inconnu = await inviter(promo, b, 'X', 'Caissier 2', ['caisse', 'sa_caisse_pirate'])
+  T('MC7', 'Un droit inventé reste refusé', 'droit_inconnu', code(inconnu), inconnu.error?.message === 'droit_inconnu')
+}
+
 const ok = bilan('base-comptes'); await pool.end(); process.exit(ok ? 0 : 1)

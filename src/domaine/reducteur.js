@@ -387,8 +387,21 @@ export function reducteurMetier(etat, a) {
       const poste = role === 'autre' ? String(a.poste || '').trim().slice(0, 30) : ''
       if (role === 'autre' && !poste) return avecToast(etat, 'Écris son poste (ex : barman).', 'erreur')
       const serveur = poste ? { id, nom, role, poste } : { id, nom, role }
+      // Plusieurs caissiers : le serveur peut naître déjà attribué à un caissier (son compte + son nom pour l'affichage)
+      if (typeof a.caissier === 'string' && a.caissier) { serveur.caissier = a.caissier.slice(0, 64); serveur.caissierNom = String(a.caissierNom || '').trim().slice(0, 60) }
       const ventes = { ...etat.ventes, [id]: { espece: 0, momo: 0, remis: 0, remises: [], fin: null, qte: {} } }
       return avecToast({ ...etat, serveurs: [...etat.serveurs, serveur], ventes, personnel: { ...etat.personnel, [id]: { salaire: null, jours: 0, ecartDecision: null, mouvements: [] } } }, `${nom} ajouté${estFeminin(role) ? 'e' : ''}.`, 'ok')
+    }
+    // Plusieurs caissiers : à quel caissier ce serveur remet-il son argent ? (caissier vide = personne : le serveur n'est plus attribué)
+    case 'AFFECTER_CAISSIER': {
+      const s = serveurDe(etat, a.id)
+      if (!s) return avecToast(etat, 'Ce serveur n’existe pas.', 'erreur')
+      const caissier = typeof a.caissier === 'string' ? a.caissier.slice(0, 64) : ''
+      const suite = { ...s }
+      delete suite.caissier
+      delete suite.caissierNom
+      if (caissier) { suite.caissier = caissier; suite.caissierNom = String(a.caissierNom || '').trim().slice(0, 60) }
+      return avecToast({ ...etat, serveurs: etat.serveurs.map((x) => (x.id === s.id ? suite : x)) }, caissier ? `${s.nom} est attribué${estFeminin(s.role) ? 'e' : ''} à ${suite.caissierNom || 'ce caissier'}.` : `${s.nom} n’a plus de caissier.`, 'ok')
     }
     case 'REMISE': {
       const montant = montantOk(a.montant)

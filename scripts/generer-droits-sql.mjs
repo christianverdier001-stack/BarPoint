@@ -12,6 +12,7 @@ const LOTS = [
   { fichier: '20261206000000_droits_imprevus.sql', gestes: ['IMPREVU_AJOUTER', 'IMPREVU_ANNULER'] },
   { fichier: '20261207000000_droits_logo.sql', gestes: ['LOGO_BAR'] },
   { fichier: '20261219000000_droits_releve.sql', gestes: ['RELEVE', 'RELEVE_ANNULER'] },
+  { fichier: '20261220000000_droits_caissiers.sql', gestes: ['AFFECTER_CAISSIER'] },
 ]
 const lit = (v) => (v === null ? 'null' : `'${String(v).replace(/'/g, "''")}'`)
 const reclames = new Set(LOTS.flatMap((l) => l.gestes || []))
@@ -56,7 +57,13 @@ for (const lot of LOTS) {
 
 // ---- Le droit de chaque geste (comptes utilisateurs) : un fichier à part, qui met à jour la colonne « droit » ----
 // Un geste ajouté plus tard : le mettre dans DROIT_DU_GESTE, puis ajouter un fichier daté dans DROITS_PAR_GESTE ci-dessous.
-const DROITS_PAR_GESTE = [{ fichier: '20261208000100_droits_par_geste.sql', gestes: null }, { fichier: '20261219000100_droits_par_geste_releve.sql', gestes: ['RELEVE', 'RELEVE_ANNULER'] }]
+// Les droits (clés) déjà connus de la base quand chaque fichier a été joué : un fichier déjà joué ne change jamais, un nouveau droit va dans le NOUVEAU fichier.
+const DROITS_ANCIENS = ['caisse', 'equipe', 'stock', 'ardoise', 'momo', 'point', 'carte', 'parametres', 'benefice', 'tiroir', 'fournisseurs', 'personnel', 'charges']
+const DROITS_PAR_GESTE = [
+  { fichier: '20261208000100_droits_par_geste.sql', gestes: null, droits: DROITS_ANCIENS },
+  { fichier: '20261219000100_droits_par_geste_releve.sql', gestes: ['RELEVE', 'RELEVE_ANNULER'], droits: DROITS_ANCIENS },
+  { fichier: '20261220000100_droits_par_geste_caissiers.sql', gestes: ['AFFECTER_CAISSIER'], droits: CLES_DROITS },
+]
 const dejaDroit = new Set(DROITS_PAR_GESTE.flatMap((l) => l.gestes || []))
 for (const lot of DROITS_PAR_GESTE) {
   const gestes = (lot.gestes || tous.filter((t) => !dejaDroit.has(t))).filter((t) => tous.includes(t))
@@ -74,7 +81,7 @@ ${gestes.map((g) => `  (${lit(g)}, ${lit(DROIT_DU_GESTE[g])}, ${DROITS_SECRETS.i
 where t.type = v.type;
 
 insert into public.droit_connu (cle) values
-${CLES_DROITS.map((c) => `  (${lit(c)})`).join(',\n')}
+${lot.droits.map((c) => `  (${lit(c)})`).join(',\n')}
 on conflict (cle) do nothing;
 `
   const sortie = new URL(`../supabase/migrations/${lot.fichier}`, import.meta.url)

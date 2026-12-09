@@ -871,5 +871,55 @@ const payer = (e, who, lignes, pay = 'especes', extra = {}) => { e = prise(e, wh
   T('SA4', 'Lundi à 0 h : on repart sur Bonjour (ni vendredi ni week-end)', 'Bonjour / Bon après-midi (lundi 14 h)', `${sa(d(14, 0, 0))} / ${sa(d(14, 14))}`, sa(d(14, 0, 0)) === 'Bonjour' && sa(d(14, 14)) === 'Bon après-midi')
   T('SA5', 'Jeudi soir : Bonsoir (le vendredi ne commence qu’à minuit)', 'Bonsoir / Bon vendredi (minuit)', `${sa(d(10, 22))} / ${sa(d(11, 0, 0))}`, sa(d(10, 22)) === 'Bonsoir' && sa(d(11, 0, 0)) === 'Bon vendredi')
 }
+// ---- Plusieurs caissiers : chacun ses serveurs, chacun ne voit que son argent ----
+{
+  const { vueCaisse, estRestreint, plusieursCaisses, serveursSansCaissier, vendable } = M
+  const AWA = 'compte-awa', KOF = 'compte-kofi'
+  const aff = (e, who, c, nom) => run(e, { type: 'AFFECTER_CAISSIER', id: sid(e, who), caissier: c, caissierNom: nom })
+  const enc = (e, who, lignes, pai = 'especes') => { e = prise(e, who, lignes); return run(e, { type: 'ENCAISSER_COMMANDE', id: e.journal[0].id, paiementId: pai, tiroir: true }) }
+  // Jean est à Awa, Mariam à Kofi. Jean : 3 bières en espèces (2 100) ; Mariam : 2 bières en MoMo (1 400) + une prise encore ouverte (1 bière)
+  let e = aff(aff(bar(), 'Jean', AWA, 'Caissier 1 · Awa'), 'Mariam', KOF, 'Caissier 2 · Kofi')
+  e = enc(e, 'Jean', { beninoise: 3 })
+  e = enc(e, 'Mariam', { beninoise: 2 }, 'mtn')
+  e = prise(e, 'Mariam', { beninoise: 1 })
+  const va = vueCaisse(e, AWA), vk = vueCaisse(e, KOF)
+  const ca = calculer(va), ck = calculer(vk), cg = calculer(e)
+
+  const sansCle = run(etatVide('x'), { type: 'AJOUTER_SERVEUR', nom: 'Solo', role: 'serveur' }).serveurs[0]
+  const avecCle = run(etatVide('x'), { type: 'AJOUTER_SERVEUR', nom: 'Duo', role: 'serveur', caissier: AWA, caissierNom: ' Caissier 1 · Awa ' }).serveurs[0]
+  T('MC1', 'Un serveur ajouté sans caissier reste exactement comme avant ; avec un caissier il le porte', 'Solo : { id, nom, role } ; Duo : caissier + nom', `${JSON.stringify(Object.keys(sansCle))} / ${avecCle.caissier} ${avecCle.caissierNom}`, JSON.stringify(Object.keys(sansCle)) === JSON.stringify(['id', 'nom', 'role']) && avecCle.caissier === AWA && avecCle.caissierNom === 'Caissier 1 · Awa')
+
+  const detache = aff(e, 'Jean', '', '')
+  const inconnu = R(e, { ...H, type: 'AFFECTER_CAISSIER', opId: 'inconnu1', le: LE0, id: 'nexiste-pas', caissier: AWA })
+  T('MC2', 'Attribuer, changer, retirer un caissier ; un serveur inconnu est refusé sans rien changer', 'Jean retiré : plus de caissier ; inconnu : serveurs inchangés + message', `${JSON.stringify(detache.serveurs.find((x) => x.nom === 'Jean'))} / ${inconnu.toast?.ton}`, !('caissier' in detache.serveurs.find((x) => x.nom === 'Jean')) && !('caissierNom' in detache.serveurs.find((x) => x.nom === 'Jean')) && inconnu.serveurs === e.serveurs && inconnu.toast?.ton === 'erreur' && plusieursCaisses(e) && !plusieursCaisses(bar()))
+
+  T('MC3', 'Awa ne voit que Jean : ses serveurs, ses prises, ses ventes', 'serveurs [Jean], prises 1, ventes {Jean}', `${va.serveurs.map((x) => x.nom)} / ${va.journal.length} / ${Object.keys(va.ventes).length}`, va.serveurs.length === 1 && va.serveurs[0].nom === 'Jean' && va.journal.length === 1 && Object.keys(va.ventes).length === 1 && Object.keys(va.ventes)[0] === sid(e, 'Jean'))
+  T('MC4', 'Les chiffres d’Awa sont ceux de Jean seul, ceux de Kofi ceux de Mariam seule', 'Awa : vendu 2100 espèces 2100 momo 0 ; Kofi : vendu 1400 momo 1400 à encaisser 700', `Awa ${ca.totalVendu}/${calculer(va).lignesVente[0].espece}/${ca.momoRecu} ; Kofi ${ck.totalVendu}/${ck.momoRecu}/${ck.totalAEncaisser}`, ca.totalVendu === 2100 && ca.lignesVente[0].espece === 2100 && ca.momoRecu === 0 && ck.totalVendu === 1400 && ck.momoRecu === 1400 && ck.totalAEncaisser === 700)
+  T('MC5', 'Les caisses se partagent le bar sans trou ni doublon : la somme des caissiers = le total du bar', 'vendu 2100 + 1400 = 3500 ; à encaisser 0 + 700', `${ca.totalVendu + ck.totalVendu} = ${cg.totalVendu} ; ${ca.totalAEncaisser + ck.totalAEncaisser} = ${cg.totalAEncaisser}`, ca.totalVendu + ck.totalVendu === cg.totalVendu && ca.totalAEncaisser + ck.totalAEncaisser === cg.totalAEncaisser && ca.momoRecu + ck.momoRecu === cg.momoRecu)
+  T('MC6', 'Le stock reste juste pour chaque caissier : même reste, même quantité vendable que dans le bar', `reste ${resteDe(e, 'beninoise')} / vendable ${vendable(e, e.produits.find((x) => x.id === 'beninoise'))}`, `${resteDe(va, 'beninoise')} ${resteDe(vk, 'beninoise')} / ${vendable(va, va.produits.find((x) => x.id === 'beninoise'))}`, resteDe(va, 'beninoise') === resteDe(e, 'beninoise') && resteDe(vk, 'beninoise') === resteDe(e, 'beninoise') && vendable(va, va.produits.find((x) => x.id === 'beninoise')) === vendable(e, e.produits.find((x) => x.id === 'beninoise')))
+  const stockAwa = calculer(va).stocks.find((x) => x.id === 'beninoise'), stockBar = cg.stocks.find((x) => x.id === 'beninoise')
+  T('MC7', 'L’alerte de stock bas d’un caissier est la même que celle du bar', `reste ${stockBar.reste} niveau ${stockBar.niveau}`, `reste ${stockAwa.reste} niveau ${stockAwa.niveau}`, stockAwa.reste === stockBar.reste && stockAwa.niveau === stockBar.niveau)
+
+  const vue = JSON.stringify([va.serveurs, va.ventes, va.journal, va.momo])
+  T('MC8', 'Rien de Mariam ni de Kofi dans ce qu’Awa reçoit (serveurs, ventes, prises, Mobile Money)', 'aucune trace de Mariam, de Kofi, de 1400', `Mariam:${vue.includes('Mariam')} Kofi:${vue.includes('Kofi')}`, !vue.includes('Mariam') && !vue.includes('Kofi') && va.momo.length === 0 && vk.momo.length === 1)
+  const avant = JSON.stringify(e); vueCaisse(e, AWA)
+  T('MC9', 'La vue ne modifie jamais le vrai état du bar', 'état identique avant / après', `${avant === JSON.stringify(e)}`, avant === JSON.stringify(e) && e.serveurs.length === 2 && e.journal.length === 3)
+
+  const sans = vueCaisse(e, 'compte-sans-serveur'), inconnuVue = vueCaisse(e, '-')
+  const nonAttr = vueCaisse(run(bar()), '-')
+  T('MC10', 'Un caissier sans serveur, ou un compte inconnu, ne voit aucun serveur (pas tous)', '0 serveur, 0 prise ; même quand aucun serveur n’a de caissier', `${sans.serveurs.length}/${sans.journal.length} ${inconnuVue.serveurs.length} ${nonAttr.serveurs.length}`, sans.serveurs.length === 0 && sans.journal.length === 0 && inconnuVue.serveurs.length === 0 && nonAttr.serveurs.length === 0 && calculer(sans).totalVendu === 0)
+
+  const sansCaissier = serveursSansCaissier(run(bar(), { type: 'AJOUTER_SERVEUR', nom: 'Fatou', role: 'serveuse', caissier: AWA }))
+  T('MC11', 'On repère les serveurs qui n’ont pas encore de caissier', 'Jean et Mariam (pas Fatou)', sansCaissier.map((x) => x.nom).join(' / '), sansCaissier.map((x) => x.nom).join('/') === 'Jean/Mariam')
+
+  const acces = (o) => ({ role: 'utilisateur', actif: true, droits: ['caisse', 'sa_caisse'], ...o })
+  T('MC12', 'Seul un compte invité actif avec le droit « sa_caisse » est restreint', 'oui / non (promoteur) / non (sans le droit) / non (suspendu) / non (inconnu)', [estRestreint(acces()), estRestreint({ role: 'gerant', droits: [] }), estRestreint(acces({ droits: ['caisse'] })), estRestreint(acces({ actif: false })), estRestreint(null)].join(' / '), estRestreint(acces()) && !estRestreint({ role: 'gerant', droits: ['sa_caisse'] }) && !estRestreint(acces({ droits: ['caisse'] })) && !estRestreint(acces({ actif: false })) && !estRestreint(null))
+  T('MC13', 'Le geste d’attribution demande le droit « équipe » et n’est pas un geste de serveur', 'droit equipe ; pas pour un serveur', `${DROIT_DU_GESTE.AFFECTER_CAISSIER} / ${peutServeur('AFFECTER_CAISSIER')}`, DROIT_DU_GESTE.AFFECTER_CAISSIER === 'equipe' && !peutServeur('AFFECTER_CAISSIER'))
+  // le même geste reçu deux fois ne fait rien de plus
+  const b0 = bar()
+  const g = { ...H, type: 'AFFECTER_CAISSIER', opId: 'dbl1', le: LE0, id: sid(b0, 'Jean'), caissier: AWA, caissierNom: 'x' }
+  const u1 = R(b0, g); const u2 = R(u1, g)
+  T('MC14', 'Rejouer le même geste d’attribution ne change rien', 'identique', `${u2 === u1}`, u2 === u1)
+}
 console.log('\nRÉSUMÉ', res.filter((r) => r.ok).length, 'conformes /', res.length)
 import { writeFileSync } from 'node:fs'; writeFileSync('tests-result.json', JSON.stringify(res, null, 1))

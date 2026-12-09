@@ -1,0 +1,50 @@
+// Plusieurs caissiers : chaque caissier a ses serveurs, et ne voit que leur argent.
+// Pur : pas de React, pas de réseau. Le journal et la base ne changent pas : c'est une VUE de l'état, calculée pour un compte.
+//
+// Un serveur porte `caissier` (l'identifiant du compte du caissier) et `caissierNom` (son nom, pour l'affichage).
+// Un compte qui a le droit « sa_caisse » est RESTREINT : l'app lui montre l'état du bar réduit à ses serveurs.
+// Limite assumée : c'est caché dans l'app, pas verrouillé dans la base (l'app télécharge tout le journal).
+
+// Ce compte est-il un caissier qui ne voit que ses serveurs ?
+export const estRestreint = (acces) => !!acces && acces.role === 'utilisateur' && acces.actif !== false && (acces.droits || []).includes('sa_caisse')
+
+// Le bar est-il organisé en plusieurs caisses ? (au moins un serveur est attribué à un caissier)
+export const plusieursCaisses = (etat) => (etat.serveurs || []).some((s) => !!s.caissier)
+
+// Les serveurs d'un caissier
+export const serveursDe = (etat, caissier) => (etat.serveurs || []).filter((s) => s.caissier === caissier)
+
+// Les serveurs qui prennent des commandes mais n'ont pas (encore) de caissier, quand le bar a plusieurs caisses
+export const serveursSansCaissier = (etat) => (etat.serveurs || []).filter((s) => (!s.role || s.role === 'serveur' || s.role === 'serveuse') && !s.caissier)
+
+// L'état du bar tel que le voit UN caissier : ses serveurs, leurs prises, leur argent. Rien des autres.
+// Ce qui reste commun à tout le bar (le stock, la carte, les clients à l'ardoise) reste entier, et le stock reste JUSTE :
+// ce que les autres serveurs ont sorti est retiré du « reçu », pour que « reste = reçu - sorti » ne change pas.
+export function vueCaisse(etat, caissier) {
+  const mes = new Set(serveursDe(etat, caissier).map((s) => s.id))
+  const ventes = Object.fromEntries(Object.entries(etat.ventes || {}).filter(([id]) => mes.has(id)))
+  const journal = (etat.journal || []).filter((j) => mes.has(j.serveurId))
+  const idsPrises = new Set(journal.map((j) => j.id))
+  const momo = (etat.momo || [])
+    .map((m) => ({ ...m, ticketParts: (m.ticketParts || []).filter((p) => mes.has(p.serveurId)) }))
+    .filter((m) => m.ticketParts.length > 0)
+  // le stock : on retire du « reçu » ce que les autres ont sorti, pour que le reste à vendre soit inchangé
+  const sorti = (v, pid) => Object.values(v).reduce((s, x) => s + (x?.qte?.[pid] || 0), 0)
+  const stock = { ...etat.stock }
+  for (const p of etat.produits || []) {
+    if (!p.stockId || !stock[p.stockId]) continue
+    const cache = sorti(etat.ventes || {}, p.id) - sorti(ventes, p.id)
+    if (cache) stock[p.stockId] = { ...stock[p.stockId], recu: (stock[p.stockId].recu ?? 0) - cache }
+  }
+  return {
+    ...etat,
+    serveurs: (etat.serveurs || []).filter((s) => mes.has(s.id)),
+    ventes,
+    journal,
+    momo,
+    stock,
+    momoControle: { mtn: null, moov: null, celtiis: null }, // ce que le promoteur a vraiment reçu : son affaire
+    traces: (etat.traces || []).filter((t) => idsPrises.has(t.ref)),
+    archive: [], // les totaux des journées passées sont ceux de tout le bar
+  }
+}

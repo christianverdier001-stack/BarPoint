@@ -23,7 +23,7 @@ export const GERANT_SEUL = new Set([
   'FOURNISSEUR_SAUVER', 'FOURNISSEUR_SUPPRIMER', 'FACTURE_AJOUTER', 'FACTURE_PAYER', 'MOMO_STATUT', 'MOMO_CONTROLE',
   'CAISSE_FOND', 'CAISSE_MOUVEMENT', 'CAISSE_ANNULER', 'CAISSE_COMPTER', 'AJOUTER_DEPENSE', 'SUPPRIMER_DEPENSE',
   'PROMO_SAUVER', 'PROMO_ACTIF', 'PROMO_SUPPRIMER', 'PRODUIT_SAUVER', 'PRODUIT_ACTIF', 'REGLAGE', 'MOYEN',
-  'CLOTURER', 'CORRECTION_OUVRIR', 'CORRECTION_FERMER', 'NOUVELLE_JOURNEE', 'NOM_BAR', 'LOGO_BAR', 'RELEVE', 'RELEVE_ANNULER',
+  'AFFECTER_CAISSIER', 'CLOTURER', 'CORRECTION_OUVRIR', 'CORRECTION_FERMER', 'NOUVELLE_JOURNEE', 'NOM_BAR', 'LOGO_BAR', 'RELEVE', 'RELEVE_ANNULER',
   'CHARGE_SAUVER', 'CHARGE_SUPPRIMER', 'CHARGE_PAYER', 'CHARGE_ANNULER_PAIEMENT', 'IMPREVU_AJOUTER', 'IMPREVU_ANNULER', // charges du mois : pas liées à la journée, donc jamais gelées
 ])
 
@@ -75,6 +75,8 @@ export const DROITS = [
   { cle: 'fournisseurs', nom: 'Fournisseurs et factures', secret: true },
   { cle: 'personnel', nom: 'Personnel et salaires', secret: true },
   { cle: 'charges', nom: 'Charges du mois (loyer, électricité...)', secret: true },
+  // Un droit « à l'envers » : il RESTREINT. Avec lui, le compte ne voit que les serveurs qui lui sont attribués (et leur argent), pas ceux des autres caissiers.
+  { cle: 'sa_caisse', nom: 'Ne voit que ses serveurs et sa propre caisse', secret: false },
 ]
 export const CLES_DROITS = DROITS.map((d) => d.cle)
 export const DROITS_SECRETS = DROITS.filter((d) => d.secret).map((d) => d.cle)
@@ -90,7 +92,7 @@ export const ROLES_UTILISATEUR = [
 export const DROIT_DU_GESTE = {
   PRISE: 'caisse', ENCAISSER_COMMANDE: 'caisse', ENCAISSER_TABLE: 'caisse', RETOUR_COMMANDE: 'caisse', ORDER_TABLE: 'caisse',
   ANNULER_COMMANDE: 'caisse', ANNULER_VENTE: 'caisse', REMISE: 'caisse', ANNULER_REMISE: 'caisse',
-  AJOUTER_SERVEUR: 'equipe',
+  AJOUTER_SERVEUR: 'equipe', AFFECTER_CAISSIER: 'equipe',
   AJOUTER_CASIERS: 'stock', COMMANDE_ENREGISTRER: 'stock', COMMANDE_RECUE: 'stock', COMMANDE_ANNULER: 'stock', STOCK_COMPTER: 'stock', STOCK_ECART_REGLER: 'stock', ECART_IGNORER: 'stock',
   CLIENT_SAUVER: 'ardoise', CLIENT_SUPPRIMER: 'ardoise', ARDOISE_DETTE: 'ardoise', ARDOISE_PAYER: 'ardoise', ARDOISE_ANNULER: 'ardoise', ARDOISE_AVOIR_SOLDER: 'ardoise',
   MOMO_STATUT: 'momo', MOMO_CONTROLE: 'momo',
