@@ -852,5 +852,13 @@ const payer = (e, who, lignes, pay = 'especes', extra = {}) => { e = prise(e, wh
   T('PR1', 'Prénom : espaces enlevés, première lettre en majuscule', 'Céline | Awa | Jean pierre', `${pp('  céline ')} | ${pp('awa')} | ${pp('jean   pierre')}`, pp('  céline ') === 'Céline' && pp('awa') === 'Awa' && pp('jean   pierre') === 'Jean pierre' && pp('émile') === 'Émile')
   T('PR2', 'Prénom : vide, absent ou trop long', '"" | "" | 20 caractères', `${JSON.stringify(pp(''))} | ${JSON.stringify(pp(undefined))} | ${pp('x'.repeat(50)).length}`, pp('') === '' && pp(undefined) === '' && pp(null) === '' && pp('x'.repeat(50)).length === 20)
 }
+// ---- Plusieurs caissiers : « Caissier 1 », « Caissier 2 »... ----
+{
+  const pi = M.prochainIntitule
+  T('CX1', 'Aucun caissier : on propose « Caissier 1 »', 'Caissier 1', pi('Caissier', []), pi('Caissier', []) === 'Caissier 1' && pi('Caissier', ['Gérant', 'Autre']) === 'Caissier 1')
+  T('CX2', 'Un « Caissier » sans numéro compte pour le 1 : le suivant est « Caissier 2 »', 'Caissier 2', pi('Caissier', ['Caissier']), pi('Caissier', ['Caissier']) === 'Caissier 2')
+  T('CX3', 'On prend le plus grand numéro + 1, majuscules et espaces ignorés, autres postes ignorés', 'Caissier 4', pi('Caissier', ['Caissier 1', ' caissier  3 ', 'Caissière 9', 'Gérant 7']), pi('Caissier', ['Caissier 1', ' caissier  3 ', 'Caissière 9', 'Gérant 7']) === 'Caissier 4')
+  T('CX4', 'Valeurs absentes ou abîmées : pas de plantage', 'Caissier 1', pi('Caissier', [null, undefined, 5]), pi('Caissier', [null, undefined, 5]) === 'Caissier 1')
+}
 console.log('\nRÉSUMÉ', res.filter((r) => r.ok).length, 'conformes /', res.length)
 import { writeFileSync } from 'node:fs'; writeFileSync('tests-result.json', JSON.stringify(res, null, 1))

@@ -53,6 +53,20 @@ export const prenomPropre = (s) => {
   return p ? p[0].toLocaleUpperCase('fr-FR') + p.slice(1) : ''
 }
 
+// Dans un grand bar, plusieurs caissiers : « Caissier 1 », « Caissier 2 »... Propose le prochain numéro libre pour ce poste.
+// Un « Caissier » sans numéro compte pour le numéro 1.
+export function prochainIntitule(poste, existants = []) {
+  const brut = String(poste).trim()
+  const esc = brut.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const re = new RegExp(`^${esc}(?:\\s+(\\d+))?$`, 'i')
+  let max = 0
+  for (const l of existants) {
+    const m = re.exec(String(l ?? '').trim())
+    if (m) max = Math.max(max, m[1] ? parseInt(m[1], 10) : 1)
+  }
+  return `${brut} ${max + 1}`
+}
+
 export const produit = (etat, id) => etat.produits.find((p) => p.id === id)
 
 // ---- Promotions : un prix cassé pendant un horaire, ou allumé à la main ----

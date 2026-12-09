@@ -55,12 +55,18 @@ const attendre = async (f, ms = 20000, pas = 250) => { const t0 = Date.now(); fo
   await clic(p, '+ Nouveau compte')
   await p.locator('#cu-nom').fill('Awa Caissière'); await p.locator('#cu-tel').fill('01 97 20 19 09')
   T('K2b Le rôle par défaut est Caissier, sans accès au bénéfice', (await p.locator('#cu-role').inputValue()) === 'Caissier')
+  T('K2b2 Le poste est proposé avec un numéro : « Caissier 1 »', (await p.locator('#cu-intitule').inputValue()) === 'Caissier 1')
   await clic(p, "Créer l'invitation"); await p.waitForTimeout(1200)
   const code = (await p.getByTestId('code-invitation').innerText().catch(() => '')).replace(/[^A-Za-z0-9]/g, '')
   T('K2c Un code d\'invitation est donné', code.length === 12, code)
   T('K2d Le lien WhatsApp est prêt', (await p.locator('a[href^="https://wa.me/229"]').count()) >= 1 || /WhatsApp/i.test(await txt(p)))
   await clic(p, 'Terminé'); await p.waitForTimeout(500)
   T('K2e L\'invitation apparaît dans la liste en attente', /Awa Caissière/.test(await p.getByTestId('invitations-liste').innerText().catch(() => '')))
+  // un deuxième caissier : le numéro suivant est proposé
+  await clic(p, '+ Nouveau compte')
+  T('K2f Le deuxième caissier se voit proposer « Caissier 2 »', (await p.locator('#cu-intitule').inputValue()) === 'Caissier 2', await p.locator('#cu-intitule').inputValue())
+  if (process.env.CAPTURE_CAISSIER) await p.screenshot({ path: process.env.CAPTURE_CAISSIER })
+  await p.keyboard.press('Escape'); await p.waitForTimeout(300)
 
   // ---------- La personne invitée rejoint avec le code ----------
   const C = await nouveau(); const c = C.page
@@ -74,7 +80,7 @@ const attendre = async (f, ms = 20000, pas = 250) => { const t0 = Date.now(); fo
   T('K3a Le compte invité ouvre le bar du promoteur', tc.includes(nomBar), tc.replace(/\n+/g, ' | ').slice(0, 160))
   await attendre(async () => /Caisse/.test(await c.getByRole('navigation', { name: 'Menu principal' }).innerText().catch(() => '')), 15000)
   const nav = (await c.getByRole('navigation', { name: 'Menu principal' }).innerText().catch(() => '')).replace(/\n+/g, ' ')
-  T('K3a2 Le badge de l\'accueil dit « Caissier »', await attendre(async () => /^Caissier$/.test((await c.getByTestId('titre-connecte').innerText().catch(() => '')).trim()), 10000))
+  T('K3a2 Le badge de l\'accueil dit « Caissier 1 »', await attendre(async () => /^Caissier 1$/.test((await c.getByTestId('titre-connecte').innerText().catch(() => '')).trim()), 10000))
   T('K3b Le caissier n\'a pas l\'onglet Stock', !/Stock/.test(nav), nav)
   T('K3c Il garde la caisse', /Caisse/.test(nav), nav)
   T('K3d L\'accueil n\'affiche ni bénéfice ni dépenses', !/Bénéfice/i.test(tc) && !/Dépenses/.test(tc), tc.replace(/\n+/g, ' | ').slice(0, 200))

@@ -3,6 +3,7 @@ import { useStore } from '../store.jsx'
 import { client } from '../donnees/clientSupabase.js'
 import { raisonLisible } from '../donnees/depotSupabase.js'
 import { DROITS, ROLES_UTILISATEUR } from '../domaine/droits.js'
+import { prochainIntitule } from '../domaine/outils.js'
 import { Retour, Bouton, Feuille } from '../components/ui.jsx'
 
 // COMPTES UTILISATEURS : réservé au promoteur du bar. Il invite des personnes (gérant adjoint, caissier...) avec un code,
@@ -60,7 +61,7 @@ function InvitationPrete({ nom, bar, code, tel, onFermer }) {
   )
 }
 
-function NouveauCompte({ eid, bar, onFermer, onCree }) {
+function NouveauCompte({ eid, bar, existants = [], onFermer, onCree }) {
   const [nom, setNom] = useState('')
   const [role, setRole] = useState(ROLES_UTILISATEUR[1].libelle)
   const [libelle, setLibelle] = useState('')
@@ -71,7 +72,10 @@ function NouveauCompte({ eid, bar, onFermer, onCree }) {
   const [erreur, setErreur] = useState(null)
   const [code, setCode] = useState(null)
   const choisirRole = (l) => { setRole(l); setDroits(ROLES_UTILISATEUR.find((r) => r.libelle === l).droits) }
-  const libelleFinal = role === 'Autre' ? (libelle.trim() || 'Autre') : role
+  // « Caissier » : on propose « Caissier 1 », « Caissier 2 »... (modifiable) pour que chaque caissier ait son nom de poste
+  const numerote = role === 'Caissier'
+  const [intitule, setIntitule] = useState(() => prochainIntitule('Caissier', existants))
+  const libelleFinal = role === 'Autre' ? (libelle.trim() || 'Autre') : numerote ? (intitule.trim() || 'Caissier') : role
 
   const creer = async () => {
     setOccupe(true); setErreur(null)
@@ -94,6 +98,7 @@ function NouveauCompte({ eid, bar, onFermer, onCree }) {
             </select>
             <p className="mt-1 text-base text-white/50">Les droits d'accès par défaut de ce rôle sont appliqués. Tu peux les changer ci-dessous.</p>
           </div>
+          {numerote && <Champ id="cu-intitule" label="Poste (pour les distinguer)" maxLength={40} placeholder="Ex : Caissier 2" value={intitule} onChange={(e) => setIntitule(e.target.value)} aide="Dans un grand bar : Caissier 1, Caissier 2, Caissier 3..." />}
           {role === 'Autre' && <Champ id="cu-libelle" label="Nom du rôle" placeholder="Ex : Comptable" value={libelle} onChange={(e) => setLibelle(e.target.value)} />}
           <Champ id="cu-tel" label="Téléphone WhatsApp (facultatif)" type="tel" inputMode="tel" autoComplete="off" placeholder="01 97 20 19 09" value={tel} onChange={(e) => setTel(e.target.value)} aide="Pour envoyer l'invitation directement. Bénin : 10 chiffres, avec le 01 devant." />
           <div className="mb-3 rounded-2xl border border-white/10 bg-white/[0.04] p-3">
@@ -214,7 +219,7 @@ export default function Comptes({ allerA }) {
         </>
       )}
 
-      {feuille === 'nouveau' && <NouveauCompte eid={eid} bar={nomBar} onFermer={() => setFeuille(null)} onCree={lire} />}
+      {feuille === 'nouveau' && <NouveauCompte eid={eid} bar={nomBar} existants={[...(comptes || []).map((c) => c.libelle), ...invitations.map((i) => i.libelle)]} onFermer={() => setFeuille(null)} onCree={lire} />}
       {feuille?.fiche && <FicheCompte eid={eid} c={feuille.fiche} onFermer={() => setFeuille(null)} onChange={lire} />}
       {renvoi && (
         <Feuille titre="Renvoyer l'invitation" onFermer={() => setRenvoi(null)}>
