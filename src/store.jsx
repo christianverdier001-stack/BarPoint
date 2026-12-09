@@ -9,7 +9,7 @@
 //     gardé dans une file, puis envoyé à la base dans l'ordre. L'état affiché est recalé sur la base à l'ouverture,
 //     au retour du réseau, au retour sur l'app et après un refus.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
-import { calculer, prenomPropre, maintenant, etatDepart, nouvelId, detecter, peutRecevoir, ajouterNotifs, SEUIL_DEPENSE_DEFAUT } from './domaine/index.js'
+import { calculer, estRestreint, vueCaisse, prenomPropre, maintenant, etatDepart, nouvelId, detecter, peutRecevoir, ajouterNotifs, SEUIL_DEPENSE_DEFAUT } from './domaine/index.js'
 import { depot } from './donnees/depot.js'
 import { client } from './donnees/clientSupabase.js'
 import { creerNuage, lireConfig, ecrireConfig, avecEcran } from './donnees/nuage.js'
@@ -41,6 +41,8 @@ export function useDroits() {
     prenom, // écrit à la création du compte ('' si le compte n'en a pas)
     promoteur: !invite,
     serveur: !!a && a.role === 'serveur', // un serveur qui encaisse lui-même garde l'argent : il le remettra
+    restreint: estRestreint(a), // un caissier qui ne voit que ses serveurs (plusieurs caissiers dans le bar)
+    monId: nuage.session?.user?.id || '', // mon compte : c'est lui qui est écrit sur les serveurs que le promoteur m'attribue
     libelle: a?.libelle || '',
     // Le titre affiché sur l'accueil : Promoteur, Gérant, Caissier… (rien pour la démo ou un bar gardé sur le téléphone)
     titre: !nuage.actif || !a ? '' : a.role === 'gerant' ? 'Promoteur' : a.role === 'serveur' ? 'Serveur' : (a.libelle || 'Utilisateur'),
@@ -238,19 +240,24 @@ export function StoreProvider({ children }) {
     return () => clearTimeout(t)
   }, [etat.succes, dispatch])
 
+  // Plusieurs caissiers : un caissier « restreint » ne voit du bar que ses serveurs (écrans, chiffres, notifications).
+  // Sans compte connu, on ne montre aucun serveur plutôt que tous. Les gestes, eux, partent toujours de l'état complet.
+  const restreint = !!N && estRestreint(acces)
+  const monId = session?.user?.id || ''
+  const etatVu = useMemo(() => (restreint ? vueCaisse(etat, monId || '-') : etat), [etat, restreint, monId])
   const calc = useMemo(() => {
     void tick // les promos horaires se recalculent avec l'heure
-    return calculer(etat, maintenant())
-  }, [etat, tick])
+    return calculer(etatVu, maintenant())
+  }, [etatVu, tick])
 
   // Notifications : on compare chaque nouvel état au précédent. Seul un CHANGEMENT sonne (stock qui passe sous le seuil, grosse dépense...).
   // Chaque événement est signalé aux autres téléphones du bar (push) ; ce téléphone n'affiche que ce que son compte a le droit de voir.
   useEffect(() => {
     const p = prevNotif.current
-    prevNotif.current = { etat, calc }
-    if (!p || !etat.reel || lecture.phase === 'demarrage') return
+    prevNotif.current = { etat: etatVu, calc }
+    if (!p || !etatVu.reel || lecture.phase === 'demarrage') return
     if (sautNotif.current) { sautNotif.current = false; return }
-    const trouvees = detecter({ avant: p.etat, apres: etat, calcAvant: p.calc, calcApres: calc, seuilDepense: etat.reglages?.seuilDepense ?? SEUIL_DEPENSE_DEFAUT })
+    const trouvees = detecter({ avant: p.etat, apres: etatVu, calcAvant: p.calc, calcApres: calc, seuilDepense: etatVu.reglages?.seuilDepense ?? SEUIL_DEPENSE_DEFAUT })
     if (!trouvees.length) return
     if (N && session) trouvees.forEach((n) => signaler(cfg.etablissementId, n))
     const visibles = trouvees.filter((n) => peutRecevoir(n.type, droitsNotif.current.peut, droitsNotif.current.promoteur))
@@ -296,6 +303,6 @@ export function StoreProvider({ children }) {
     choisirBar(c) { if (ecrireConfig(localStorage, c)) window.location.reload(); else return false },
   }), [N, cfg, session, lecture, sync, recaler, acces])
 
-  const value = useMemo(() => ({ etat, calc, dispatch, sauvegarde, nuage: nuageInfo, notifications }), [etat, calc, dispatch, sauvegarde, nuageInfo, notifications])
+  const value = useMemo(() => ({ etat: etatVu, calc, dispatch, sauvegarde, nuage: nuageInfo, notifications }), [etatVu, calc, dispatch, sauvegarde, nuageInfo, notifications])
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }

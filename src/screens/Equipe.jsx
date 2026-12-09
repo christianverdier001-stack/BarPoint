@@ -1,12 +1,14 @@
 import { useState } from 'react'
 import { useStore } from '../store.jsx'
+import { useCaissiers } from '../caissiers.js'
 import AjoutServeur from '../components/AjoutServeur.jsx'
 import { Titre, Bouton, Puce, Fleche } from '../components/ui.jsx'
 import { fcfa } from '../utils'
 import { libellePoste } from '../domaine/index.js'
 
 export default function Equipe({ allerA }) {
-  const { calc } = useStore()
+  const { calc, dispatch } = useStore()
+  const caissiers = useCaissiers() // vide tant que le bar n'a pas de caissier « avec sa propre caisse »
   const [ajout, setAjout] = useState(false)
   const [q, setQ] = useState('')
   const norm = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
@@ -39,8 +41,24 @@ export default function Equipe({ allerA }) {
       <div className="cascade flex flex-col gap-3 grille-pc">
         {liste.map((s) => {
           const aPaye = s.doit <= 0
-          return (
-            <button key={s.id} onClick={() => allerA('serveur', s.id)} className="carte cliquable group bord p-3 pl-4 text-left" style={{ "--bord": s.fin ? "rgba(255,255,255,.3)" : aPaye ? "#22c55e" : "#ff7a00" }}>
+          const choix = (
+            <div className={`flex items-center gap-2 rounded-b-2xl border-t border-white/10 bg-white/[0.04] px-3 py-2 ${s.caissier ? '' : 'ring-1 ring-braise/50'}`}>
+              <label htmlFor={`caissier-${s.id}`} className="shrink-0 text-base font-semibold text-white/60">Caissier</label>
+              <select
+                id={`caissier-${s.id}`}
+                aria-label={`Caissier de ${s.nom}`}
+                value={s.caissier || ''}
+                onChange={(e) => { const c = caissiers.find((x) => x.id === e.target.value); dispatch({ type: 'AFFECTER_CAISSIER', id: s.id, caissier: c?.id || '', caissierNom: c?.etiquette || '' }) }}
+                className="h-10 min-w-0 flex-1 rounded-xl border border-white/15 bg-[#1e1e1e] px-2 text-lg font-semibold text-white"
+              >
+                <option value="">{s.caissier ? 'Aucun caissier' : 'À attribuer à un caissier'}</option>
+                {caissiers.map((c) => <option key={c.id} value={c.id}>{c.etiquette}</option>)}
+                {s.caissier && !caissiers.some((c) => c.id === s.caissier) && <option value={s.caissier}>{s.caissierNom || 'Caissier'}</option>}
+              </select>
+            </div>
+          )
+          const carte = (
+            <button key={s.id} onClick={() => allerA('serveur', s.id)} className={`carte cliquable group bord p-3 pl-4 text-left ${caissiers.length ? '!rounded-b-none' : ''}`} style={{ "--bord": s.fin ? "rgba(255,255,255,.3)" : aPaye ? "#22c55e" : "#ff7a00" }}>
               <div className="flex items-center gap-3">
                 <div className="btn-braise flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-xl font-bold shadow-[0_0_0_3px_rgba(255,122,0,0.18)]">{s.nom[0]}</div>
                 <div className="min-w-0 flex-1">
@@ -64,6 +82,8 @@ export default function Equipe({ allerA }) {
               </div>
             </button>
           )
+          // Plusieurs caissiers : sous chaque serveur, le caissier à qui il remet son argent
+          return caissiers.length === 0 ? carte : <div key={s.id} className="flex flex-col">{carte}{choix}</div>
         })}
       </div>
 

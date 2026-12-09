@@ -58,7 +58,7 @@ function Bilan({ onFermer }) {
 
 export default function PointDuSoir({ allerA }) {
   const { etat, calc, dispatch } = useStore()
-  const { peut } = useDroits()
+  const { peut, restreint } = useDroits()
   const voirB = peut('benefice')
   const dateJour = new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })
   const [confirmer, setConfirmer] = useState(false)
@@ -229,6 +229,10 @@ export default function PointDuSoir({ allerA }) {
 
       <ListeReleves />
 
+      {restreint ? (
+        // Plusieurs caissiers : la journée du bar est celle de tous les caissiers, c'est le promoteur qui la clôture
+        <p data-testid="point-promoteur" className="mt-7 rounded-2xl border border-white/10 bg-white/5 p-4 text-center text-lg text-white/70">Ici, ce sont tes serveurs et ta caisse. C’est le promoteur qui clôture la journée du bar.</p>
+      ) : (
       <div className="mt-7">
         {!etat.cloture && (
           <>
@@ -249,6 +253,7 @@ export default function PointDuSoir({ allerA }) {
           </Bouton>
         )}
       </div>
+      )}
 
       {releve && <ReleveSheet onFermer={() => setReleve(false)} />}
 

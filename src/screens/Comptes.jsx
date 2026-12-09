@@ -65,13 +65,16 @@ function NouveauCompte({ eid, bar, existants = [], onFermer, onCree }) {
   const [nom, setNom] = useState('')
   const [role, setRole] = useState(ROLES_UTILISATEUR[1].libelle)
   const [libelle, setLibelle] = useState('')
-  const [droits, setDroits] = useState(ROLES_UTILISATEUR[1].droits)
+  // Il y a déjà un caissier : le nouveau caissier a SA caisse (il ne voit que les serveurs qu'on lui attribue)
+  const autreCaissier = existants.some((l) => /^caissi/i.test(String(l || '').trim()))
+  const droitsDe = (l) => { const d = ROLES_UTILISATEUR.find((r) => r.libelle === l).droits; return l === 'Caissier' && autreCaissier ? [...d, 'sa_caisse'] : d }
+  const [droits, setDroits] = useState(() => droitsDe(ROLES_UTILISATEUR[1].libelle))
   const [perso, setPerso] = useState(false)
   const [tel, setTel] = useState('')
   const [occupe, setOccupe] = useState(false)
   const [erreur, setErreur] = useState(null)
   const [code, setCode] = useState(null)
-  const choisirRole = (l) => { setRole(l); setDroits(ROLES_UTILISATEUR.find((r) => r.libelle === l).droits) }
+  const choisirRole = (l) => { setRole(l); setDroits(droitsDe(l)) }
   // « Caissier » : on propose « Caissier 1 », « Caissier 2 »... (modifiable) pour que chaque caissier ait son nom de poste
   const numerote = role === 'Caissier'
   const [intitule, setIntitule] = useState(() => prochainIntitule('Caissier', existants))
@@ -99,6 +102,7 @@ function NouveauCompte({ eid, bar, existants = [], onFermer, onCree }) {
             <p className="mt-1 text-base text-white/50">Les droits d'accès par défaut de ce rôle sont appliqués. Tu peux les changer ci-dessous.</p>
           </div>
           {numerote && <Champ id="cu-intitule" label="Poste (pour les distinguer)" maxLength={40} placeholder="Ex : Caissier 2" value={intitule} onChange={(e) => setIntitule(e.target.value)} aide="Dans un grand bar : Caissier 1, Caissier 2, Caissier 3..." />}
+          {numerote && autreCaissier && <p className="-mt-1 mb-3 rounded-xl border border-braise/40 bg-braise/10 p-3 text-base text-white/80">Il y a déjà un caissier. Celui-ci aura sa propre caisse : il ne verra que les serveurs que tu lui attribueras dans Équipe. Pour que le premier caissier ait lui aussi sa caisse, ouvre son compte et coche « Ne voit que ses serveurs et sa propre caisse ».</p>}
           {role === 'Autre' && <Champ id="cu-libelle" label="Nom du rôle" placeholder="Ex : Comptable" value={libelle} onChange={(e) => setLibelle(e.target.value)} />}
           <Champ id="cu-tel" label="Téléphone WhatsApp (facultatif)" type="tel" inputMode="tel" autoComplete="off" placeholder="01 97 20 19 09" value={tel} onChange={(e) => setTel(e.target.value)} aide="Pour envoyer l'invitation directement. Bénin : 10 chiffres, avec le 01 devant." />
           <div className="mb-3 rounded-2xl border border-white/10 bg-white/[0.04] p-3">
