@@ -1,6 +1,6 @@
 // Outils communs : prix, stock, caisse, ardoise, identifiants, annulations tracées.
 import { copie } from './etat.js'
-import { fcfa, libelleJour } from '../utils'
+import { cleTable, fcfa, libelleJour } from '../utils'
 
 export function indiceCourbe(courbe, heure) {
   const hh = parseInt(String(heure || '').split(':')[0], 10)
@@ -171,21 +171,53 @@ export function servicesDe(etat) {
 
 // Espèces encaissées directement par le gérant ou le caissier : l'argent va tout de suite dans le tiroir, le serveur ne doit rien remettre.
 // Le geste porte la marque « tiroir » ; les gestes d'avant (sans marque) gardent l'ancien fonctionnement : le serveur remet après (« A payé »).
-export const auTiroir = (a, surArdoise, pay) => (a.tiroir === true && !surArdoise && !pay.momo ? { tiroir: true } : {})
+// Plusieurs caissiers : le ticket porte aussi la caisse (le compte du caissier du serveur) où l'argent est entré.
+export const auTiroir = (a, surArdoise, pay, caissier = '') => (a.tiroir === true && !surArdoise && !pay.momo ? (caissier ? { tiroir: true, caisse: caissier } : { tiroir: true }) : {})
 export const directDe = (etat, serveurId) =>
   etat.journal.filter((j) => j.serveurId === serveurId && j.statut === 'payee' && j.tiroir && !j.momo && !j.ardoise).reduce((t, j) => t + j.total, 0)
 
-export function detailCaisse(etat) {
-  const fond = etat.caisse.fond
-  const remis = Object.values(etat.ventes).reduce((t, v) => t + (v.remis || 0), 0)
-  const direct = etat.journal.filter((j) => j.statut === 'payee' && j.tiroir && !j.momo && !j.ardoise).reduce((t, j) => t + j.total, 0)
-  const depenses = etat.depenses.filter((d) => d.caisse !== false && vivante(d)).reduce((t, d) => t + d.montant, 0)
-  const mvts = etat.caisse.mouvements.filter(vivante)
-  const sorties = mvts.filter((m) => m.type === 'sortie').reduce((t, m) => t + m.montant, 0)
-  const apports = mvts.filter((m) => m.type === 'apport').reduce((t, m) => t + m.montant, 0)
+// ---- Plusieurs caisses ----
+// Un bar a toujours la caisse « principale » (clé ''), celle du promoteur ou du gérant : etat.caisse. Un bar à plusieurs caissiers a en plus
+// une caisse par caissier (clé = son compte) : etat.caissesC[compte] = { fond, mouvements, comptage, cloture }.
+// L'argent va dans la caisse du caissier du serveur ; un serveur sans caissier va dans la caisse principale.
+export const caissierDe = (etat, serveurId) => serveurDe(etat, serveurId)?.caissier || ''
+export const TIROIR_VIDE = { fond: 0, mouvements: [], comptage: null, cloture: null }
+export const tiroirDe = (etat, k) => (k ? etat.caissesC?.[k] || TIROIR_VIDE : etat.caisse)
+export const avecTiroir = (etat, k, t) => (k ? { ...etat, caissesC: { ...(etat.caissesC || {}), [k]: t } } : { ...etat, caisse: t })
+export const caisseCle = (a) => (typeof a.caisse === 'string' ? a.caisse.slice(0, 64) : '')
+// le nom d'un caissier (gardé sur ses serveurs, sinon son compte)
+export const nomCaissier = (etat, k) => etat.serveurs.find((s) => s.caissier === k && s.caissierNom)?.caissierNom || 'ce caissier'
+// Ce geste touche-t-il la caisse d'un caissier qui l'a clôturée ? Alors il est refusé (la caisse est figée). Rend le compte du caissier, sinon ''.
+const SELON_TICKET = new Set(['ENCAISSER_COMMANDE', 'ANNULER_VENTE', 'RETOUR_COMMANDE'])
+export function caisseFermeePar(etat, a) {
+  const fermee = (k) => !!k && !!etat.caissesC?.[k]?.cloture
+  if (a.type === 'PRISE') { const k = caissierDe(etat, a.serveurId ?? etat.serveurId); return fermee(k) ? k : '' }
+  if (SELON_TICKET.has(a.type)) { const t = etat.journal.find((j) => j.id === a.id); const k = t ? caissierDe(etat, t.serveurId) : ''; return fermee(k) ? k : '' }
+  if (a.type === 'ENCAISSER_TABLE') { for (const j of etat.journal) if (j.statut === 'ouverte' && (cleTable(j.table) || '_sans') === a.cle) { const k = caissierDe(etat, j.serveurId); if (fermee(k)) return k } return '' }
+  if (a.type === 'REMISE' || a.type === 'ANNULER_REMISE') { const k = caissierDe(etat, a.id); return fermee(k) ? k : '' }
+  if (['CAISSE_FOND', 'CAISSE_MOUVEMENT', 'CAISSE_ANNULER', 'CAISSE_COMPTER'].includes(a.type)) { const k = caisseCle(a); return fermee(k) ? k : '' }
+  return ''
+}
+
+// L'argent qui doit être dans UNE caisse. Sans clé : la caisse principale (ou, dans la vue d'un caissier, la sienne).
+export function detailCaisse(etat, k = etat.caisseId || '') {
+  const t = tiroirDe(etat, k)
+  const fond = t.fond
+  const remis = Object.entries(etat.ventes).reduce((s, [id, v]) => s + (caissierDe(etat, id) === k ? v.remis || 0 : 0), 0)
+  const direct = etat.journal.filter((j) => j.statut === 'payee' && j.tiroir && !j.momo && !j.ardoise && (j.caisse || '') === k).reduce((s, j) => s + j.total, 0)
+  // les dépenses et les changements d'équipe sont ceux de la caisse principale
+  const depenses = k ? 0 : etat.depenses.filter((d) => d.caisse !== false && vivante(d)).reduce((s, d) => s + d.montant, 0)
+  const mvts = t.mouvements.filter(vivante)
+  const sorties = mvts.filter((m) => m.type === 'sortie').reduce((s, m) => s + m.montant, 0)
+  const apports = mvts.filter((m) => m.type === 'apport').reduce((s, m) => s + m.montant, 0)
   // Changement d'équipe : l'écart noté (compté moins attendu) est à l'équipe qui part. L'équipe suivante repart du montant compté.
-  const ecartsNotes = (etat.releves || []).filter(vivante).reduce((t, r) => t + r.ecart, 0)
-  return { fond, remis, direct, depenses, sorties, apports, ecartsNotes, attendu: fond + remis + direct - depenses - sorties + apports + ecartsNotes, comptage: etat.caisse.comptage }
+  const ecartsNotes = k ? 0 : (etat.releves || []).filter(vivante).reduce((s, r) => s + r.ecart, 0)
+  return { fond, remis, direct, depenses, sorties, apports, ecartsNotes, attendu: fond + remis + direct - depenses - sorties + apports + ecartsNotes, comptage: t.comptage, cloture: t.cloture || null }
+}
+// Toutes les caisses du bar, la principale d'abord : [{ cle, nom, d }]. Sans caissier, il n'y a que la principale.
+export function caissesDe(etat) {
+  const cles = [...new Set([...etat.serveurs.map((s) => s.caissier).filter(Boolean), ...Object.keys(etat.caissesC || {})])]
+  return [{ cle: '', nom: 'Gérant', d: detailCaisse(etat, '') }, ...cles.map((k) => ({ cle: k, nom: nomCaissier(etat, k), d: detailCaisse(etat, k) }))]
 }
 
 // ---- L'ardoise : ce qu'un client doit ----

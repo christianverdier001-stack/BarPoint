@@ -1,3 +1,4 @@
+import { tiroirDe } from './outils.js'
 // Plusieurs caissiers : chaque caissier a ses serveurs, et ne voit que leur argent.
 // Pur : pas de React, pas de réseau. Le journal et la base ne changent pas : c'est une VUE de l'état, calculée pour un compte.
 //
@@ -44,6 +45,12 @@ export function vueCaisse(etat, caissier) {
     momo,
     stock,
     momoControle: { mtn: null, moov: null, celtiis: null }, // ce que le promoteur a vraiment reçu : son affaire
+    // sa caisse : son tiroir à lui (fond, mouvements, comptage, clôture). Dépenses et changements d'équipe sont ceux du promoteur.
+    caisse: tiroirDe(etat, caissier),
+    caisseId: caissier,
+    caissesC: { [caissier]: tiroirDe(etat, caissier) }, // (les écrans lisent aussi `caisse`, qui est la même)
+    depenses: [],
+    releves: [],
     traces: (etat.traces || []).filter((t) => idsPrises.has(t.ref)),
     archive: [], // les totaux des journées passées sont ceux de tout le bar
   }

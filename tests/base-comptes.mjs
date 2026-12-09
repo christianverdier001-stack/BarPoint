@@ -180,4 +180,26 @@ let codeC
   T('MC7', 'Un droit inventé reste refusé', 'droit_inconnu', code(inconnu), inconnu.error?.message === 'droit_inconnu')
 }
 
+// ---------- Plusieurs caissiers : clôturer sa caisse, la rouvrir ----------
+{
+  const K1 = await creerUtilisateur('caissierT'), K2 = await creerUtilisateur('caissierSansTiroir')
+  const b = await creerBar(await creerUtilisateur('promoCl'), 'Bar clôtures')
+  const promo = (await admin('select utilisateur from public.adhesion where etablissement_id = $1 and role = $2', [b, 'gerant'])).rows[0].utilisateur
+  const i1 = await inviter(promo, b, 'Awa', 'Caissier 1', ['caisse', 'point', 'sa_caisse', 'tiroir'])
+  const i2 = await inviter(promo, b, 'Kofi', 'Caissier 2', ['caisse', 'point', 'sa_caisse'])
+  await req(K1, 'select public.accepter_invitation($1)', [i1.rows[0].code]); await req(K2, 'select public.accepter_invitation($1)', [i2.rows[0].code])
+  const fond = await envoyer(K1, b, 'CAISSE_FOND', { caisse: K1, montant: 5000 })
+  T('MC8', 'Un caissier avec le droit du tiroir écrit le fond de SA caisse', 'accepté', code(fond), !fond.error)
+  const cl = await envoyer(K1, b, 'CAISSE_CLOTURER', { caisse: K1, compte: 5000, heure: '23:00' })
+  T('MC9', 'Il clôture sa caisse', 'accepté', code(cl), !cl.error)
+  const sans = await envoyer(K2, b, 'CAISSE_CLOTURER', { caisse: K2, compte: 0 })
+  T('MC10', 'Un caissier sans le droit du tiroir ne peut pas clôturer de caisse', 'droit_manquant', code(sans), sans.error?.message === 'droit_manquant')
+  const rouvC = await envoyer(K1, b, 'CAISSE_ROUVRIR', { caisse: K1 }); const rouvP = await envoyer(promo, b, 'CAISSE_ROUVRIR', { caisse: K1 })
+  T('MC11', 'Un caissier ne rouvre pas sa caisse ; le promoteur oui', 'droit_manquant / accepté', `${code(rouvC)} | ${code(rouvP)}`, rouvC.error?.message === 'droit_manquant' && !rouvP.error)
+  const lu = await req(K2, 'select type from public.operation where etablissement_id = $1', [b])
+  T('MC12', 'Les montants de la caisse d’un caissier ne sont pas envoyés à un compte sans le droit du tiroir', 'ni le fond ni la clôture (la réouverture, sans montant, se voit)', (lu.rows || []).map((r) => r.type).join(','), !(lu.rows || []).some((r) => ['CAISSE_FOND', 'CAISSE_CLOTURER', 'CAISSE_COMPTER', 'CAISSE_MOUVEMENT'].includes(r.type)))
+  await envoyer(promo, b, 'CLOTURER'); const apres = await envoyer(K1, b, 'CAISSE_CLOTURER', { caisse: K1, compte: 1 })
+  T('MC13', 'Une fois la journée clôturée, on ne clôture plus de caisse (comme tout ce qui touche au tiroir)', 'soiree_cloturee', code(apres), apres.error?.message === 'soiree_cloturee')
+}
+
 const ok = bilan('base-comptes'); await pool.end(); process.exit(ok ? 0 : 1)

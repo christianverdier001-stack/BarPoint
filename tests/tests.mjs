@@ -921,5 +921,58 @@ const payer = (e, who, lignes, pay = 'especes', extra = {}) => { e = prise(e, wh
   const u1 = R(b0, g); const u2 = R(u1, g)
   T('MC14', 'Rejouer le même geste d’attribution ne change rien', 'identique', `${u2 === u1}`, u2 === u1)
 }
+// ---- Plusieurs caissiers : une caisse par caissier, clôturée par lui ----
+{
+  const { vueCaisse, caissesDe } = M
+  const AWA = 'compte-awa', KOF = 'compte-kofi'
+  const aff = (e, who, c, nom) => run(e, { type: 'AFFECTER_CAISSIER', id: sid(e, who), caissier: c, caissierNom: nom })
+  const enc = (e, who, lignes, pai = 'especes') => { e = prise(e, who, lignes); return run(e, { type: 'ENCAISSER_COMMANDE', id: e.journal[0].id, paiementId: pai, tiroir: true }) }
+  const att = (e, k) => detailCaisse(e, k).attendu
+  // Jean (Awa) encaissé 2 100 ; Mariam (Kofi) encaissé 1 400 ; fond d'Awa 5 000 ; apport de 1 000 chez Kofi ; dépense du bar 300 (caisse principale)
+  let e = aff(aff(bar(), 'Jean', AWA, 'Caissier 1 · Awa'), 'Mariam', KOF, 'Caissier 2 · Kofi')
+  e = enc(e, 'Jean', { beninoise: 3 }); e = enc(e, 'Mariam', { beninoise: 2 })
+  e = run(e, { type: 'CAISSE_FOND', caisse: AWA, montant: 5000 }, { type: 'CAISSE_MOUVEMENT', caisse: KOF, sens: 'apport', montant: 1000, motif: 'Monnaie', heure: '21:30' })
+  e = run(e, { type: 'AJOUTER_DEPENSE', label: 'Glace', montant: 300, heure: '21:40', caisse: true })
+
+  const tJ = e.journal.find((j) => j.serveurId === sid(e, 'Jean')), tM = e.journal.find((j) => j.serveurId === sid(e, 'Mariam'))
+  const sansCaissier = enc(bar(), 'Jean', { beninoise: 1 }).journal[0]
+  T('CC1', 'L’espèces encaissée porte la caisse du caissier du serveur ; sans caissier, aucune marque (comme avant)', 'Jean : caisse Awa ; Mariam : Kofi ; sans caissier : pas de clé', `${tJ.caisse} / ${tM.caisse} / ${'caisse' in sansCaissier}`, tJ.caisse === AWA && tM.caisse === KOF && tJ.tiroir === true && !('caisse' in sansCaissier) && sansCaissier.tiroir === true)
+  T('CC2', 'Chaque caisse ne compte que ce qui est à elle : Awa 5 000 + 2 100, Kofi 1 000 + 1 400, principale = dépense seule', 'Awa 7100 / Kofi 2400 / principale -300', `${att(e, AWA)} / ${att(e, KOF)} / ${att(e, '')}`, att(e, AWA) === 7100 && att(e, KOF) === 2400 && att(e, '') === -300)
+  T('CC3', 'Le total des caisses = le tiroir de tout le bar', '7100 + 2400 − 300 = 9200', `${caissesDe(e).map((c) => c.d.attendu).join(' + ')} = ${caissesDe(e).reduce((t, c) => t + c.d.attendu, 0)}`, caissesDe(e).reduce((t, c) => t + c.d.attendu, 0) === 9200 && caissesDe(e).length === 3 && caissesDe(e)[0].cle === '')
+  const sans = enc(bar(), 'Jean', { beninoise: 3 }); const sans2 = run(sans, { type: 'CAISSE_FOND', montant: 500 })
+  T('CC4', 'Un bar sans caissier reste exactement comme avant : une seule caisse, tout dedans', 'attendu 2100 + 500 ; une seule caisse', `${att(sans2, '')} / ${caissesDe(sans2).length} / ${'caissesC' in sans2 ? Object.keys(sans2.caissesC).length : '-'}`, att(sans2, '') === 2600 && detailCaisse(sans2).attendu === 2600 && caissesDe(sans2).length === 1 && Object.keys(sans2.caissesC).length === 0)
+
+  const ca = run(e, { type: 'CAISSE_COMPTER', caisse: AWA, compte: 7000 })
+  T('CC5', 'Compter la caisse d’Awa compare à SA caisse (7 100), et ne touche pas celle des autres', 'comptage Awa : 7000, attendu 7100, écart -100 ; Kofi et principale sans comptage', `${JSON.stringify(ca.caissesC[AWA].comptage)} / ${ca.caissesC[KOF]?.comptage ?? null} / ${ca.caisse.comptage}`, ca.caissesC[AWA].comptage.attendu === 7100 && ca.caissesC[AWA].comptage.ecart === -100 && !ca.caissesC[KOF].comptage && !ca.caisse.comptage)
+
+  const sansCompte = R(e, { ...H, type: 'CAISSE_CLOTURER', opId: 'cc6a', le: LE0, caisse: AWA })
+  const cl = run(e, { type: 'CAISSE_CLOTURER', caisse: AWA, compte: 7100, heure: '23:00' })
+  T('CC6', 'Clôturer sa caisse : il faut compter ; ensuite la caisse est marquée clôturée avec le compte et l’écart, et une trace est gardée', 'sans compte : refusé ; avec : cloture {7100, écart 0} + trace', `${sansCompte.toast?.ton} / ${JSON.stringify(cl.caissesC[AWA].cloture)} / ${cl.traces[0]?.objet}`, sansCompte.caissesC[AWA]?.cloture == null && cl.caissesC[AWA].cloture.compte === 7100 && cl.caissesC[AWA].cloture.ecart === 0 && cl.caissesC[AWA].comptage.compte === 7100 && cl.traces[0].objet === 'clôture de caisse' && !cl.caissesC[KOF].cloture && !cl.caisse.cloture)
+  const refus = (st, g) => { const r = R(st, { ...H, opId: `ref${++N}`, le: LE0 + N * 1000, ...g }); return r.toast?.ton === 'erreur' && /clôturée/.test(r.toast.texte) && JSON.stringify({ ...r, toast: 0, seqToast: 0 }) === JSON.stringify({ ...st, toast: 0, seqToast: 0 }) }
+  const ouvJ = prise(cl, 'Jean', { beninoise: 1 }) // la prise elle-même est refusée : on construit un ticket ouvert avant la clôture à part
+  const avantCl = prise(e, 'Jean', { beninoise: 1 }); const clAvec = run(avantCl, { type: 'CAISSE_CLOTURER', caisse: AWA, compte: 7100, heure: '23:00' })
+  T('CC7', 'Caisse clôturée : plus de prise, d’encaissement, de remise ni de mouvement pour les serveurs d’Awa', 'tout refusé sans rien changer', [refus(cl, { type: 'PRISE', panier: { beninoise: 1 }, serveurId: sid(cl, 'Jean'), table: '' }), refus(clAvec, { type: 'ENCAISSER_COMMANDE', id: avantCl.journal[0].id, paiementId: 'especes', tiroir: true }), refus(cl, { type: 'REMISE', id: sid(cl, 'Jean'), montant: 500 }), refus(cl, { type: 'CAISSE_MOUVEMENT', caisse: AWA, sens: 'sortie', montant: 100, motif: 'Autre' }), refus(cl, { type: 'CAISSE_FOND', caisse: AWA, montant: 1 }), refus(cl, { type: 'CAISSE_COMPTER', caisse: AWA, compte: 1 }), refus(cl, { type: 'ANNULER_VENTE', id: tJ.id, motif: 'x' })].join('/'), [refus(cl, { type: 'PRISE', panier: { beninoise: 1 }, serveurId: sid(cl, 'Jean'), table: '' }), refus(clAvec, { type: 'ENCAISSER_COMMANDE', id: avantCl.journal[0].id, paiementId: 'especes', tiroir: true }), refus(cl, { type: 'REMISE', id: sid(cl, 'Jean'), montant: 500 }), refus(cl, { type: 'CAISSE_MOUVEMENT', caisse: AWA, sens: 'sortie', montant: 100, motif: 'Autre' }), refus(cl, { type: 'CAISSE_FOND', caisse: AWA, montant: 1 }), refus(cl, { type: 'CAISSE_COMPTER', caisse: AWA, compte: 1 }), refus(cl, { type: 'ANNULER_VENTE', id: tJ.id, motif: 'x' })].every(Boolean))
+  const kOk = enc(cl, 'Mariam', { beninoise: 1 }); const pOk = run(cl, { type: 'CAISSE_MOUVEMENT', sens: 'sortie', montant: 50, motif: 'Achat', heure: '23:10' })
+  T('CC8', 'La clôture d’Awa ne bloque ni Kofi ni la caisse principale', 'Kofi encaisse ; la principale reçoit un mouvement', `${att(kOk, KOF)} / ${att(pOk, '')}`, att(kOk, KOF) === 2400 + 700 && att(pOk, '') === -350)
+
+  const re = run(cl, { type: 'CAISSE_ROUVRIR', caisse: AWA, heure: '23:20' })
+  const re2 = run(re, { type: 'CAISSE_MOUVEMENT', caisse: AWA, sens: 'sortie', montant: 100, motif: 'Achat', heure: '23:25' })
+  T('CC9', 'Le promoteur peut rouvrir une caisse : elle retravaille, et la réouverture est tracée', 'cloture retirée ; mouvement accepté ; trace « caisse rouverte »', `${re.caissesC[AWA].cloture} / ${att(re2, AWA)} / ${re.traces[0].objet}`, re.caissesC[AWA].cloture === null && att(re2, AWA) === 7000 && re.traces[0].objet === 'caisse rouverte')
+  const dejaRouv = R(re, { ...H, type: 'CAISSE_ROUVRIR', opId: 'cc9b', le: LE0, caisse: AWA })
+  T('CC10', 'Rouvrir une caisse qui n’est pas clôturée ne fait rien', 'message, état inchangé', `${dejaRouv.toast?.ton}`, dejaRouv.caissesC[AWA].cloture === null && dejaRouv.traces.length === re.traces.length)
+
+  const v = vueCaisse(e, AWA), cv = calculer(v)
+  T('CC11', 'Dans sa vue, Awa voit SA caisse : le même chiffre, sans la dépense du bar', 'attendu 7100, dépenses 0', `${cv.caisse.attendu} / ${cv.caisse.depenses} / ${cv.totalDepenses}`, cv.caisse.attendu === 7100 && cv.caisse.depenses === 0 && cv.totalDepenses === 0 && cv.caisseTotale === 7100)
+  T('CC12', 'Dans sa vue, la caisse clôturée se voit (et sans compte connu, aucune caisse)', 'cloture 7100 ; compte inconnu : 0', `${vueCaisse(cl, AWA).caisse.cloture?.compte} / ${calculer(vueCaisse(cl, '-')).caisse.attendu}`, vueCaisse(cl, AWA).caisse.cloture.compte === 7100 && calculer(vueCaisse(cl, '-')).caisse.attendu === 0)
+
+  const nj = run(cl, { type: 'CLOTURER' }, { type: 'NOUVELLE_JOURNEE', fond: 0 })
+  T('CC13', 'Nouvelle journée : chaque caisse repart de ce qui a été compté, rouverte ; la caisse du soir est gardée dans la journée passée', 'Awa fond 7100, Kofi fond 2400, plus de clôture ; journée gardée avec les caisses', `${nj.caissesC[AWA].fond} / ${nj.caissesC[KOF].fond} / ${nj.caissesC[AWA].cloture} / ${nj.soirees[0].detail.caissesC[AWA].cloture?.compte}`, nj.caissesC[AWA].fond === 7100 && nj.caissesC[KOF].fond === 2400 && nj.caissesC[AWA].cloture === null && nj.caissesC[AWA].mouvements.length === 0 && nj.soirees[0].detail.caissesC[AWA].cloture.compte === 7100 && att(nj, AWA) === 7100)
+  const g = { ...H, type: 'CAISSE_CLOTURER', opId: 'dblcl', le: LE0, caisse: AWA, compte: 7100 }
+  const u1 = R(e, g), u2 = R(u1, g)
+  T('CC14', 'Clôturer deux fois le même geste ne fait rien de plus', 'identique', `${u2 === u1}`, u2 === u1)
+  T('CC15', 'Les gestes de clôture de caisse sont classés : droit « tiroir » pour clôturer, « paramètres » pour rouvrir (promoteur)', 'tiroir / parametres', `${DROIT_DU_GESTE.CAISSE_CLOTURER} / ${DROIT_DU_GESTE.CAISSE_ROUVRIR}`, DROIT_DU_GESTE.CAISSE_CLOTURER === 'tiroir' && DROIT_DU_GESTE.CAISSE_ROUVRIR === 'parametres' && !peutServeur('CAISSE_CLOTURER') && !peutServeur('CAISSE_ROUVRIR'))
+  const avantJSON = JSON.stringify(e); vueCaisse(e, AWA)
+  T('CC16', 'Une vieille sauvegarde sans caisses de caissiers continue de marcher', 'attendu inchangé', `${att(sans2, '')}`, (() => { const vieux = JSON.parse(JSON.stringify(sans2)); delete vieux.caissesC; return detailCaisse(vieux).attendu === 2600 && caissesDe(vieux).length === 1 && avantJSON === JSON.stringify(e) })())
+}
 console.log('\nRÉSUMÉ', res.filter((r) => r.ok).length, 'conformes /', res.length)
 import { writeFileSync } from 'node:fs'; writeFileSync('tests-result.json', JSON.stringify(res, null, 1))

@@ -1,5 +1,5 @@
 // Tous les chiffres, calculés à un seul endroit : les écrans, la clôture et les Rapports lisent le même calcul.
-import { detailCaisse, directDe, duClient, estFeminin, estVendeur, maintenant, momoMort, prixEffectif, promoEnCours, resteFacture, totalPanier, vendusTotal, vivante } from './outils.js'
+import { caissesDe, detailCaisse, directDe, duClient, estFeminin, estVendeur, maintenant, momoMort, prixEffectif, promoEnCours, resteFacture, totalPanier, vendusTotal, vivante } from './outils.js'
 
 // ---- Tous les chiffres, calculés à un seul endroit : les écrans, la clôture et les Rapports lisent le même calcul ----
 export function calculer(etat, now = maintenant()) {
@@ -135,6 +135,9 @@ export function calculer(etat, now = maintenant()) {
     avoirTotal,
     ecartsStock: Object.entries(etat.inventaire?.lignes || {}).filter(([, l]) => l.statut === 'ouvert').map(([id, l]) => ({ id, ...l })),
     caisse: detailCaisse(etat),
+    // plusieurs caissiers : toutes les caisses du bar (la principale d'abord), et le total en espèces. Dans la vue d'un caissier : sa seule caisse.
+    caisses: etat.caisseId ? [] : caissesDe(etat),
+    caisseTotale: etat.caisseId ? detailCaisse(etat).attendu : caissesDe(etat).reduce((t, c) => t + c.d.attendu, 0),
     clients: clientsCalc,
     ardoiseTotal,
     ardoiseVendue,

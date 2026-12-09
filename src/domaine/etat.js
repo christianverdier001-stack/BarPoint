@@ -19,6 +19,7 @@ export function etatDepart() {
       promos: PROMOS_DEPART,
       commandesF: [], // commandes au fournisseur, en attente de livraison
       caisse: DEPART.caisse,
+      caissesC: {}, // plusieurs caissiers : la caisse de chacun { fond, mouvements, comptage, cloture }, par compte de caissier (la caisse principale reste `caisse`)
       momo: MOMO_DEPART, // paiements Mobile Money à vérifier
       fournisseurs: FOURNISSEURS_DEPART,
       clients: CLIENTS_DEPART, // les clients qui ont une ardoise

@@ -1,7 +1,7 @@
 // Les règles du bar : chaque geste (PRISE, ENCAISSER, CLÔTURER...) transforme l’état. Pur : pas de React, pas de réseau, pas de stockage.
 import { copie, etatDepart, etatVide } from './etat.js'
 import { verifierEtat } from './sauvegarde.js'
-import { PLAFOND, auTiroir, directDe, estFeminin, posteValide, ajouterTraces, annulerCaisseLiee, appliquerRetours, avecToast, clientPourArdoise, detailCaisse, duClient, ecartOuvert, entier, indiceCourbe, jourDe, maintenant, marque, marquerArdoise, marquerPersonnel, montantOk, motifOk, prixEffectif, produit, resteDe, resteFacture, serveurDe, sid, suiteRetour, totalPanier, vendable, vivante } from './outils.js'
+import { PLAFOND, auTiroir, avecTiroir, caisseCle, caisseFermeePar, caissierDe, nomCaissier, tiroirDe, directDe, estFeminin, posteValide, ajouterTraces, annulerCaisseLiee, appliquerRetours, avecToast, clientPourArdoise, detailCaisse, duClient, ecartOuvert, entier, indiceCourbe, jourDe, maintenant, marque, marquerArdoise, marquerPersonnel, montantOk, motifOk, prixEffectif, produit, resteDe, resteFacture, serveurDe, sid, suiteRetour, totalPanier, vendable, vivante } from './outils.js'
 import { calculer } from './calcul.js'
 import { GELEES, toucheLeTiroir } from './droits.js'
 import { cleTable, fcfa, isoJour, libelleJour } from '../utils'
@@ -43,6 +43,7 @@ export function photoSoiree(etat, a, ancienne, auto = false) {
       momo: copie(etat.momo),
       momoControle: copie(etat.momoControle),
       caisse: copie(etat.caisse),
+      caissesC: copie(etat.caissesC || {}),
       ardoise: copie(etat.ardoise.filter((l) => l.ceSoir)),
       courbe: copie(etat.courbe),
       releves: copie(etat.releves || []),
@@ -116,6 +117,9 @@ export function reducteur(etat, a0) {
   if (base.cloture && !base.correction && (GELEES.has(a.type) || toucheLeTiroir(a))) {
     return avecToast(base, base.reel ? 'La journée est clôturée : elle ne bouge plus. Pour la corriger, ouvre une correction dans Le Point. Sinon, lance la nouvelle journée.' : 'La journée est clôturée. Lance une nouvelle journée.', 'erreur')
   }
+  // Plusieurs caissiers : une caisse clôturée est figée (plus de prise, d'encaissement ni de mouvement pour ses serveurs)
+  const figee = caisseFermeePar(base, a)
+  if (figee) return avecToast(base, `La caisse de ${nomCaissier(base, figee)} est clôturée. Pour la rouvrir, demande au promoteur.`, 'erreur')
   let apres = reducteurMetier(base, a)
   if (apres === base) return base
   // D14 : la journée s'ouvre au premier geste qui compte vraiment (une vente, une dépense, un mouvement d'argent)
@@ -239,7 +243,7 @@ export function reducteurMetier(etat, a) {
       else ventes[c.serveurId][pay.momo ? 'momo' : 'espece'] += r.total
       const h = indiceCourbe(etat.courbe, a.heure)
       const courbe = surArdoise ? etat.courbe : etat.courbe.map((x, i) => (i === h ? { ...x, v: x.v + r.total } : x))
-      const journal = etat.journal.map((x) => (x.id === c.id ? { ...x, ...suite, lignes: r.lignes, total: r.total, statut: 'payee', paiement: pay.nom, momo: pay.momo, ardoise: cl?.clientId || null, heurePaiement: a.heure, lePaiement: a.le, h, ...auTiroir(a, surArdoise, pay) } : x))
+      const journal = etat.journal.map((x) => (x.id === c.id ? { ...x, ...suite, lignes: r.lignes, total: r.total, statut: 'payee', paiement: pay.nom, momo: pay.momo, ardoise: cl?.clientId || null, heurePaiement: a.heure, lePaiement: a.le, h, ...auTiroir(a, surArdoise, pay, caissierDe(etat, c.serveurId)) } : x))
       const ardoise = surArdoise ? [{ id: sid(a, 'a'), clientId: cl.clientId, type: 'dette', montant: r.total, note: c.table || `Prise n°${c.num ?? c.id} de ${c.serveur}`, heure: a.heure, le: a.le, ticketIds: [c.id], ceSoir: true }, ...etat.ardoise] : etat.ardoise
       const retourne = Object.entries(r.rendus).map(([pid, n]) => `${n} ${produit(etat, pid).nom}`).join(', ')
       const momo = pay.momo
@@ -267,7 +271,7 @@ export function reducteurMetier(etat, a) {
       const h = indiceCourbe(etat.courbe, a.heure)
       const courbe = surArdoise ? etat.courbe : etat.courbe.map((x, i) => (i === h ? { ...x, v: x.v + total } : x))
       const ids = new Set(ouvertes.map((c) => c.id))
-      const journal = etat.journal.map((x) => (ids.has(x.id) ? { ...x, statut: 'payee', paiement: pay.nom, momo: pay.momo, ardoise: cl?.clientId || null, heurePaiement: a.heure, lePaiement: a.le, h, ...auTiroir(a, surArdoise, pay) } : x))
+      const journal = etat.journal.map((x) => (ids.has(x.id) ? { ...x, statut: 'payee', paiement: pay.nom, momo: pay.momo, ardoise: cl?.clientId || null, heurePaiement: a.heure, lePaiement: a.le, h, ...auTiroir(a, surArdoise, pay, caissierDe(etat, x.serveurId)) } : x))
       const ardoise = surArdoise ? [{ id: sid(a, 'a'), clientId: cl.clientId, type: 'dette', montant: total, note: ouvertes[0].table || 'Table', heure: a.heure, le: a.le, ticketIds: ouvertes.map((c) => c.id), ceSoir: true }, ...etat.ardoise] : etat.ardoise
       const momo = pay.momo
         ? [{ id: sid(a, 'm'), operateur: pay.id, reference: (a.reference || '').trim().slice(0, 30), heure: a.heure, le: a.le, statut: 'attendu', libelle: ouvertes[0].table || 'Table', ticketParts: ouvertes.map((c) => ({ ticketId: c.id, serveurId: c.serveurId, montant: c.total })) }, ...etat.momo]
@@ -741,30 +745,60 @@ export function reducteurMetier(etat, a) {
       return { ...etat, momoControle: { ...etat.momoControle, [a.operateur]: a.montant === '' || a.montant == null ? null : Math.max(0, entier(a.montant)) } }
 
     // ---------- Caisse du gérant ----------
-    case 'CAISSE_FOND':
-      return avecToast({ ...etat, caisse: { ...etat.caisse, fond: Math.min(PLAFOND, Math.max(0, entier(a.montant))) } }, 'Argent de départ noté.', 'ok')
+    case 'CAISSE_FOND': {
+      const k = caisseCle(a)
+      return avecToast(avecTiroir(etat, k, { ...tiroirDe(etat, k), fond: Math.min(PLAFOND, Math.max(0, entier(a.montant))) }), 'Argent de départ noté.', 'ok')
+    }
     case 'CAISSE_MOUVEMENT': {
       const montant = montantOk(a.montant)
       if (!montant || !['sortie', 'apport'].includes(a.sens)) return avecToast(etat, 'Écris le montant.', 'erreur')
+      const k = caisseCle(a)
+      const t = tiroirDe(etat, k)
       const m = { id: sid(a, 'k'), type: a.sens, montant, motif: a.motif || 'Autre', heure: a.heure, le: a.le }
-      return avecToast({ ...etat, caisse: { ...etat.caisse, mouvements: [m, ...etat.caisse.mouvements] } }, a.sens === 'sortie' ? `${fcfa(montant)} sortis de la caisse.` : `${fcfa(montant)} ajoutés à la caisse.`, 'ok')
+      return avecToast(avecTiroir(etat, k, { ...t, mouvements: [m, ...t.mouvements] }), a.sens === 'sortie' ? `${fcfa(montant)} sortis de la caisse.` : `${fcfa(montant)} ajoutés à la caisse.`, 'ok')
     }
     // Un mouvement annulé reste dans la liste. S'il était lié à une avance, une facture ou une ardoise, l'autre côté est annulé aussi.
     case 'CAISSE_ANNULER': {
-      const m = etat.caisse.mouvements.find((x) => x.id === a.id)
+      const k = caisseCle(a)
+      const t = tiroirDe(etat, k)
+      const m = t.mouvements.find((x) => x.id === a.id)
       if (!m || m.annulee) return etat
       const motif = motifOk(a.motif)
       if (!motif) return avecToast(etat, 'Dis pourquoi tu annules ce mouvement.', 'erreur')
-      const e = annulerCaisseLiee(etat, a, m.id, motif, null)
+      // la caisse d'un caissier n'a pas de lien avec le personnel, les factures ou l'ardoise : on barre juste la ligne
+      const e = k ? avecTiroir(etat, k, { ...t, mouvements: t.mouvements.map((x) => (x.id === m.id ? { ...x, annulee: marque(a, motif) } : x)) }) : annulerCaisseLiee(etat, a, m.id, motif, null)
       const apres = ajouterTraces(e, a, { genre: 'annulation', objet: m.type === 'sortie' ? 'sortie de caisse' : 'entrée en caisse', label: `${m.motif} : ${fcfa(m.montant)}`, montant: m.montant, motif, ref: m.id, avant: { type: m.type, montant: m.montant, motif: m.motif, heure: m.heure, lien: m.lien || null } })
       return avecToast(apres, m.lien ? 'Mouvement annulé, ainsi que la ligne liée.' : 'Mouvement annulé.', 'info')
     }
     case 'CAISSE_COMPTER': {
-      const attendu = detailCaisse(etat).attendu
+      const k = caisseCle(a)
+      const attendu = detailCaisse(etat, k).attendu
       const compte = Math.max(0, entier(a.compte))
       const ecart = compte - attendu
       const msg = ecart === 0 ? ['Le compte est bon : le tiroir est juste.', 'ok'] : ecart < 0 ? [`Il manque ${fcfa(-ecart)} dans le tiroir.`, 'erreur'] : [`Il y a ${fcfa(ecart)} de plus que prévu.`, 'info']
-      return avecToast({ ...etat, caisse: { ...etat.caisse, comptage: { heure: a.heure, le: a.le, compte, attendu, ecart } } }, msg[0], msg[1])
+      return avecToast(avecTiroir(etat, k, { ...tiroirDe(etat, k), comptage: { heure: a.heure, le: a.le, compte, attendu, ecart } }), msg[0], msg[1])
+    }
+    // Plusieurs caissiers : un caissier clôture SA caisse. Il compte, l'écart est noté, et la caisse est figée jusqu'à ce que le promoteur la rouvre.
+    case 'CAISSE_CLOTURER': {
+      const k = caisseCle(a)
+      if (!k) return avecToast(etat, 'Seule la caisse d’un caissier se clôture ici.', 'erreur')
+      if (a.compte === undefined || a.compte === null || String(a.compte).trim() === '') return avecToast(etat, 'Compte ta caisse et écris le total.', 'erreur')
+      const t = tiroirDe(etat, k)
+      if (t.cloture) return avecToast(etat, 'Cette caisse est déjà clôturée.', 'info')
+      const attendu = detailCaisse(etat, k).attendu
+      const compte = Math.max(0, entier(a.compte))
+      const ecart = compte - attendu
+      const cloture = { heure: a.heure, le: a.le, compte, attendu, ecart }
+      const e = avecTiroir(etat, k, { ...t, comptage: { heure: a.heure, le: a.le, compte, attendu, ecart }, cloture })
+      const apres = ajouterTraces(e, a, { genre: 'decision', objet: 'clôture de caisse', label: `Caisse de ${nomCaissier(etat, k)} clôturée : compté ${fcfa(compte)}, attendu ${fcfa(attendu)}${ecart === 0 ? '' : ecart < 0 ? `, il manque ${fcfa(-ecart)}` : `, ${fcfa(ecart)} de plus`}`, motif: '', ref: k, montant: compte })
+      return avecToast(apres, ecart === 0 ? 'Caisse clôturée : le compte est bon.' : ecart < 0 ? `Caisse clôturée. Il manque ${fcfa(-ecart)}.` : `Caisse clôturée. Il y a ${fcfa(ecart)} de plus.`, ecart < 0 ? 'erreur' : 'ok')
+    }
+    case 'CAISSE_ROUVRIR': {
+      const k = caisseCle(a)
+      const t = tiroirDe(etat, k)
+      if (!k || !t.cloture) return avecToast(etat, 'Cette caisse n’est pas clôturée.', 'info')
+      const apres = ajouterTraces(avecTiroir(etat, k, { ...t, cloture: null }), a, { genre: 'decision', objet: 'caisse rouverte', label: `Caisse de ${nomCaissier(etat, k)} rouverte`, motif: motifOk(a.motif), ref: k, montant: 0 })
+      return avecToast(apres, `La caisse de ${nomCaissier(etat, k)} est rouverte.`, 'ok')
     }
 
     // ---------- Changement d'équipe ----------
@@ -1015,6 +1049,7 @@ export function reducteurMetier(etat, a) {
         momo: [],
         momoControle: { mtn: null, moov: null, celtiis: null },
         caisse: { fond: Math.min(PLAFOND, Math.max(0, entier(a.fond))), mouvements: [], comptage: null },
+        caissesC: Object.fromEntries(Object.keys(e.caissesC || {}).map((k) => { const t = e.caissesC[k]; return [k, { fond: Math.min(PLAFOND, Math.max(0, t.cloture?.compte ?? t.comptage?.compte ?? detailCaisse(e, k).attendu)), mouvements: [], comptage: null, cloture: null }] })),
         ardoise: e.ardoise.map(({ ceSoir, ticketIds, ...l }) => l),
         inventaire: Object.keys(ouverts).length ? { heure: e.inventaire.heure, lignes: ouverts } : null,
         serveurId: null,

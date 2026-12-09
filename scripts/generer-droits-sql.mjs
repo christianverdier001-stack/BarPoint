@@ -13,6 +13,7 @@ const LOTS = [
   { fichier: '20261207000000_droits_logo.sql', gestes: ['LOGO_BAR'] },
   { fichier: '20261219000000_droits_releve.sql', gestes: ['RELEVE', 'RELEVE_ANNULER'] },
   { fichier: '20261220000000_droits_caissiers.sql', gestes: ['AFFECTER_CAISSIER'] },
+  { fichier: '20261221000000_droits_caisses_cloture.sql', gestes: ['CAISSE_CLOTURER', 'CAISSE_ROUVRIR'] },
 ]
 const lit = (v) => (v === null ? 'null' : `'${String(v).replace(/'/g, "''")}'`)
 const reclames = new Set(LOTS.flatMap((l) => l.gestes || []))
@@ -63,6 +64,7 @@ const DROITS_PAR_GESTE = [
   { fichier: '20261208000100_droits_par_geste.sql', gestes: null, droits: DROITS_ANCIENS },
   { fichier: '20261219000100_droits_par_geste_releve.sql', gestes: ['RELEVE', 'RELEVE_ANNULER'], droits: DROITS_ANCIENS },
   { fichier: '20261220000100_droits_par_geste_caissiers.sql', gestes: ['AFFECTER_CAISSIER'], droits: CLES_DROITS },
+  { fichier: '20261221000100_droits_par_geste_caisses_cloture.sql', gestes: ['CAISSE_CLOTURER', 'CAISSE_ROUVRIR'], droits: CLES_DROITS },
 ]
 const dejaDroit = new Set(DROITS_PAR_GESTE.flatMap((l) => l.gestes || []))
 for (const lot of DROITS_PAR_GESTE) {
