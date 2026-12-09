@@ -1,6 +1,7 @@
 import { useStore, useDroits, chargesDuMois, moisDe } from '../store.jsx'
 import { useEcranPC } from '../ecranLarge.js'
 import { Retour, Fleche } from '../components/ui.jsx'
+import { plusieursCaisses } from '../domaine'
 import { fcfa } from '../utils'
 
 // Le Menu = gérer le bar au quotidien (argent, équipe, carte, rapports).
@@ -9,7 +10,8 @@ import { fcfa } from '../utils'
 export default function Menu({ allerA }) {
   const { etat, calc } = useStore()
   const large = useEcranPC()
-  const { peut, promoteur } = useDroits()
+  const { peut, promoteur, restreint } = useDroits()
+  const multi = !restreint && plusieursCaisses(etat)
   const chm = chargesDuMois(etat, moisDe(Date.now()))
   const lignes = [
     ['Notifications', 'Stock critique, dépenses, tiroir', () => allerA('notifications'), '🔔'],
@@ -17,7 +19,9 @@ export default function Menu({ allerA }) {
     ['Personnel', calc.personnelAPayer > 0 ? `Tu dois ${fcfa(calc.personnelAPayer)}` : 'Salaires et avances', () => allerA('personnel'), '👥'],
     ['Fournisseurs', calc.dettesFournisseurs > 0 ? `Tu dois ${fcfa(calc.dettesFournisseurs)}` : 'Tout est payé', () => allerA('fournisseurs'), '🚚'],
     ['Mobile Money', calc.momoDetail.nbAVerifier ? `${fcfa(calc.momoDetail.aVerifier)} à vérifier` : 'Tout est vérifié', () => allerA('momo', null, 'menu'), '📱'],
-    ['Caisse du gérant', `Dans le tiroir : ${fcfa(calc.caisse.attendu)}`, () => allerA('caissegerant', null, 'menu'), '💰'],
+    restreint ? ['Ma caisse', `Dans ma caisse : ${fcfa(calc.caisse.attendu)}`, () => allerA('caissegerant', null, 'menu'), '💰']
+      : multi ? ['Les caisses', `${calc.caisses.length} caisses · ${fcfa(calc.caisseTotale)} en tout`, () => allerA('caissegerant', null, 'menu'), '💰']
+      : ['Caisse du gérant', `Dans le tiroir : ${fcfa(calc.caisse.attendu)}`, () => allerA('caissegerant', null, 'menu'), '💰'],
     ['Dépenses du jour', `${fcfa(calc.totalDepenses)} aujourd'hui`, () => allerA('depenses', null, 'menu'), '💸'],
     ['Charges du mois', chm.lignes.length === 0 ? 'Loyer, électricité, eau, internet' : chm.nbAPayer > 0 ? `${fcfa(chm.reste)} à payer ce mois` : 'Tout est payé ce mois', () => allerA('charges'), '🧾'],
     ['Carte, prix et stocks', `${calc.produits.length} produits sur la carte`, () => allerA('produits'), '🍺'],
@@ -27,7 +31,7 @@ export default function Menu({ allerA }) {
     ...(large ? [] : [['Paramètres', 'Mon bar, compte, sauvegarde, alertes, paiements', () => allerA('reglages'), '⚙️']]),
   ]
   // chaque ligne n'apparaît que si le compte a le droit correspondant (le promoteur les a tous)
-  const DROIT = { Ardoise: 'ardoise', Personnel: 'personnel', Fournisseurs: 'fournisseurs', 'Mobile Money': 'momo', 'Caisse du gérant': 'tiroir', 'Dépenses du jour': 'benefice', 'Charges du mois': 'charges', 'Carte, prix et stocks': 'carte', Promotions: 'carte', Rapports: 'benefice', 'Journées passées': 'benefice' }
+  const DROIT = { Ardoise: 'ardoise', Personnel: 'personnel', Fournisseurs: 'fournisseurs', 'Mobile Money': 'momo', 'Caisse du gérant': 'tiroir', 'Ma caisse': 'tiroir', 'Les caisses': 'tiroir', 'Dépenses du jour': 'benefice', 'Charges du mois': 'charges', 'Carte, prix et stocks': 'carte', Promotions: 'carte', Rapports: 'benefice', 'Journées passées': 'benefice' }
   // les notifications sont pour le promoteur seulement
   const visibles = lignes.filter(([titre]) => (titre !== 'Notifications' || promoteur) && (!DROIT[titre] || peut(DROIT[titre])))
   return (

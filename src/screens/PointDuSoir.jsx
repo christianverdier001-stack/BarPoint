@@ -6,6 +6,8 @@ import Braises from '../components/Braises.jsx'
 import Remise from '../components/Remise.jsx'
 import { ReleveSheet, ListeReleves } from '../components/Releve.jsx'
 import { useCompteur } from '../hooks.js'
+import { ClotureSheet, BandeauCloture } from '../components/ClotureCaisse.jsx'
+import { plusieursCaisses } from '../domaine'
 import { fcfa, nombre, heureMaintenant } from '../utils'
 
 function Bilan({ onFermer }) {
@@ -65,6 +67,9 @@ export default function PointDuSoir({ allerA }) {
   const [bilan, setBilan] = useState(false)
   const [corriger, setCorriger] = useState(false)
   const [releve, setReleve] = useState(false)
+  const [clotureCaisse, setClotureCaisse] = useState(false)
+  const multi = !restreint && plusieursCaisses(etat)
+  const ouvertes = multi ? calc.caisses.filter((x) => x.cle && !x.d.cloture) : [] // caisses de caissiers pas encore clôturées
   const soiree = etat.soirees.find((s) => s.id === etat.soireeId)
   const [remise, setRemise] = useState(null)
   const debiteurs = calc.lignesVente.filter((l) => l.doit > 0)
@@ -142,8 +147,8 @@ export default function PointDuSoir({ allerA }) {
 
         <button onClick={() => allerA('caissegerant', null, 'point')} className="carte cliquable group bord p-4 pl-5 text-left" style={{ "--bord": "#ffffff66" }}>
           <div className="flex items-center justify-between">
-            <span className="text-xl text-white/70">Dans le tiroir (caisse du gérant)</span>
-            <span className="text-xl font-bold text-braise">{calc.caisse.comptage ? 'Voir' : 'Compter'} ›</span>
+            <span className="text-xl text-white/70">{restreint ? 'Dans ma caisse' : multi ? 'Dans le tiroir du gérant' : 'Dans le tiroir (caisse du gérant)'}</span>
+            <span className="text-xl font-bold text-braise">{calc.caisse.cloture ? 'Voir' : calc.caisse.comptage ? 'Voir' : 'Compter'} ›</span>
           </div>
           <div className="chiffres text-[24px] font-bold leading-tight">{fcfa(calc.caisse.attendu)}</div>
           <div className={`text-lg ${calc.caisse.comptage ? (calc.caisse.comptage.ecart === 0 ? 'text-argent' : 'text-[#ff7b7b]') : 'text-white/55'}`}>
@@ -151,7 +156,22 @@ export default function PointDuSoir({ allerA }) {
           </div>
         </button>
 
-        <button onClick={() => allerA('depenses')} className="carte cliquable group bord p-4 pl-5 text-left" style={{ "--bord": "#ef4444" }}>
+        {multi && (
+          <button data-testid="point-caisses" onClick={() => allerA('caissegerant', null, 'point')} className="carte cliquable group bord p-4 pl-5 text-left" style={{ "--bord": "#ffffff66" }}>
+            <div className="flex items-center justify-between">
+              <span className="text-xl text-white/70">Caisses des caissiers</span>
+              <span className="text-xl font-bold text-braise">Voir ›</span>
+            </div>
+            <div className="chiffres text-[24px] font-bold leading-tight">{fcfa(calc.caisseTotale)} <span className="text-lg font-semibold text-white/55">en tout</span></div>
+            {calc.caisses.filter((x) => x.cle).map((x) => (
+              <div key={x.cle} className={`text-lg ${x.d.cloture ? (x.d.cloture.ecart === 0 ? 'text-argent' : 'text-[#ff7b7b]') : 'font-semibold text-braise'}`}>
+                {x.nom} : {x.d.cloture ? `✓ clôturée à ${x.d.cloture.heure}${x.d.cloture.ecart === 0 ? '' : x.d.cloture.ecart < 0 ? `, il manque ${fcfa(-x.d.cloture.ecart)}` : `, ${fcfa(x.d.cloture.ecart)} de plus`}` : 'pas encore clôturée'}
+              </div>
+            ))}
+          </button>
+        )}
+
+        {!restreint && <button onClick={() => allerA('depenses')} className="carte cliquable group bord p-4 pl-5 text-left" style={{ "--bord": "#ef4444" }}>
           <div className="flex items-center justify-between">
             <span className="text-xl text-white/70">Dépenses du jour</span>
             <span className="text-xl font-bold text-braise">Ajouter ›</span>
@@ -160,7 +180,7 @@ export default function PointDuSoir({ allerA }) {
           <div className="mt-1 text-lg text-white/65">
             {calc.depenses.length === 0 ? 'Aucune dépense' : `(${calc.depenses.map((d) => `${d.label} ${nombre(d.montant)}`).join(' + ')})`}
           </div>
-        </button>
+        </button>}
       </div>
 
       <div className="carte-argent relative mt-5 overflow-hidden p-6 text-center">
@@ -230,8 +250,11 @@ export default function PointDuSoir({ allerA }) {
       <ListeReleves />
 
       {restreint ? (
-        // Plusieurs caissiers : la journée du bar est celle de tous les caissiers, c'est le promoteur qui la clôture
-        <p data-testid="point-promoteur" className="mt-7 rounded-2xl border border-white/10 bg-white/5 p-4 text-center text-lg text-white/70">Ici, ce sont tes serveurs et ta caisse. C’est le promoteur qui clôture la journée du bar.</p>
+        // Plusieurs caissiers : le caissier clôture SA caisse, c'est le promoteur qui clôture la journée du bar
+        <div className="mt-7">
+          {calc.caisse.cloture ? <BandeauCloture cloture={calc.caisse.cloture} /> : <Bouton brille data-testid="cloturer-ma-caisse" className="min-h-[50px] rounded-2xl text-[16px] font-bold" onClick={() => setClotureCaisse(true)}>CLÔTURER MA CAISSE</Bouton>}
+          <p data-testid="point-promoteur" className="mt-3 rounded-2xl border border-white/10 bg-white/5 p-4 text-center text-lg text-white/70">Ici, ce sont tes serveurs et ta caisse. C’est le promoteur qui clôture la journée du bar.</p>
+        </div>
       ) : (
       <div className="mt-7">
         {!etat.cloture && (
@@ -255,6 +278,7 @@ export default function PointDuSoir({ allerA }) {
       </div>
       )}
 
+      {clotureCaisse && <ClotureSheet onFermer={() => setClotureCaisse(false)} />}
       {releve && <ReleveSheet onFermer={() => setReleve(false)} />}
 
       {confirmer && (
@@ -278,7 +302,13 @@ export default function PointDuSoir({ allerA }) {
           {calc.momoDetail.nbAVerifier > 0 && (
             <div className="mt-3 rounded-xl border border-white/10 bg-white/5 p-3 text-lg text-white/75">Mobile Money pas encore vérifié : {fcfa(calc.momoDetail.aVerifier)} ({calc.momoDetail.nbAVerifier} paiements).</div>
           )}
-          {!calc.caisse.comptage && (
+          {ouvertes.length > 0 && (
+            <div data-testid="caisses-pas-cloturees" className="mt-3 rounded-2xl border border-alerte/40 bg-alerte/15 p-4 text-xl font-bold">
+              ⚠ Caisse{ouvertes.length > 1 ? 's' : ''} pas encore clôturée{ouvertes.length > 1 ? 's' : ''} : {ouvertes.map((x) => x.nom).join(', ')}
+              <div className="mt-1 text-lg font-semibold text-white/75">Demande {ouvertes.length > 1 ? 'à ces caissiers' : 'à ce caissier'} de compter et clôturer. Si tu clôtures quand même, {ouvertes.length > 1 ? 'leurs caisses restent non comptées' : 'sa caisse reste non comptée'}.</div>
+            </div>
+          )}
+          {!multi && !calc.caisse.comptage && (
             <div className="mt-3 rounded-xl border border-white/10 bg-white/5 p-3 text-lg text-white/75">Le tiroir n'a pas encore été compté.</div>
           )}
           {calc.nbOuvertes > 0 && (
@@ -301,7 +331,7 @@ export default function PointDuSoir({ allerA }) {
               if (ok !== false) setBilan(true) // refusé (des lignes attendent d'être envoyées) : pas de bilan, le message explique
             }}
           >
-            OUI, CLÔTURER
+            {ouvertes.length > 0 ? 'CLÔTURER QUAND MÊME' : 'OUI, CLÔTURER'}
           </Bouton>
           <Bouton variante="fantome" className="mt-2" onClick={() => setConfirmer(false)}>
             Pas encore

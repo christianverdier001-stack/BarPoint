@@ -83,7 +83,7 @@ const attendre = async (f, ms = 20000, pas = 250) => { const t0 = Date.now(); fo
   const cK = await rejoindre(emailK, invK.code, 'Kofi')
   const droitsK = (await verifP.rpc('liste_comptes', { p_etablissement: barId })).data?.find((c) => c.nom === 'Kofi')?.droits || []
   const droitsA0 = (await verifP.rpc('liste_comptes', { p_etablissement: barId })).data?.find((c) => c.nom === 'Awa')?.droits || []
-  T('M6 Caissier 2 a « sa caisse » d\'office ; Caissier 1 (le premier) ne l\'a pas encore', droitsK.includes('sa_caisse') && !droitsA0.includes('sa_caisse'), `K=${droitsK} A=${droitsA0}`)
+  T('M6 Caissier 2 a « sa caisse » et le tiroir d\'office ; Caissier 1 (le premier) ne l\'a pas encore', droitsK.includes('sa_caisse') && droitsK.includes('tiroir') && !droitsA0.includes('sa_caisse'), `K=${droitsK} A=${droitsA0}`)
 
   // Le promoteur coche « sa caisse » pour Awa dans sa fiche
   await p.reload(); await p.waitForTimeout(1500)
@@ -93,7 +93,7 @@ const attendre = async (f, ms = 20000, pas = 250) => { const t0 = Date.now(); fo
   await p.getByTestId('comptes-liste').getByText('Awa').first().click(); await p.waitForTimeout(500)
   await p.getByLabel('Ne voit que ses serveurs et sa propre caisse').check(); await clic(p, 'Enregistrer'); await p.waitForTimeout(1500)
   const droitsA = (await verifP.rpc('liste_comptes', { p_etablissement: barId })).data?.find((c) => c.nom === 'Awa')?.droits || []
-  T('M7 Le promoteur donne « sa caisse » à Awa depuis sa fiche', droitsA.includes('sa_caisse'), String(droitsA))
+  T('M7 Le promoteur donne « sa caisse » à Awa depuis sa fiche (le tiroir vient avec)', droitsA.includes('sa_caisse') && droitsA.includes('tiroir'), String(droitsA))
 
   // ---------- Le promoteur attribue ses serveurs dans Équipe ----------
   await p.reload(); await p.waitForTimeout(1800)
@@ -180,6 +180,86 @@ const attendre = async (f, ms = 20000, pas = 250) => { const t0 = Date.now(); fo
   T('M21 Équipe de Kofi : Moussa seulement', /Moussa/.test(eqK) && !/Fatou|Zita/.test(eqK), eqK.replace(/\n+/g, ' | ').slice(0, 220))
   await photo(k, 'equipe-kofi')
   T('M22 Aucune erreur de script côté Kofi', k.erreurs.length === 0, k.erreurs.join(' | '))
+
+
+  // ====================== ÉTAPE 2 : chaque caissier clôture SA caisse ======================
+  const versMenu = async (x, ligne) => { await x.getByRole('button', { name: 'Menu', exact: true }).click(); await x.waitForTimeout(300); await x.getByText(ligne, { exact: true }).first().click(); await x.waitForTimeout(700) }
+  const feuille = (x, nom) => x.getByRole('dialog', { name: nom })
+  const recharger = async (x) => { await x.reload(); await x.waitForTimeout(2500) }
+  const opsDe = async (type) => (((await verifP.from('operation').select('charge').eq('etablissement_id', barId).eq('type', type)).data) || []).map((o) => o.charge)
+
+  await versMenu(a, 'Ma caisse')
+  const maCaisse = await txt(a)
+  T('N1 Awa : « Ma caisse » = 2 100 FCFA, sans dépenses, sans trace de Moussa ni de Kofi', /Ma caisse/.test(maCaisse) && /2[\s  ]?100/.test(maCaisse) && !/Noter une dépense|Dépenses payées|Moussa|Kofi/.test(maCaisse), maCaisse.replace(/\n+/g, ' | ').slice(0, 240))
+  await photo(a, 'ma-caisse-awa')
+  await clic(a, 'Clôturer ma caisse')
+  await a.locator('#cloture-compte').fill('2000'); await a.waitForTimeout(200)
+  T('N2 La feuille de clôture annonce l\'écart avant de valider : il manque 100', /Il manque 100/.test(await feuille(a, 'Clôturer ma caisse').innerText()))
+  await photo(a, 'cloture-feuille-awa')
+  await feuille(a, 'Clôturer ma caisse').getByRole('button', { name: 'Clôturer ma caisse' }).click(); await a.waitForTimeout(800)
+  T('N3 Awa a clôturé : bandeau « Caisse clôturée », plus de bouton pour compter, sortir ou ajouter', (await a.getByTestId('caisse-cloturee').count()) === 1 && !/Compter ma caisse|Sortir de l.argent|Ajouter de l.argent/.test(await txt(a)))
+  await photo(a, 'caisse-cloturee-awa')
+  const clots = await attendre(async () => { const l = await opsDe('CAISSE_CLOTURER'); return l.length === 1 ? l : null })
+  T('N4 La clôture est dans la base, à la caisse d\'Awa, avec le montant compté', !!clots && clots[0].caisse === idA && clots[0].compte === 2000, JSON.stringify(clots))
+
+  // Une vente sur Fatou ARRIVE APRÈS la clôture (écrite directement dans la base) : la caisse est figée, elle est refusée au rejeu
+  const pf2 = crypto.randomUUID()
+  await verifP.from('operation').insert({ id: pf2, etablissement_id: barId, type: 'PRISE', charge: { heure: '23:00', panier: { beninoise: 1 }, serveurId: ids.fatou, table: 'T9' }, saisi_le: new Date().toISOString() })
+  await op('ENCAISSER_COMMANDE', { id: pf2, paiementId: 'especes', tiroir: true })
+  await recharger(a); await versMenu(a, 'Ma caisse')
+  const figee = await txt(a)
+  T('N5 Caisse figée : la vente arrivée après la clôture ne change rien (toujours 2 100, pas 2 800)', /2[\s  ]?100/.test(figee) && !/2[\s  ]?800/.test(figee) && (await a.getByTestId('caisse-cloturee').count()) === 1, figee.replace(/\n+/g, ' | ').slice(0, 220))
+
+  // Le promoteur voit les caisses
+  await recharger(p); await versMenu(p, 'Les caisses')
+  const toutes = await txt(p)
+  T('N6 Le promoteur : sélecteur à 4 choix (Toutes, Gérant, Caissier 1, Caissier 2)', (await p.getByRole('tab').count()) === 4 && /Toutes les caisses/.test(toutes) && /Gérant/.test(toutes), toutes.replace(/\n+/g, ' | ').slice(0, 220))
+  T('N7 « Toutes les caisses » : total 2 100, Awa clôturée avec 100 de moins, Kofi pas encore clôturée', /2[\s  ]?100/.test(await p.getByTestId('caisse-total').innerText()) && /clôturée à/i.test(toutes) && /il manque 100/.test(toutes) && /Pas encore clôturée/.test(toutes), toutes.replace(/\n+/g, ' | ').slice(0, 300))
+  await photo(p, 'caisses-toutes')
+  await p.getByRole('tab', { name: /Awa/ }).click(); await p.waitForTimeout(500)
+  const unAwa = await txt(p)
+  T('N8 Onglet d\'Awa : le détail de sa caisse, la clôture, rien de Kofi', (await p.getByTestId('caisse-cloturee').count()) === 1 && /Rouvrir cette caisse/.test(unAwa) && /2[\s  ]?000/.test(unAwa) && !/Moussa/.test(unAwa), unAwa.replace(/\n+/g, ' | ').slice(0, 260))
+  await photo(p, 'caisse-awa-promoteur')
+
+  // Le promoteur veut clôturer la journée alors que Kofi n'a pas clôturé : avertissement + « quand même »
+  await onglet(p, 'Le Point')
+  await clic(p, 'CLÔTURER LA JOURNÉE')
+  const avert = await p.getByTestId('caisses-pas-cloturees').innerText().catch(() => '')
+  T('N9 Journée : avertissement « caisse pas encore clôturée : Kofi » et bouton « CLÔTURER QUAND MÊME »', /Kofi/.test(avert) && !/Awa/.test(avert) && (await p.getByRole('button', { name: 'CLÔTURER QUAND MÊME' }).count()) === 1, avert.replace(/\n+/g, ' | '))
+  await photo(p, 'cloture-journee-avertissement')
+  await feuille(p, 'Faire le point maintenant ?').getByRole('button', { name: 'Pas encore' }).click(); await p.waitForTimeout(300)
+
+  // Le promoteur rouvre la caisse d'Awa (elle s'est trompée de comptage)
+  await versMenu(p, 'Les caisses'); await p.getByRole('tab', { name: /Awa/ }).click(); await p.waitForTimeout(400)
+  await clic(p, 'Rouvrir cette caisse')
+  await feuille(p, /Rouvrir la caisse/).getByRole('button', { name: 'Erreur de comptage' }).click()
+  await feuille(p, /Rouvrir la caisse/).getByRole('button', { name: 'Oui, rouvrir' }).click(); await p.waitForTimeout(800)
+  const rouv = await attendre(async () => { const l = await opsDe('CAISSE_ROUVRIR'); return l.length === 1 ? l : null })
+  T('N10 Le promoteur rouvre la caisse d\'Awa : écrit dans la base, bandeau disparu', !!rouv && rouv[0].caisse === idA && (await p.getByTestId('caisse-cloturee').count()) === 0, JSON.stringify(rouv))
+  await recharger(a); await versMenu(a, 'Ma caisse')
+  T('N11 Awa voit sa caisse rouverte : elle peut de nouveau compter et clôturer', (await a.getByTestId('caisse-cloturee').count()) === 0 && (await a.getByRole('button', { name: 'Clôturer ma caisse' }).count()) >= 1)
+  await clic(a, 'Clôturer ma caisse')
+  await a.locator('#cloture-compte').fill('2100'); await a.waitForTimeout(200)
+  await feuille(a, 'Clôturer ma caisse').getByRole('button', { name: 'Clôturer ma caisse' }).click(); await a.waitForTimeout(800)
+  T('N12 Awa clôture à nouveau avec le bon compte : « le compte était bon »', /le compte était bon/i.test(await a.getByTestId('caisse-cloturee').innerText().catch(() => '')))
+
+  // Kofi clôture sa caisse (0 : son seul encaissement était en MoMo)
+  await versMenu(k, 'Ma caisse')
+  const maK = await txt(k)
+  T('N13 Kofi : « Ma caisse » = 0 (son encaissement était en MoMo), pas d\'argent d\'Awa', /Dans ma caisse/.test(maK) && !/2[\s  ]?100|Fatou|Zita/.test(maK), maK.replace(/\n+/g, ' | ').slice(0, 220))
+  await clic(k, 'Clôturer ma caisse')
+  await k.locator('#cloture-compte').fill('0'); await k.waitForTimeout(200)
+  await feuille(k, 'Clôturer ma caisse').getByRole('button', { name: 'Clôturer ma caisse' }).click(); await k.waitForTimeout(800)
+  T('N14 Kofi a clôturé sa caisse', (await k.getByTestId('caisse-cloturee').count()) === 1)
+  T('N15 Aucune erreur de script côté Awa et Kofi', a.erreurs.length === 0 && k.erreurs.length === 0, a.erreurs.concat(k.erreurs).join(' | '))
+
+  // Toutes les caisses sont clôturées : le promoteur clôture la journée sans avertissement
+  await recharger(p); await onglet(p, 'Le Point')
+  await clic(p, 'CLÔTURER LA JOURNÉE')
+  T('N16 Journée : toutes les caisses sont clôturées, plus d\'avertissement, bouton normal', (await p.getByTestId('caisses-pas-cloturees').count()) === 0 && (await p.getByRole('button', { name: 'OUI, CLÔTURER' }).count()) === 1)
+  await p.getByRole('button', { name: 'OUI, CLÔTURER' }).click(); await p.waitForTimeout(1000)
+  const jour = await attendre(async () => (await opsDe('CLOTURER')).length >= 1)
+  T('N17 La journée est clôturée et écrite dans la base', !!jour)
 
   // ---------- Un caissier qui n'a pas « sa caisse » voit tout, comme avant ----------
   const cA2 = cree(); await cA2.auth.signInWithPassword({ email: emailA, password: mdp })
