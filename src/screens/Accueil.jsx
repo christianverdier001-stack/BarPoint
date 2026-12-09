@@ -25,12 +25,11 @@ function Tuile({ label, valeur, ton = '', sous, pastille = 'bg-braise', onClick,
   )
 }
 
-const salut = () => { const h = new Date().getHours(); return h >= 5 && h < 18 ? 'Bonjour' : 'Bonsoir' }
 const teinte = { alerte: ['border-alerte/45 bg-alerte/[0.09]', 'bg-alerte'], braise: ['border-braise/40 bg-braise/[0.09]', 'bg-braise'], neutre: ['border-white/10 bg-white/[0.04]', 'bg-white/40'] }
 
 export default function Accueil({ allerA }) {
   const { etat, calc, sauvegarde } = useStore()
-  const { peut, titre } = useDroits()
+  const { peut, titre, prenom } = useDroits()
   const [toutStock, setToutStock] = useState(false)
   const total = useCompteur(calc.totalVendu)
   const hier = etat.reel ? joursArchive(etat.archive).slice(-1)[0]?.vendu : HIER
@@ -70,13 +69,15 @@ export default function Accueil({ allerA }) {
       <div className="entre mb-4 flex items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="text-base font-semibold uppercase tracking-[0.16em] text-braise">{dateLongue()}</div>
-          <h1 className="mt-0.5 truncate text-[26px] font-bold leading-tight tracking-tight">{salut()}</h1>
+          <h1 className="mt-0.5 truncate text-[26px] font-bold leading-tight tracking-tight">{prenom ? `Bonjour ${prenom}` : 'Bonjour'}</h1>
           {titre && <span data-testid="titre-connecte" className="mt-1 inline-block max-w-full truncate rounded-full border border-braise/40 bg-braise/10 px-3 py-0.5 text-base font-bold text-braise">{titre}</span>}
         </div>
-        <button onClick={() => allerA('point')} aria-label={etat.cloture ? 'Journée clôturée, ouvrir le Point' : 'Journée en cours, ouvrir le Point'} className={`cliquable mt-1 flex shrink-0 items-center gap-2 rounded-full border px-3 py-1.5 text-base font-semibold ${etat.cloture ? 'border-white/20 bg-white/5 text-white/70' : 'border-argent/40 bg-argent/10 text-argent'}`}>
-          {!etat.cloture && <span className="respire h-2 w-2 rounded-full bg-argent" />}
-          {etat.cloture ? 'Journée clôturée' : 'Journée en cours'}
-        </button>
+        {/* rien à dire tant que la journée est ouverte ; on ne signale que la journée clôturée */}
+        {etat.cloture && (
+          <button onClick={() => allerA('point')} aria-label="Journée clôturée, ouvrir le Point" className="cliquable mt-1 flex shrink-0 items-center gap-2 rounded-full border border-white/20 bg-white/5 px-3 py-1.5 text-base font-semibold text-white/70">
+            Journée clôturée
+          </button>
+        )}
       </div>
 
       <div className="lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-6">

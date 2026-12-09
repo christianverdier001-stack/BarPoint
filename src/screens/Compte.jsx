@@ -6,7 +6,7 @@ import { messageAuth } from '../auth.js'
 import { Retour, Bouton } from '../components/ui.jsx'
 import { marquerSortie } from '../deconnexion.js'
 import { depotLocal } from '../donnees/depotLocal.js'
-import { resumeBarLocal } from '../domaine/index.js'
+import { prenomPropre, resumeBarLocal } from '../domaine/index.js'
 
 const heure = (t) => (t ? new Date(t).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '')
 
@@ -36,6 +36,35 @@ const Champ = ({ id, label, ...p }) => (
     <input id={id} className="mb-3 h-11 w-full rounded-2xl border-2 border-white/15 bg-white/5 px-4 text-xl font-bold text-white placeholder:text-white/35" {...p} />
   </>
 )
+
+// Le prénom du compte : écrit à la création, modifiable ici (c'est aussi comme ça qu'un compte plus ancien en reçoit un)
+function PrenomCompte() {
+  const { prenom } = useDroits()
+  const [valeur, setValeur] = useState(prenom)
+  const [etat, setEtat] = useState(null) // null | 'envoi' | 'ok' | 'erreur'
+  useEffect(() => { setValeur((v) => v || prenom) }, [prenom])
+  const propre = prenomPropre(valeur)
+  const enregistrer = async (e) => {
+    e.preventDefault()
+    if (propre.length < 2) return
+    setEtat('envoi')
+    try {
+      const r = await client.auth.updateUser({ data: { prenom: propre } })
+      setEtat(r.error ? 'erreur' : 'ok')
+    } catch { setEtat('erreur') }
+  }
+  return (
+    <form onSubmit={enregistrer} className="mb-3" data-testid="prenom-compte">
+      <label htmlFor="compte-prenom-modif" className="mb-1 block text-lg font-bold text-white/70">Ton prénom</label>
+      <div className="flex gap-2">
+        <input id="compte-prenom-modif" value={valeur} maxLength={20} autoComplete="given-name" placeholder="Ex : Céline" onChange={(e) => { setValeur(e.target.value); setEtat(null) }} className="h-11 min-w-0 flex-1 rounded-2xl border-2 border-white/15 bg-white/5 px-4 text-xl font-bold text-white placeholder:text-white/35" />
+        <button type="submit" disabled={etat === 'envoi' || propre.length < 2 || propre === prenom} className="min-h-11 shrink-0 rounded-2xl border border-braise/50 px-4 text-lg font-bold text-braise disabled:opacity-40">Enregistrer</button>
+      </div>
+      {etat === 'ok' && <p className="mt-1 text-base font-semibold text-argent">✓ Enregistré</p>}
+      {etat === 'erreur' && <p role="alert" className="mt-1 text-base font-semibold text-[#ff7b7b]">Impossible pour le moment. Réessaie.</p>}
+    </form>
+  )
+}
 
 export default function Compte({ allerA, onConnexion }) {
   const { etat, nuage } = useStore()
@@ -144,6 +173,7 @@ export default function Compte({ allerA, onConnexion }) {
             <p className="mb-1 text-lg text-white/75">Connecté : <b data-testid="email-connecte">{session.user?.email}</b></p>
             {titre && <p className="mb-3 text-lg text-white/75">Ton titre : <b data-testid="titre-compte">{titre}</b></p>}
             {!titre && <div className="mb-2" />}
+            <PrenomCompte />
             <Bouton variante="fantome" disabled={occupe} onClick={() => (sync.nbEnAttente ? setConfirmer('sortir') : sortir())}>Me déconnecter</Bouton>
           </>
         ) : (

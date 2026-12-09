@@ -47,6 +47,12 @@ export function serieVentesParHeure(etat, maintenantMs = Date.now()) {
   return groupes
 }
 
+// Le prénom écrit à la création du compte : propre, court, première lettre en majuscule (« céline » devient « Céline »).
+export const prenomPropre = (s) => {
+  const p = String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, 20).trim()
+  return p ? p[0].toLocaleUpperCase('fr-FR') + p.slice(1) : ''
+}
+
 export const produit = (etat, id) => etat.produits.find((p) => p.id === id)
 
 // ---- Promotions : un prix cassé pendant un horaire, ou allumé à la main ----

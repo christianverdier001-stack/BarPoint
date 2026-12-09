@@ -3,6 +3,7 @@ import { useStore } from '../store.jsx'
 import { client } from '../donnees/clientSupabase.js'
 import { signaler } from '../donnees/push.js'
 import { messageAuth } from '../auth.js'
+import { prenomPropre } from '../domaine/index.js'
 import Braises from '../components/Braises.jsx'
 import { Bouton, LogoHorizontal } from '../components/ui.jsx'
 
@@ -29,6 +30,7 @@ export default function Connexion({ mode: modeDepart = 'connexion', allerA, onRe
   const { nuage } = useStore()
   const [mode, setMode] = useState(modeDepart)
   const [nom, setNom] = useState('')
+  const [prenom, setPrenom] = useState('')
   const [codeInv, setCodeInv] = useState('')
   const [email, setEmail] = useState('')
   const [mdp, setMdp] = useState('')
@@ -62,7 +64,7 @@ export default function Connexion({ mode: modeDepart = 'connexion', allerA, onRe
   const creer = async () => {
     setOccupe(true); setErreur(null); setInfo(null)
     try {
-      const r = await client.auth.signUp({ email: email.trim(), password: mdp })
+      const r = await client.auth.signUp({ email: email.trim(), password: mdp, options: { data: { prenom: prenomPropre(prenom) } } })
       if (r.error) { setErreur(messageAuth(r.error)); return }
       if (!r.data.session) { changer('connexion'); setInfo(`Compte créé. Ouvre le message reçu par e-mail pour le confirmer, puis connecte-toi. Ton bar « ${nom.trim()} » se crée ensuite depuis Paramètres, Compte.`); return }
       const b = await client.rpc('creer_etablissement', { p_nom: nom.trim(), p_type: '' })
@@ -76,9 +78,11 @@ export default function Connexion({ mode: modeDepart = 'connexion', allerA, onRe
     setOccupe(true); setErreur(null); setInfo(null)
     try {
       const ident = { email: email.trim(), password: mdp }
-      let r = await client.auth.signUp(ident)
+      let r = await client.auth.signUp({ ...ident, options: { data: { prenom: prenomPropre(prenom) } } })
       if (r.error && /already registered|already been registered/i.test(r.error.message || '')) r = await client.auth.signInWithPassword(ident)
       else if (!r.error && !r.data.session) r = await client.auth.signInWithPassword(ident)
+      // un compte qui existait déjà : on y inscrit quand même le prénom donné ici
+      if (!r.error) { try { await client.auth.updateUser({ data: { prenom: prenomPropre(prenom) } }) } catch { /* sans conséquence */ } }
       if (r.error) { setErreur(/confirm/i.test(r.error.message || '') ? 'Compte créé. Ouvre le message reçu par e-mail pour le confirmer, puis reviens ici avec le même code.' : messageAuth(r.error)); return }
       const a = await client.rpc('accepter_invitation', { p_code: codeInv })
       if (a.error) { setErreur(messageAuth(a.error)); return }
@@ -115,7 +119,7 @@ export default function Connexion({ mode: modeDepart = 'connexion', allerA, onRe
 
   const envoyer = (e) => { e.preventDefault(); if (mode === 'connexion') entrer(); else if (mode === 'creer') creer(); else if (mode === 'invitation') rejoindre(); else nouveauMdp() }
   const titre = mode === 'creer' ? 'Crée ton bar en une minute' : mode === 'invitation' ? 'Rejoins un bar avec le code du promoteur' : mode === 'nouveau-mdp' ? 'Choisis un nouveau mot de passe' : 'Connexion à ton espace de gestion de bar'
-  const invalide = occupe || mdp.length < 6 || (mode !== 'nouveau-mdp' && !email.trim()) || (mode === 'creer' && nom.trim().length < 2) || (mode === 'invitation' && codeInv.replace(/[^A-Za-z0-9]/g, '').length < 8)
+  const invalide = occupe || mdp.length < 6 || (mode !== 'nouveau-mdp' && !email.trim()) || (mode === 'creer' && nom.trim().length < 2) || ((mode === 'creer' || mode === 'invitation') && prenomPropre(prenom).length < 2) || (mode === 'invitation' && codeInv.replace(/[^A-Za-z0-9]/g, '').length < 8)
 
   return (
     <div className="absolute inset-0 z-[62] overflow-y-auto bg-[#0a0a0b]" data-testid="ecran-connexion">
@@ -136,6 +140,7 @@ export default function Connexion({ mode: modeDepart = 'connexion', allerA, onRe
         ) : (
           <form onSubmit={envoyer} className="entre mt-8 rounded-3xl border border-white/20 bg-[#16161a] p-5 shadow-[0_20px_60px_-20px_rgba(255,106,0,0.35)]" style={{ animationDelay: '0.15s' }}>
             {mode === 'creer' && <Champ id="creer-nom-bar" label="Nom du bar" placeholder="Ex : Chez Maman Adèle" autoComplete="off" required value={nom} onChange={(e) => setNom(e.target.value)} />}
+            {(mode === 'creer' || mode === 'invitation') && <Champ id="compte-prenom" label="Ton prénom" placeholder="Ex : Céline" autoComplete="given-name" maxLength={20} required value={prenom} onChange={(e) => setPrenom(e.target.value)} />}
             {mode === 'invitation' && <Champ id="invitation-code" label="Code d'invitation" placeholder="XXXX-XXXX-XXXX" autoComplete="off" autoCapitalize="characters" required value={codeInv} onChange={(e) => setCodeInv(e.target.value)} />}
             {mode !== 'nouveau-mdp' && <Champ id="compte-email" label="E-mail" type="email" autoComplete="email" inputMode="email" placeholder="vous@exemple.com" required value={email} onChange={(e) => setEmail(e.target.value)} />}
             <div className="mb-4">

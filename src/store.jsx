@@ -9,7 +9,7 @@
 //     gardé dans une file, puis envoyé à la base dans l'ordre. L'état affiché est recalé sur la base à l'ouverture,
 //     au retour du réseau, au retour sur l'app et après un refus.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
-import { calculer, maintenant, etatDepart, nouvelId, detecter, peutRecevoir, ajouterNotifs, SEUIL_DEPENSE_DEFAUT } from './domaine/index.js'
+import { calculer, prenomPropre, maintenant, etatDepart, nouvelId, detecter, peutRecevoir, ajouterNotifs, SEUIL_DEPENSE_DEFAUT } from './domaine/index.js'
 import { depot } from './donnees/depot.js'
 import { client } from './donnees/clientSupabase.js'
 import { creerNuage, lireConfig, ecrireConfig, avecEcran } from './donnees/nuage.js'
@@ -29,6 +29,7 @@ export const useStore = () => useContext(Ctx)
 // Un compte invité : seulement ses droits (et jamais les « comptes utilisateurs »).
 export function useDroits() {
   const { nuage } = useContext(Ctx)
+  const prenom = prenomPropre(nuage.session?.user?.user_metadata?.prenom)
   const a = nuage.actif ? nuage.acces : null
   // Premier chargement d'un bar en ligne, sans droits gardés sur ce téléphone : on ne sait pas encore qui on est.
   // Dans le doute on ne montre rien de sensible (quelques instants), puis la base répond.
@@ -37,6 +38,7 @@ export function useDroits() {
   const droits = invite ? (a?.droits || []) : null
   return {
     invite,
+    prenom, // écrit à la création du compte ('' si le compte n'en a pas)
     promoteur: !invite,
     serveur: !!a && a.role === 'serveur', // un serveur qui encaisse lui-même garde l'argent : il le remettra
     libelle: a?.libelle || '',

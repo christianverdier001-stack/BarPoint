@@ -58,7 +58,7 @@ const attendre = async (f, ms = 20000, pas = 250) => { const t0 = Date.now(); fo
   await p.goto(URL_APP); await p.waitForTimeout(700)
   await p.getByTestId('landing').getByRole('button', { name: 'Créer mon bar' }).first().click().catch(() => {}); await p.waitForTimeout(400)
   if (!(await p.getByTestId('ecran-connexion').count())) { await p.getByRole('button', { name: /^Se connecter$/ }).first().click(); await p.waitForTimeout(300); await clic('Créer un bar') }
-  await p.locator('#creer-nom-bar').fill(nomA); await p.locator('#compte-email').fill(emailA); await p.locator('#compte-mdp').fill(mdp)
+  await p.locator('#creer-nom-bar').fill(nomA); await p.locator('#compte-prenom').fill('Test'); await p.locator('#compte-email').fill(emailA); await p.locator('#compte-mdp').fill(mdp)
   await Promise.all([p.waitForNavigation({ timeout: 25000 }).catch(() => null), clic('Créer mon bar')])
   await p.waitForTimeout(1200)
   T('D1 Le compte A a son bar ouvert sur le téléphone', (await nomBar()).includes(nomA) || (await txt()).includes(nomA))

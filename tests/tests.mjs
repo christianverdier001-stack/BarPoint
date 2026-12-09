@@ -846,5 +846,11 @@ const payer = (e, who, lignes, pay = 'especes', extra = {}) => { e = prise(e, wh
   e7 = run(e7, { type: 'ENCAISSER_TABLE', cle: M.cleTable ? M.cleTable('T9') : 't9', paiementId: 'especes', tiroir: true })
   T('TI7', 'Table payée d’un coup en espèces : les deux serveurs ne doivent rien, 2 100 dans le tiroir', 'doit 0 et 0, tiroir +2100', `${ligne(e7, 'Jean').doit}, ${ligne(e7, 'Mariam').doit}, ${att(e7) - base0}`, ligne(e7, 'Jean').doit === 0 && ligne(e7, 'Mariam').doit === 0 && att(e7) - base0 === 2100)
 }
+// ---- Le prénom du compte ----
+{
+  const pp = M.prenomPropre
+  T('PR1', 'Prénom : espaces enlevés, première lettre en majuscule', 'Céline | Awa | Jean pierre', `${pp('  céline ')} | ${pp('awa')} | ${pp('jean   pierre')}`, pp('  céline ') === 'Céline' && pp('awa') === 'Awa' && pp('jean   pierre') === 'Jean pierre' && pp('émile') === 'Émile')
+  T('PR2', 'Prénom : vide, absent ou trop long', '"" | "" | 20 caractères', `${JSON.stringify(pp(''))} | ${JSON.stringify(pp(undefined))} | ${pp('x'.repeat(50)).length}`, pp('') === '' && pp(undefined) === '' && pp(null) === '' && pp('x'.repeat(50)).length === 20)
+}
 console.log('\nRÉSUMÉ', res.filter((r) => r.ok).length, 'conformes /', res.length)
 import { writeFileSync } from 'node:fs'; writeFileSync('tests-result.json', JSON.stringify(res, null, 1))

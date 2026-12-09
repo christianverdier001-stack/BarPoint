@@ -30,7 +30,7 @@ const attendre = async (f, ms = 20000, pas = 250) => { const t0 = Date.now(); fo
   await p.getByTestId('landing').getByRole('button', { name: 'Créer mon bar' }).first().click().catch(() => {})
   await p.waitForTimeout(400)
   if (!(await p.getByTestId('ecran-connexion').count())) { await p.getByRole('button', { name: /^Se connecter$/ }).first().click(); await p.waitForTimeout(300); await clic(p, 'Créer un bar') }
-  await p.locator('#creer-nom-bar').fill(nomBar); await p.locator('#compte-email').fill(emailP); await p.locator('#compte-mdp').fill(mdp)
+  await p.locator('#creer-nom-bar').fill(nomBar); await p.locator('#compte-prenom').fill('Promo'); await p.locator('#compte-email').fill(emailP); await p.locator('#compte-mdp').fill(mdp)
   await Promise.all([p.waitForNavigation({ timeout: 25000 }).catch(() => null), clic(p, 'Créer mon bar')])
   await p.waitForTimeout(1000)
   T('K1 Le promoteur a son bar ouvert', (await txt(p)).includes(nomBar))
@@ -67,7 +67,7 @@ const attendre = async (f, ms = 20000, pas = 250) => { const t0 = Date.now(); fo
   await c.goto(URL_APP); await c.waitForTimeout(600)
   await c.getByTestId('landing').getByRole('button', { name: /^Se connecter$/ }).first().click(); await c.waitForTimeout(400)
   await c.getByRole('button', { name: "J'ai un code d'invitation" }).click(); await c.waitForTimeout(300)
-  await c.locator('#invitation-code').fill(code); await c.locator('#compte-email').fill(emailC); await c.locator('#compte-mdp').fill(mdp)
+  await c.locator('#invitation-code').fill(code); await c.locator('#compte-prenom').fill('Caissier'); await c.locator('#compte-email').fill(emailC); await c.locator('#compte-mdp').fill(mdp)
   await Promise.all([c.waitForNavigation({ timeout: 25000 }).catch(() => null), clic(c, 'Rejoindre le bar')])
   await c.waitForTimeout(1500)
   const tc = await txt(c)
