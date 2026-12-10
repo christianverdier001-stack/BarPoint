@@ -83,7 +83,7 @@ export function StoreProvider({ children }) {
   const [lecture, setLecture] = useState({ phase: N ? 'demarrage' : 'local', erreur: null, le: null })
   const [session, setSession] = useState(undefined) // undefined : on ne sait pas encore ; null : pas connecté
   const [acces, setAcces] = useState(() => (N ? N.lireAcces() : null)) // { role, nom, libelle, droits, actif } ; null = pas encore su
-  const [abo, setAbo] = useState(() => (N ? N.lireAbo() : null)) // { statut, essaiFin } : essai | actif | suspendu | resilie ; null = pas su (le bar reste utilisable)
+  const [abo, setAbo] = useState(() => (N ? N.lireAbo() : null)) // { statut, essaiFin, abonnementFin } : essai | actif | suspendu | resilie ; null = pas su (le bar reste utilisable)
   surSync.current = setSync
   // Notifications : la liste gardée sur ce téléphone, et ce qui vient d'arriver (bandeau en haut de l'écran, quelques secondes)
   const eidNotif = cfg?.etablissementId || 'local'
@@ -113,7 +113,7 @@ export function StoreProvider({ children }) {
       changer(e)
       N.ecrireCopie(e)
       if (r.acces) { setAcces(r.acces); N.ecrireAcces(r.acces) }
-      if (r.statutBar) { const a = { statut: r.statutBar, essaiFin: r.essaiFin || null }; setAbo(a); N.ecrireAbo(a) }
+      if (r.statutBar) { const a = { statut: r.statutBar, essaiFin: r.essaiFin || null, abonnementFin: r.abonnementFin || null }; setAbo(a); N.ecrireAbo(a) }
       setLecture({ phase: 'a_jour', erreur: null, le: Date.now() })
     } else {
       const bloque = /bar_introuvable|lecture_reservee_au_gerant/.test(r.erreur)
@@ -308,6 +308,7 @@ export function StoreProvider({ children }) {
     acces,                                // les droits de ce compte dans ce bar (null : promoteur ou pas encore su)
     statutBar: abo?.statut || null,       // le statut du bar décidé par BarPoint : suspendu et résilié = lecture seule
     essaiFin: abo?.essaiFin || null,      // la fin de la période gratuite (statut « essai »)
+    abonnementFin: abo?.abonnementFin || null, // la fin de l'abonnement payé (statut « actif » avec une date)
     recaler,
     effacerRefus: () => N?.sync.effacerRefus(),
     // Choisir le bar à ouvrir (ou null pour revenir au mode local) : la page se recharge pour tout remettre à plat

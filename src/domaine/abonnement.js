@@ -1,5 +1,6 @@
 // L'ABONNEMENT D'UN BAR : un mois gratuit à partir de la création, puis il faut renouveler son accès auprès du fondateur.
-// Pur : ni React, ni réseau. Les données viennent du bar : { statut, essaiFin } (statut : essai | actif | suspendu | resilie).
+// Pur : ni React, ni réseau. Les données viennent du bar : { statut, essaiFin, abonnementFin } (statut : essai | actif | suspendu | resilie).
+// Un bar « actif » avec une date de fin d'abonnement (1, 3, 6 ou 12 mois payés) est relancé comme un essai ; sans date, son accès n'a pas de fin.
 // La base fait respecter la règle (un bar dont l'essai est fini n'enregistre plus) ; ce fichier sert à l'écran : mur de fin d'essai et rappels.
 
 const JOUR = 86400000
@@ -14,11 +15,13 @@ export function joursRestants(essaiFin, maintenant = Date.now()) {
 }
 
 // Où en est l'accès de ce bar ?
-//   ok             rien à dire (abonné, ou essai sans date)
-//   essai          période gratuite en cours (jours restants)
-//   essai_termine  la période gratuite est finie : il faut renouveler
+//   ok                 rien à dire (abonné sans date de fin, ou essai sans date)
+//   essai              période gratuite en cours (jours restants)
+//   essai_termine      la période gratuite est finie : il faut renouveler
+//   abonnement         abonnement payé en cours (jours restants)
+//   abonnement_termine l'abonnement payé est fini : il faut renouveler
 //   suspendu / resilie : décidé par le fondateur (lecture seule)
-export function etatAcces({ statut, essaiFin } = {}, maintenant = Date.now()) {
+export function etatAcces({ statut, essaiFin, abonnementFin } = {}, maintenant = Date.now()) {
   if (statut === 'suspendu' || statut === 'resilie') return { etat: statut, jours: null }
   if (statut === 'essai') {
     const fin = temps(essaiFin)
@@ -26,8 +29,18 @@ export function etatAcces({ statut, essaiFin } = {}, maintenant = Date.now()) {
     const jours = joursRestants(essaiFin, maintenant)
     return fin < maintenant ? { etat: 'essai_termine', jours } : { etat: 'essai', jours }
   }
+  if (statut === 'actif') {
+    const fin = temps(abonnementFin)
+    if (fin === null) return { etat: 'ok', jours: null }
+    const jours = joursRestants(abonnementFin, maintenant)
+    return fin < maintenant ? { etat: 'abonnement_termine', jours } : { etat: 'abonnement', jours }
+  }
   return { etat: 'ok', jours: null }
 }
+
+// L'accès est fini et il faut renouveler (essai ou abonnement) ; ou il touche à sa fin (rappels)
+export const accesTermine = (etat) => etat === 'essai_termine' || etat === 'abonnement_termine'
+export const accesAvecFin = (etat) => etat === 'essai' || etat === 'abonnement'
 
 // Quel rappel montrer maintenant ? « deja » : les seuils déjà montrés sur cet appareil pour ce bar.
 // On montre le plus urgent des seuils atteints et pas encore montrés. Si la personne n'ouvre l'app qu'à 2 jours de la fin,
@@ -50,5 +63,6 @@ export function numeroLisible(brut) {
 }
 
 // Les textes (une seule fabrique pour le rappel et le mur)
-export const texteRappel = (jours) => `Ta période gratuite finit ${dansJours(jours)}.`
+export const texteRappel = (jours, etat = 'essai') => (etat === 'abonnement' ? `Ton abonnement finit ${dansJours(jours)}.` : `Ta période gratuite finit ${dansJours(jours)}.`)
+export const titreFin = (etat) => (etat === 'abonnement_termine' ? 'Ton abonnement est terminé' : 'Ta période gratuite est terminée')
 export const texteRenouveler = (numero) => `Pour renouveler ton accès, contacte le ${numero}.`

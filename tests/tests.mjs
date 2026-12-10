@@ -1079,6 +1079,31 @@ const payer = (e, who, lignes, pay = 'especes', extra = {}) => { e = prise(e, wh
   T('AB5', 'Les textes : « finit dans 7 jours », « dans 1 jour » (singulier), numéro lisible +229 01 96 15 99 94', 'Ta période gratuite finit dans 7 jours. | … dans 1 jour. | Pour renouveler ton accès, contacte le +229 01 96 15 99 94. | +0196159994', t, t === 'Ta période gratuite finit dans 7 jours. | Ta période gratuite finit dans 1 jour. | Pour renouveler ton accès, contacte le +229 01 96 15 99 94. | +0196159994')
 }
 
+// ---- Abonnement payé : 1, 3, 6, 12 mois ----
+{
+  const NOW = new Date('2026-12-10T12:00:00Z').getTime(), J = 86400000
+  const dans = (ms) => new Date(NOW + ms).toISOString()
+  const e = (o) => M.etatAcces(o, NOW)
+  const a = [e({ statut: 'actif', abonnementFin: dans(40 * J) }), e({ statut: 'actif', abonnementFin: dans(-60000) }), e({ statut: 'actif', abonnementFin: null }), e({ statut: 'actif', essaiFin: dans(-9 * J) }), e({ statut: 'essai', essaiFin: dans(5 * J), abonnementFin: dans(-9 * J) })]
+    .map((x) => `${x.etat}${x.jours !== null ? ':' + x.jours : ''}`).join(' ; ')
+  T('AA1', 'Accès d’un abonné : en cours (40 j), fini il y a 1 minute, sans date de fin, vieille date d’essai ignorée ; l’essai ignore une vieille date d’abonnement', 'abonnement:40 ; abonnement_termine:0 ; ok ; ok ; essai:5', a, a === 'abonnement:40 ; abonnement_termine:0 ; ok ; ok ; essai:5')
+  const t = [M.texteRappel(7, 'abonnement'), M.texteRappel(1, 'abonnement'), M.texteRappel(3), M.titreFin('abonnement_termine'), M.titreFin('essai_termine'), M.accesTermine('abonnement_termine'), M.accesTermine('abonnement'), M.accesAvecFin('abonnement')].join(' | ')
+  T('AA2', 'Textes : « Ton abonnement finit dans 7 jours », « dans 1 jour », « Ta période gratuite… » pour l’essai, titres du mur', 'Ton abonnement finit dans 7 jours. | Ton abonnement finit dans 1 jour. | Ta période gratuite finit dans 3 jours. | Ton abonnement est terminé | Ta période gratuite est terminée | true | false | true', t,
+    t === 'Ton abonnement finit dans 7 jours. | Ton abonnement finit dans 1 jour. | Ta période gratuite finit dans 3 jours. | Ton abonnement est terminé | Ta période gratuite est terminée | true | false | true')
+  const b = (o) => ({ statut: 'actif', plan: 'essentiel', nom: 'x', ...o })
+  const raisons = (o) => M.raisonsDeSurveillance(b({ derniere_activite: dans(0), ...o }), NOW).join(',') || '-'
+  const r = [raisons({ abonnement_fin: dans(-J) }), raisons({ abonnement_fin: dans(5 * J) }), raisons({ abonnement_fin: dans(30 * J) }), raisons({ abonnement_fin: null }), raisons({ statut: 'suspendu', abonnement_fin: dans(-J) })].join(' ; ')
+  T('AA3', 'Console : « abonnement terminé », « bientôt fini » (≤ 7 j), rien si loin ou sans date, rien pour un bar suspendu', 'abonnement_fini ; abonnement_bientot ; - ; - ; -', r, r === 'abonnement_fini ; abonnement_bientot ; - ; - ; -')
+  const f = (o, n) => { const x = M.finAbonnementPrevue(o, n, NOW); return x ? x.toISOString().slice(0, 10) : null }
+  const p = [f(b({ abonnement_fin: dans(10 * J) }), 3), f(b({ abonnement_fin: dans(-5 * J) }), 3), f({ statut: 'essai', essai_fin: dans(5 * J) }, 1), f({ statut: 'essai', essai_fin: dans(-5 * J) }, 12), f({ statut: 'suspendu' }, 1), f(b({}), 0)].map(String).join(' ; ')
+  T('AA4', 'Date prévue : à partir de la fin en cours (abonnement ou essai) si elle n’est pas passée, sinon d’aujourd’hui ; 0 = pas de fin', '2027-03-20 ; 2027-03-10 ; 2027-01-15 ; 2027-12-10 ; 2027-01-10 ; null', p, p === '2027-03-20 ; 2027-03-10 ; 2027-01-15 ; 2027-12-10 ; 2027-01-10 ; null')
+  const fin31 = M.finAbonnementPrevue(b({}), 1, new Date('2027-01-31T12:00:00Z').getTime()).toISOString().slice(0, 10)
+  T('AA5', 'Fin de mois : 31 janvier + 1 mois = 28 février (comme la base), pas le 3 mars', '2027-02-28', fin31, fin31 === '2027-02-28')
+  const rea = [M.statutDeReactivation({ abonnement_fin: dans(J), essai_fin: dans(J) }), M.statutDeReactivation({ essai_fin: dans(J) }), M.statutDeReactivation({ essai_fin: null, abonnement_fin: null })].join(',')
+  T('AA6', 'Réactiver un bar suspendu : abonné → actif ; en période gratuite → essai (pas d’accès sans fin par erreur) ; rien de connu → actif', 'actif,essai,actif', rea, rea === 'actif,essai,actif')
+  T('AA7', 'Les durées proposées : 1, 3, 6, 12 mois', '1,3,6,12', M.DUREES_ABONNEMENT.join(','), M.DUREES_ABONNEMENT.join(',') === '1,3,6,12')
+}
+
 // ---- Console : les doublons ----
 {
   const bars = [

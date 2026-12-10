@@ -2,13 +2,13 @@ import { useEffect, useState } from 'react'
 import { useStore, useDroits } from '../store.jsx'
 import { client } from '../donnees/clientSupabase.js'
 import { marquerSortie } from '../deconnexion.js'
-import { etatAcces, numeroLisible, texteRenouveler } from '../domaine/index.js'
+import { accesTermine, etatAcces, numeroLisible, texteRenouveler, titreFin } from '../domaine/index.js'
 import { WHATSAPP_DEMANDES } from '../config.js'
 import { lienRenouvellement } from '../screens/Offre.jsx'
 import { LogoHorizontal } from './ui.jsx'
 
-// LA PÉRIODE GRATUITE EST FINIE : un écran qui prend toute la place, avec le numéro à contacter pour renouveler son accès.
-// La base refuse déjà tout nouveau geste (code « essai_termine ») ; ce mur explique pourquoi, au lieu de laisser le bar taper dans le vide.
+// LA PÉRIODE GRATUITE (OU L'ABONNEMENT PAYÉ) EST FINI : un écran qui prend toute la place, avec le numéro à contacter pour renouveler son accès.
+// La base refuse déjà tout nouveau geste (code « essai_termine » ou « abonnement_termine ») ; ce mur explique pourquoi, au lieu de laisser le bar taper dans le vide.
 // Il ne s'affiche que pour une personne connectée à un bar en ligne : déconnectée, elle retrouve la page d'accueil et peut se reconnecter.
 // La date de fin est gardée sur le téléphone : le mur marche aussi sans réseau. Dès que le fondateur prolonge ou passe le bar en « actif »,
 // « Vérifier mon accès » (ou la vérification automatique, chaque minute) le fait disparaître.
@@ -18,7 +18,8 @@ export default function MurFinEssai() {
   const [maintenant, setMaintenant] = useState(() => Date.now())
   const [occupe, setOccupe] = useState(false)
   const [encoreFini, setEncoreFini] = useState(false)
-  const termine = nuage.actif && !!nuage.session && etatAcces({ statut: nuage.statutBar, essaiFin: nuage.essaiFin }, maintenant).etat === 'essai_termine'
+  const etatBar = etatAcces({ statut: nuage.statutBar, essaiFin: nuage.essaiFin, abonnementFin: nuage.abonnementFin }, maintenant).etat
+  const termine = nuage.actif && !!nuage.session && accesTermine(etatBar)
   const { recaler } = nuage
   useEffect(() => {
     const t = setInterval(() => { setMaintenant(Date.now()); if (termine) recaler() }, 60000)
@@ -31,7 +32,7 @@ export default function MurFinEssai() {
   return (
     <div role="alertdialog" aria-labelledby="mur-titre" data-testid="mur-fin-essai" className="absolute inset-0 z-[90] flex flex-col items-center justify-center overflow-y-auto bg-[#0a0a0b] px-6 py-10 text-center">
       <LogoHorizontal hauteur={44} />
-      <h1 id="mur-titre" className="mt-8 text-4xl font-bold leading-tight">Ta période gratuite est terminée</h1>
+      <h1 id="mur-titre" className="mt-8 text-4xl font-bold leading-tight">{titreFin(etatBar)}</h1>
       <p className="mt-3 max-w-sm text-xl text-white/75">
         {promoteur ? texteRenouveler(numero) : `Dis au promoteur du bar de contacter le ${numero} pour renouveler l’accès.`}
       </p>

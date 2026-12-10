@@ -9,9 +9,9 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url')
 ;(async () => {
   const b = await chromium.launch()
   const erreurs = []
-  const ouvrir = async (statut, { essaiFin = null, staff = false, viewport = { width: 414, height: 896 } } = {}) => {
+  const ouvrir = async (statut, { essaiFin = null, abonnementFin = null, staff = false, viewport = { width: 414, height: 896 } } = {}) => {
     const ctx = await b.newContext({ viewport, deviceScaleFactor: 1 })
-    const sim = { statut, essaiFin, panne: false, coupure: false, appels: [] }
+    const sim = { statut, essaiFin, abonnementFin, panne: false, coupure: false, appels: [] }
     const exp = Math.floor(Date.now() / 1000) + 3600
     const session = { access_token: `${b64({ alg: 'HS256' })}.${b64({ sub: 'u1', exp, role: 'authenticated' })}.sig`, token_type: 'bearer', expires_in: 3600, expires_at: exp, refresh_token: 'r', user: { id: 'u1', aud: 'authenticated', role: 'authenticated', email: 'promoteur@x.test', app_metadata: {}, user_metadata: { prenom: 'Awa' }, created_at: new Date().toISOString() } }
     await ctx.addInitScript(([s]) => { try { localStorage.setItem('barpoint-compte', JSON.stringify(s)); localStorage.setItem('barpoint-nuage', JSON.stringify({ etablissementId: 'bar1', nom: 'Le Palmier' })) } catch { /* rien */ } }, [session])
@@ -23,7 +23,7 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url')
       const unique = /vnd\.pgrst\.object/.test(req.headers().accept || '')
       if (/rpc\/est_fondateur/.test(u)) return json(false)
       if (/\/rest\/v1\/etablissement\?/.test(u)) {
-        if (/select=statut/.test(decodeURIComponent(u))) { sim.appels.push('statut'); return sim.panne ? json({ message: 'boom' }, 500) : json({ statut: sim.statut, essai_fin: sim.essaiFin }) }
+        if (/select=statut/.test(decodeURIComponent(u))) { sim.appels.push('statut'); return sim.panne ? json({ message: 'boom' }, 500) : json({ statut: sim.statut, essai_fin: sim.essaiFin, abonnement_fin: sim.abonnementFin ?? null }) }
         return json(unique ? { id: 'bar1', nom: 'Le Palmier', type: 'Bar' } : [{ id: 'bar1', nom: 'Le Palmier', type: 'Bar' }])
       }
       if (/\/rest\/v1\/etat_soiree/.test(u)) return json(unique ? { cloture: false } : [{ cloture: false }])
@@ -127,6 +127,43 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url')
     const st = await ouvrir('essai', { essaiFin: dans(2 * J), staff: true })
     T('P16 Le rappel n’est que pour le promoteur : un caissier ne le voit pas', await st.p.getByTestId('rappel-essai').count() === 0)
     await st.ctx.close()
+  }
+  // ---------- L'abonnement payé (1, 3, 6, 12 mois) ----------
+  {
+    const { ctx, p } = await ouvrir('actif', { abonnementFin: dans(-3600000) })
+    const m = mur(p)
+    T('Q1 Abonnement fini : le même écran plein, avec « Ton abonnement est terminé » et le numéro', await m.count() === 1 && /Ton abonnement est terminé/.test(await m.innerText()) && !/période gratuite/.test(await m.innerText()) && /\+229 01 96 15 99 94/.test(await m.innerText()), (await m.innerText().catch(() => '')).replace(/\n+/g, ' | ').slice(0, 160))
+    await p.screenshot({ path: process.env.CAPTURE_MUR_ABO || 'mur-abonnement.png' })
+    await ctx.close()
+    const st = await ouvrir('actif', { abonnementFin: dans(-3600000), staff: true })
+    T('Q2 Un caissier voit « Dis au promoteur… » pour un abonnement fini', /Dis au promoteur du bar de contacter/.test(await mur(st.p).innerText().catch(() => '')))
+    await st.ctx.close()
+  }
+  {
+    const o = await ouvrir('actif', { abonnementFin: dans(6.5 * J) }); const p = o.p
+    const rap = p.getByTestId('rappel-essai')
+    T('Q3 Abonnement qui finit dans 7 jours : « Ton abonnement finit dans 7 jours »', await rap.count() === 1 && /Ton abonnement finit dans 7 jours\./.test(await p.getByRole('dialog').innerText()) && !/gratuite/.test(await p.getByRole('dialog').innerText()))
+    await p.getByRole('button', { name: 'Plus tard' }).click()
+    o.sim.abonnementFin = dans(2.5 * J); await p.reload(); await p.waitForTimeout(2500)
+    T('Q4 À 3 jours : le 2e message, une seule fois', await rap.count() === 1 && /Ton abonnement finit dans 3 jours\./.test(await p.getByRole('dialog').innerText()))
+    await p.keyboard.press('Escape'); await p.reload(); await p.waitForTimeout(2500)
+    T('Q5 Il ne revient pas', await rap.count() === 0)
+    await o.ctx.close()
+    // renouvelé : la fin avance, donc c'est une nouvelle période : ses propres messages reviennent (7 jours, puis 3 jours avant LA NOUVELLE fin)
+    const r = await ouvrir('actif', { abonnementFin: dans(2.5 * J) })
+    await r.p.keyboard.press('Escape'); await r.p.reload(); await r.p.waitForTimeout(2500)
+    T('Q6a À 3 jours de la fin, le message est montré une fois, et ne revient pas', await r.p.getByTestId('rappel-essai').count() === 0)
+    r.sim.abonnementFin = dans(90 * J); await r.p.reload(); await r.p.waitForTimeout(2500)
+    T('Q6b Renouvelé de 3 mois : plus de message', await r.p.getByTestId('rappel-essai').count() === 0)
+    r.sim.abonnementFin = dans(6.5 * J) // la fin renouvelée (plus tard que l'ancienne), quand elle approche à son tour
+    await r.p.reload(); await r.p.waitForTimeout(2500)
+    T('Q6c Quand la nouvelle fin approche, les messages reviennent (« dans 7 jours »)', await r.p.getByTestId('rappel-essai').count() === 1 && /dans 7 jours\./.test(await r.p.getByRole('dialog').innerText()), (await r.p.locator('body').innerText()).slice(0, 80))
+    await r.ctx.close()
+  }
+  {
+    const a = await ouvrir('actif', { abonnementFin: dans(40 * J) }), b2 = await ouvrir('actif', { abonnementFin: null }), c = await ouvrir('suspendu', { abonnementFin: dans(-J) })
+    T('Q7 Abonnement à 40 jours, ou sans date de fin : ni écran ni message ; suspendu : le bandeau, pas l’écran de fin', await mur(a.p).count() === 0 && await a.p.getByTestId('rappel-essai').count() === 0 && await mur(b2.p).count() === 0 && await b2.p.getByTestId('rappel-essai').count() === 0 && await mur(c.p).count() === 0 && await c.p.getByTestId('bar-suspendu').count() === 1)
+    await a.ctx.close(); await b2.ctx.close(); await c.ctx.close()
   }
   { // grand écran : l'écran de fin de période recouvre aussi le menu de gauche
     const { ctx, p } = await ouvrir('essai', { essaiFin: dans(-3600000), viewport: { width: 1100, height: 800 } })

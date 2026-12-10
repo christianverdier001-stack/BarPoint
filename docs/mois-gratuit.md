@@ -21,7 +21,7 @@ La lecture reste possible, pour que l'écran puisse s'afficher.
 
 Dans la console fondateur, sur le bar :
 - « Prolonger l'essai » ajoute des jours.
-- Passer le statut à `actif` supprime toute date limite.
+- Pour un client qui paie : section « Abonnement payé » (voir plus bas).
 
 ## Bars existants
 
@@ -31,6 +31,32 @@ La migration `20261225000100_essai_bars_existants.sql` passe les bars « actif �
 
 - Les fenêtres sont dans l'application seulement, pas de notification sur un téléphone fermé.
 - Hors ligne, le mur utilise l'heure du téléphone et la date mise en cache. La base reste l'autorité pour les écritures. Seule faille : un téléphone dont l'heure est reculée voit l'application, mais ses gestes seront refusés à la synchronisation.
+
+## Abonnement payé : 1, 3, 6 ou 12 mois
+
+### Comment activer un bar qui a payé
+
+Console fondateur, ouvrir le bar, section « Abonnement payé » : un des boutons **1 mois, 3 mois, 6 mois, 12 mois**. Une fenêtre montre la date de fin et demande une note (montant, mode de paiement : elle va dans le journal). On confirme, c'est fait. Ne passe pas le bar à « Actif » à la main : ce statut seul veut dire « accès sans fin » et il ne serait jamais relancé.
+
+- Le bar passe « actif » avec une **date de fin d'abonnement**.
+- Les mois commencent à la **fin de l'accès en cours** s'il n'est pas fini : un bar qui paie à 5 jours de la fin de son essai ne perd pas ces 5 jours. Si l'accès est déjà fini (ou le bar suspendu), les mois commencent maintenant.
+- **Renouveler** : même geste, avant ou après la fin. Avant la fin, les mois s'ajoutent à la fin de l'abonnement en cours.
+- **Offrir sans fin** : « actif » sans date. Pour un bar que tu offres : il ne sera jamais relancé. Tous les bars « actif » qui existaient avant restent comme ça.
+
+### Ce que voit le client
+
+Comme pour la période gratuite : une fenêtre 7 jours puis 3 jours avant la fin (« Ton abonnement finit dans 7 jours. Pour renouveler ton accès, contacte le … »), puis, après la fin, l'écran plein « Ton abonnement est terminé » avec le numéro. Quand tu renouvelles, la fin avance : les messages de la nouvelle fin reviennent à leur tour (7 jours puis 3 jours avant elle).
+
+### Ce que voit la console
+
+Pastilles « Abonnement bientôt fini » (7 jours ou moins) et « Abonnement terminé » sur la ligne du bar, et la fin d'abonnement dans la fiche et l'export CSV.
+
+### Détails
+
+- La base refuse les gestes d'un abonnement terminé (`abonnement_termine`, 55000), comme pour l'essai : ils restent dans le téléphone et partent au renouvellement.
+- « Réactiver » un bar suspendu le remet comme il était : « actif » s'il avait un abonnement, « en essai » s'il était en période gratuite (avant, il devenait « actif » sans fin).
+- Chaque activation est dans le journal de la plateforme : durée, date de fin, note.
+- Migration `20261227000000_abonnement.sql`. Tests : `tests/base-admin.mjs` AD46 à AD57, `tests/tests.mjs` AA1 à AA7, `tests/ui-admin.js` G1 à G8, `tests/ui-bar-suspendu.js` Q1 à Q7.
 
 ## Un seul mois gratuit par personne (anti-doublons)
 

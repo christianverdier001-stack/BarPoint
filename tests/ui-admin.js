@@ -55,6 +55,7 @@ function baseSimulee({ fondateur }) {
             etat.bars.splice(etat.bars.indexOf(b), 1)
           }
           if (nom === 'admin_changer_plan' && b) b.plan = corps.p_plan
+          if (nom === 'admin_activer_abonnement' && b) { b.statut = 'actif'; b.abonnement_fin = corps.p_mois ? dans(30 * corps.p_mois) : null; etat.journal.unshift({ le: new Date().toISOString(), action: 'abonnement', nom_bar: b.nom, detail: `+${corps.p_mois} mois : ${corps.p_note}` }) }
           if (nom === 'admin_prolonger_essai' && b) b.essai_fin = new Date(Math.max(Date.now(), new Date(b.essai_fin || 0).getTime()) + corps.p_jours * J).toISOString()
           return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*' } })
         }
@@ -122,7 +123,7 @@ function baseSimulee({ fondateur }) {
   T('A13 La liste se met à jour : « Suspendu », l’interrupteur propose « Réactiver »', /Suspendu/.test(await p.locator('[data-bar="Le Palmier"]').innerText()) && await p.getByRole('switch', { name: 'Réactiver Le Palmier' }).count() === 1)
   await p.getByRole('switch', { name: 'Réactiver Le Palmier' }).click()
   await p.getByRole('dialog').getByRole('button', { name: 'Réactiver' }).click(); await p.waitForTimeout(500)
-  T('A14 Réactiver remet le bar « Actif »', /Actif/.test(await p.locator('[data-bar="Le Palmier"]').innerText()) && F.base.etat.bars[1].statut === 'actif')
+  T('A14 Réactiver remet le bar comme il était : « En essai » pour Le Palmier (sa période gratuite n’est pas finie), pas un accès sans fin', /En essai/.test(await p.locator('[data-bar="Le Palmier"]').innerText()) && F.base.etat.bars[1].statut === 'essai')
   T('A15 Un bar résilié ne se bascule pas d’un clic (interrupteur bloqué)', await p.getByRole('switch', { name: /Vieux Port/ }).isDisabled())
 
   // fiche d'un bar : plan, essai
@@ -267,6 +268,37 @@ function baseSimulee({ fondateur }) {
     T('E5 Téléphone : la barre flottante avec ses compteurs (Suspendre 2 …) tient dans l’écran', largeurBarre.dedans <= 0 && largeurBarre.dehors <= 0, JSON.stringify(largeurBarre))
     await t.screenshot({ path: (process.env.CAPTURE_TEL || 'admin-telephone.png').replace('.png', '-selection.png') })
     await M.ctx.close()
+  }
+
+  // ---------- Abonnement payé : 1, 3, 6, 12 mois ----------
+  {
+    const G = await nouvelle(true); const g = G.p
+    G.base.etat.bars[2].abonnement_fin = dans(4) // Étoile du Nord : abonné, finit dans 4 jours
+    await seConnecter(g)
+    await g.getByRole('heading', { name: 'Administration' }).waitFor({ timeout: 8000 }).catch(() => {})
+    T('G1 Un abonné qui finit dans 4 jours porte « Abonnement bientôt fini »', /Abonnement bientôt fini/.test(await g.locator('[data-bar="Étoile du Nord"]').innerText()))
+    await g.getByRole('button', { name: 'Ouvrir Le Palmier' }).click()
+    const f = g.getByRole('dialog', { name: 'Le Palmier' })
+    T('G2 La fiche propose 1, 3, 6 et 12 mois, et « Offrir sans fin »', (await Promise.all(['1 mois', '3 mois', '6 mois', '12 mois', 'Offrir sans fin'].map((n) => f.getByRole('button', { name: n, exact: true }).count()))).every((n) => n === 1))
+    G.base.etat.appels.length = 0
+    await f.getByRole('button', { name: '3 mois', exact: true }).click()
+    const conf = g.getByRole('dialog', { name: /Activer 3 mois pour « Le Palmier »/ })
+    const tc = await conf.innerText()
+    T('G3 Avant d’activer : la date de fin est montrée, et on dit que les jours d’essai restants ne sont pas perdus', /jusqu’au/.test(tc) && /ne sont pas perdus/.test(tc) && /7 jours puis 3 jours/.test(tc), tc.replace(/\n+/g, ' | ').slice(0, 200))
+    T('G4 Rien n’est envoyé avant la confirmation', G.base.etat.appels.filter((a) => a.nom === 'admin_activer_abonnement').length === 0)
+    await conf.getByRole('button', { name: 'Annuler' }).click()
+    T('G5 Annuler ne change rien', G.base.etat.appels.filter((a) => a.nom === 'admin_activer_abonnement').length === 0 && G.base.etat.bars[1].statut === 'essai')
+    await f.getByRole('button', { name: '3 mois', exact: true }).click()
+    await g.locator('#adm-note').fill('15 000 FCFA, MoMo')
+    await g.getByRole('dialog', { name: /Activer 3 mois/ }).getByRole('button', { name: 'Activer' }).click(); await g.waitForTimeout(600)
+    const act = G.base.etat.appels.find((a) => a.nom === 'admin_activer_abonnement')
+    T('G6 La confirmation envoie le bar, 3 mois et la note', !!act && act.corps.p_bar === 'b2' && act.corps.p_mois === 3 && act.corps.p_note === '15 000 FCFA, MoMo', JSON.stringify(act?.corps))
+    T('G7 La liste se met à jour : le bar est « Actif », la fiche montre « Abonnement jusqu’au … »', /Actif/.test(await g.locator('[data-bar="Le Palmier"]').innerText()) && /Abonnement/.test(await f.innerText()) && /jusqu’au/.test(await f.innerText()))
+    await f.getByRole('button', { name: 'Offrir sans fin' }).click()
+    await g.getByRole('dialog', { name: /Offrir l’accès/ }).getByRole('button', { name: 'Offrir' }).click(); await g.waitForTimeout(600)
+    T('G8 « Offrir sans fin » envoie 0 mois ; la fiche dit « sans date de fin »', G.base.etat.appels.some((a) => a.nom === 'admin_activer_abonnement' && a.corps.p_mois === 0) && /sans date de fin/.test(await f.innerText()))
+    await g.screenshot({ path: (process.env.CAPTURE || 'admin-console.png').replace('.png', '-abonnement.png') })
+    await G.ctx.close()
   }
 
   // ---------- Les doublons : un seul mois gratuit par personne ----------

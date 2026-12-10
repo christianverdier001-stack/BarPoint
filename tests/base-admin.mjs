@@ -67,7 +67,7 @@ let lignes
   const b = lignes.find((x) => x.id === bar)
   T('AD9', 'La liste montre tous les bars, avec comptes, invitations en attente, dernière activité et gestes des 7 jours', '2 bars ; comptes 2 ; 1 invitation ; 2 gestes', `${miens.length} bars ; ${b?.nb_comptes} comptes ; ${b?.nb_invitations} invit ; ${b?.gestes_7j} gestes`, miens.length === 2 && lignes.length >= 2 && b.nb_comptes === 2 && b.nb_invitations === 1 && b.gestes_7j === 2 && !!b.derniere_activite)
   const cols = Object.keys(b || {}).sort().join(',')
-  const attendues = 'cree_le,derniere_activite,essai_fin,gestes_7j,id,nb_comptes,nb_invitations,nom,plan,promoteur_email,statut,statut_le,type'
+  const attendues = 'abonnement_fin,cree_le,derniere_activite,essai_fin,gestes_7j,id,nb_comptes,nb_invitations,nom,plan,promoteur_email,statut,statut_le,type'
   T('AD10', 'Aucune colonne ne porte d’argent : ni ventes, ni caisse, ni journal (la caisse à 98 765 n’apparaît nulle part)', attendues, cols, cols === attendues && !JSON.stringify(lignes).includes('98765'))
   const iv = await rpc(F, 'admin_invitations')
   iv.rows = (iv.rows || []).filter((x) => x.bar_id === bar)
@@ -254,6 +254,76 @@ let lignes
   const jours = Math.round((new Date(l1.essai_fin) - new Date(l1.cree_le)) / 86400000)
   T('AD44', 'Un ancien bar « actif » sans date passe en essai : fin = création + 30 jours (donc dans 20 jours s’il a 10 jours)', 'essai, +30 j depuis la création', `${l1.statut}, +${jours} j`, l1.statut === 'essai' && jours === 30 && new Date(l1.essai_fin) > new Date())
   T('AD45', 'La migration ne touche pas un bar dont le statut a été décidé à la main, un bar suspendu, ni un bar qui a déjà une date', 'actif ; suspendu ; actif', `${l2.statut} ; ${l3.statut} ; ${l4.statut}`, l2.statut === 'actif' && l2.essai_fin === null && l3.statut === 'suspendu' && l4.statut === 'actif')
+}
+
+// ---------- Abonnement payé : 1, 3, 6 ou 12 mois, renouvelable ----------
+{
+  const PA = await creerUtilisateur('promoteurAbo'), CA = await creerUtilisateur('caissierAbo'), XA = await creerUtilisateur('etrangerAbo')
+  const b = await creerBar(PA, 'Bar abonné'); await ajouterMembre(CA, b, 'utilisateur')
+  const geste = (uid, montant = 1000) => envoyer(uid, b, 'CAISSE_FOND', { montant })
+  const ligne = async () => (await admin('select statut, essai_fin, abonnement_fin from public.etablissement where id = $1', [b])).rows[0]
+  const mois = (d, n) => { const x = new Date(d); x.setMonth(x.getMonth() + n); return x }
+  const proche = (a, bb, tolMs = 5000) => Math.abs(new Date(a) - new Date(bb)) < tolMs
+  const act = (m, note = '') => rpc(F, 'admin_activer_abonnement', `'${b}', ${m}, '${note}'`)
+
+  // pendant l'essai (5 jours restants) : les mois commencent à la fin de l'essai
+  const finEssai = new Date(Date.now() + 5 * 86400000)
+  await admin("update public.etablissement set statut = 'essai', essai_fin = $2 where id = $1", [b, finEssai.toISOString()])
+  const r1 = await act(3, 'MoMo 15000')
+  const l1 = await ligne()
+  T('AD46', 'Payer 3 mois pendant l’essai : le bar passe « actif » et l’abonnement va jusqu’à la fin de l’essai + 3 mois (aucun jour perdu)', `actif, ${mois(finEssai, 3).toISOString()}`, `${l1.statut}, ${l1.abonnement_fin?.toISOString()}`, !r1.error && l1.statut === 'actif' && proche(l1.abonnement_fin, mois(finEssai, 3)))
+
+  // renouveler pendant que l'abonnement court : les mois s'ajoutent à la fin
+  await act(1)
+  const l2 = await ligne()
+  T('AD47', 'Renouveler avant la fin : le mois s’ajoute à la fin de l’abonnement (4 mois au total depuis la fin de l’essai)', mois(finEssai, 4).toISOString(), l2.abonnement_fin?.toISOString(), proche(l2.abonnement_fin, mois(finEssai, 4)))
+
+  // 12 mois, 6 mois : les durées permises ; le reste est refusé
+  await admin("update public.etablissement set abonnement_fin = now() - interval '2 days' where id = $1", [b])
+  await act(6); const l3 = await ligne()
+  T('AD48', 'Abonnement déjà fini : les mois comptent à partir de maintenant (pas de la vieille date)', mois(new Date(), 6).toISOString(), l3.abonnement_fin?.toISOString(), proche(l3.abonnement_fin, mois(new Date(), 6), 60000))
+  const refus = []
+  for (const m of [2, 5, 13, -1, 24]) { const r = await act(m); if (r.error?.message !== 'duree_invalide') refus.push(`${m}:${code(r)}`) }
+  const nul = await rpc(F, 'admin_activer_abonnement', `'${b}', null, ''`)
+  T('AD49', 'Seules les durées 1, 3, 6, 12 (et 0 = offert) sont acceptées', 'toutes les autres refusées', refus.join(' | ') + (nul.error?.message === 'duree_invalide' ? '' : ' | null accepté') || 'refusées', refus.length === 0 && nul.error?.message === 'duree_invalide')
+
+  // la fin d'abonnement bloque, comme la fin d'essai
+  await admin("update public.etablissement set abonnement_fin = now() + interval '3 days' where id = $1", [b])
+  const ok1 = await geste(PA)
+  await admin("update public.etablissement set abonnement_fin = now() - interval '1 minute' where id = $1", [b])
+  const p = await geste(PA), c = await geste(CA), e = await geste(XA)
+  T('AD50', 'Abonnement en cours : les gestes passent ; abonnement terminé : le promoteur ET le caissier sont refusés (« abonnement_termine », 55000)', 'accepté ; refusé ×2', `${code(ok1)} ; ${code(p)} | ${code(c)}`,
+    !ok1.error && p.error?.message === 'abonnement_termine' && p.error.code === '55000' && c.error?.message === 'abonnement_termine')
+  T('AD51', 'Un étranger n’apprend pas la raison (refus habituel)', 'pas « abonnement_termine »', code(e), !!e.error && e.error.message !== 'abonnement_termine')
+  const lect = await req(PA, 'select statut, abonnement_fin from public.etablissement where id = $1', [b])
+  T('AD52', 'Le bar peut toujours LIRE sa date de fin (l’écran en a besoin)', '1 ligne', lect.error ? code(lect) : String(lect.rows.length), !lect.error && lect.rows.length === 1)
+
+  // renouveler débloque tout de suite
+  await act(1, 'renouvelé')
+  const apres = await geste(PA, 7000)
+  T('AD53', 'Après le renouvellement, le bar enregistre de nouveau (et les gestes en attente dans le téléphone peuvent partir)', 'accepté', code(apres), !apres.error)
+
+  // sans date : jamais d'expiration ; 0 = offert
+  await act(0, 'ami du fondateur')
+  const l4 = await ligne(); const sansFin = await geste(PA, 8000)
+  T('AD54', '0 = accès offert : « actif » sans date de fin, n’expire jamais', 'actif, null, accepté', `${l4.statut}, ${l4.abonnement_fin}, ${code(sansFin)}`, l4.statut === 'actif' && l4.abonnement_fin === null && !sansFin.error)
+  await admin("update public.etablissement set statut = 'actif', abonnement_fin = null where id = $1", [b])
+  const ancien = await geste(PA, 9000)
+  T('AD55', 'Un bar « actif » qui existait avant (sans date) n’est pas touché', 'accepté', code(ancien), !ancien.error)
+
+  // un bar suspendu qu'on active est remis en service ; la décision est dans le journal
+  await rpc(F, 'admin_changer_statut', `'${b}', 'suspendu', 'x'`)
+  await act(1, 'a payé après relance')
+  const l5 = await ligne()
+  const j = (await admin("select detail from public.journal_plateforme where etablissement_id = $1 and action = 'abonnement' order by id", [b])).rows.map((x) => x.detail)
+  T('AD56', 'Activer un bar suspendu le remet « actif » ; chaque activation est dans le journal avec sa note et sa date de fin', 'actif ; journal avec « +1 mois » et la note', `${l5.statut} ; ${j[j.length - 1]}`, l5.statut === 'actif' && /^\+1 mois, jusqu'au \d\d\/\d\d\/\d{4} : a payé après relance$/.test(j[j.length - 1]) && j.length === 6)
+
+  // droits
+  const non = []
+  for (const uid of [PA, CA, XA]) { const r = await rpc(uid, 'admin_activer_abonnement', `'${b}', 1, ''`); if (r.error?.message !== 'pas_fondateur') non.push(code(r)) }
+  const anon = await req(null, `select public.admin_activer_abonnement('${b}', 1, '')`)
+  const inconnu = await rpc(F, 'admin_activer_abonnement', `'${randomUUID()}', 1, ''`)
+  T('AD57', 'Seul le fondateur active un abonnement ; un bar inconnu est refusé', 'promoteur, caissier, inconnu, anonyme refusés ; bar_inconnu', `${non.join(' | ') || 'refusés'} ; ${anon.error ? 'anon refusé' : 'anon accepté'} ; ${code(inconnu)}`, non.length === 0 && !!anon.error && inconnu.error?.message === 'bar_inconnu')
 }
 
 const ok = bilan('base-admin'); await pool.end(); process.exit(ok ? 0 : 1)

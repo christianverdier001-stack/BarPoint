@@ -2,10 +2,10 @@
 // Elle voit des compteurs par bar (jamais les ventes ni la caisse d'un promoteur) et peut suspendre, réactiver, changer le plan, prolonger un essai.
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Bouton, Carte, Logo } from '../components/ui.jsx'
-import { NOM_DOUBLON, NOM_PLAN, NOM_RAISON, NOM_STATUT, PLANS, STATUTS, TRIS, bonsEnCsv, compteurs, doublonsDe, filtrerBars, joursDEssai, peutCocher, peutSupprimer, peutSuspendre, raisonsDeSurveillance } from '../domaine/plateforme.js'
+import { NOM_DOUBLON, NOM_PLAN, NOM_RAISON, NOM_STATUT, PLANS, STATUTS, TRIS, bonsEnCsv, DUREES_ABONNEMENT, compteurs, doublonsDe, filtrerBars, finAbonnementPrevue, joursAbonnement, joursDEssai, peutCocher, peutSupprimer, peutSuspendre, raisonsDeSurveillance, statutDeReactivation } from '../domaine/plateforme.js'
 import { proposerFichier } from '../fichier.js'
 import { marquerSortie } from '../deconnexion.js'
-import { changerPlan, changerStatut, chargerTout, deconnecter, prolongerEssai, supprimerBar } from './donnees.js'
+import { activerAbonnement, changerPlan, changerStatut, chargerTout, deconnecter, prolongerEssai, supprimerBar } from './donnees.js'
 
 const jour = (x) => (x ? new Date(x).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }) : '')
 const heure = (x) => (x ? new Date(x).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '')
@@ -72,7 +72,7 @@ function Confirmation({ bar, vers, onFermer, onValider, occupe }) {
   return (
     <Fenetre titre={titre} onFermer={onFermer}>
       <p className="mb-3 text-lg text-white/70">{texte}</p>
-      {vers !== 'actif' && (
+      {vers !== 'actif' && vers !== 'essai' && (
         <>
           <label htmlFor="adm-motif" className="mb-1 block text-lg font-semibold text-white/70">Motif (gardé dans le journal)</label>
           <input id="adm-motif" value={motif} maxLength={120} onChange={(e) => setMotif(e.target.value)} placeholder="Ex : abonnement non payé"
@@ -81,9 +81,32 @@ function Confirmation({ bar, vers, onFermer, onValider, occupe }) {
       )}
       <div className="flex gap-2">
         <Bouton variante="neutre" onClick={onFermer} disabled={occupe}>Annuler</Bouton>
-        <Bouton variante={vers === 'actif' ? 'argent' : 'alerte'} disabled={occupe} onClick={() => onValider(vers, motif)}>
+        <Bouton variante={vers === 'actif' || vers === 'essai' ? 'argent' : 'alerte'} disabled={occupe} onClick={() => onValider(vers, motif)}>
           {occupe ? '…' : vers === 'suspendu' ? 'Suspendre' : vers === 'resilie' ? 'Résilier' : 'Réactiver'}
         </Bouton>
+      </div>
+    </Fenetre>
+  )
+}
+
+// Activer ou renouveler un abonnement payé (1, 3, 6 ou 12 mois), ou offrir l'accès sans fin (0). La note (montant, mode de paiement) va dans le journal.
+function ConfirmationAbonnement({ bar, mois, maintenant, onFermer, onValider, occupe }) {
+  const [note, setNote] = useState('')
+  const fin = finAbonnementPrevue(bar, mois, maintenant)
+  const titre = mois === 0 ? `Offrir l’accès à « ${bar.nom} » sans fin ?` : `Activer ${mois} mois pour « ${bar.nom} » ?`
+  return (
+    <Fenetre titre={titre} onFermer={onFermer}>
+      <p className="mb-3 text-lg text-white/70">
+        {mois === 0
+          ? 'Le bar passe « actif », sans date de fin : il ne sera plus jamais relancé. À réserver aux bars que tu offres.'
+          : <>Le bar passe « actif ». L’abonnement ira jusqu’au <strong className="text-white">{jour(fin)}</strong>{bar.statut === 'essai' && fin && new Date(bar.essai_fin) > new Date(maintenant) ? ' (les jours d’essai qui restent ne sont pas perdus)' : ''}. Il sera prévenu 7 jours puis 3 jours avant la fin.</>}
+      </p>
+      <label htmlFor="adm-note" className="mb-1 block text-lg font-semibold text-white/70">Note (gardée dans le journal)</label>
+      <input id="adm-note" value={note} maxLength={120} onChange={(e) => setNote(e.target.value)} placeholder="Ex : 15 000 FCFA, MoMo"
+        className="mb-4 h-11 w-full rounded-2xl border-2 border-white/15 bg-white/5 px-4 text-xl font-bold text-white placeholder:text-white/35" />
+      <div className="flex gap-2">
+        <Bouton variante="neutre" onClick={onFermer} disabled={occupe}>Annuler</Bouton>
+        <Bouton variante="argent" disabled={occupe} onClick={() => onValider(mois, note)}>{occupe ? '…' : mois === 0 ? 'Offrir' : 'Activer'}</Bouton>
       </div>
     </Fenetre>
   )
@@ -133,6 +156,8 @@ function ConfirmationSuppression({ bars, onFermer, onValider, occupe }) {
 function Detail({ bar, maintenant, onFermer, agir, occupe, onStatut }) {
   const raisons = raisonsDeSurveillance(bar, maintenant)
   const j = joursDEssai(bar, maintenant)
+  const ja = joursAbonnement(bar, maintenant)
+  const [mois, setMois] = useState(null)
   const ligne = (a, b) => <div className="flex justify-between gap-3 border-b border-white/8 py-2 text-lg"><span className="text-white/55">{a}</span><span className="text-right font-semibold">{b}</span></div>
   return (
     <Fenetre titre={bar.nom} onFermer={onFermer}>
@@ -150,8 +175,19 @@ function Detail({ bar, maintenant, onFermer, agir, occupe, onStatut }) {
         {ligne('Invitations en attente', bar.nb_invitations)}
         {ligne('Dernière activité', ilYa(bar.derniere_activite, maintenant))}
         {ligne('Gestes sur 7 jours', bar.gestes_7j)}
-        {bar.essai_fin && ligne('Fin d’essai', `${jour(bar.essai_fin)}${j !== null ? (j >= 0 ? ` (${j} j)` : ` (dépassé de ${-j} j)`) : ''}`)}
+        {bar.essai_fin && bar.statut !== 'actif' && ligne('Fin d’essai', `${jour(bar.essai_fin)}${j !== null ? (j >= 0 ? ` (${j} j)` : ` (dépassé de ${-j} j)`) : ''}`)}
+        {bar.statut === 'actif' && ligne('Abonnement', bar.abonnement_fin ? `jusqu’au ${jour(bar.abonnement_fin)}${ja >= 0 ? ` (${ja} j)` : ` (fini depuis ${-ja} j)`}` : 'sans date de fin')}
       </div>
+      <h3 className="mb-2 text-lg font-bold text-white/70">Abonnement payé</h3>
+      <div className="mb-1 flex flex-wrap gap-2">
+        {DUREES_ABONNEMENT.map((n) => (
+          <button key={n} type="button" disabled={occupe} onClick={() => setMois(n)} className="min-h-10 rounded-xl btn-braise px-3 text-lg font-semibold">{n} mois</button>
+        ))}
+        <button type="button" disabled={occupe} onClick={() => setMois(0)} className="min-h-10 rounded-xl bg-white/8 px-3 text-lg font-semibold text-white/70">Offrir sans fin</button>
+      </div>
+      <p className="mb-4 text-base text-white/45">Le bar passe « actif ». Les mois commencent à la fin de son accès en cours, s’il n’est pas fini.</p>
+      {mois !== null && <ConfirmationAbonnement bar={bar} mois={mois} maintenant={maintenant} occupe={occupe} onFermer={() => setMois(null)}
+        onValider={async (m, note) => { await agir(() => activerAbonnement(bar.id, m, note), m === 0 ? 'Accès offert, sans fin.' : `Abonnement de ${m} mois activé.`); setMois(null) }} />}
       <h3 className="mb-2 text-lg font-bold text-white/70">Plan</h3>
       <div className="mb-4"><Choix options={PLANS.map((p) => [p, NOM_PLAN[p]])} valeur={bar.plan} desactive={occupe} onChoisir={(p) => p !== bar.plan && agir(() => changerPlan(bar.id, p), `Plan « ${NOM_PLAN[p]} » enregistré.`)} /></div>
       <h3 className="mb-2 text-lg font-bold text-white/70">Statut</h3>
@@ -200,7 +236,7 @@ export default function Administration() {
   }
   const valider = async (vers, motif) => {
     const { bar } = decision
-    await agir(() => changerStatut(bar.id, vers, motif), vers === 'suspendu' ? `« ${bar.nom} » est suspendu.` : vers === 'resilie' ? `« ${bar.nom} » est résilié.` : `« ${bar.nom} » est de nouveau actif.`)
+    await agir(() => changerStatut(bar.id, vers, motif), vers === 'suspendu' ? `« ${bar.nom} » est suspendu.` : vers === 'resilie' ? `« ${bar.nom} » est résilié.` : `« ${bar.nom} » est de nouveau ${vers === 'essai' ? 'en essai' : 'actif'}.`)
     setDecision(null)
   }
   // On ne touche que ce qui est affiché ET coché : un filtre qui cache un bar le sort de la sélection
@@ -230,7 +266,7 @@ export default function Administration() {
     if (faits) { setSelection(null); setInfo(faits === 1 ? 'Un bar supprimé.' : `${faits} bars supprimés.`) }
     if (echec) setErreur(`${echec}${faits ? ` (${faits} déjà supprimé${faits > 1 ? 's' : ''}).` : ''}`)
   }
-  const basculer = (b) => setDecision({ bar: b, vers: b.statut === 'suspendu' ? 'actif' : 'suspendu' })
+  const basculer = (b) => setDecision({ bar: b, vers: b.statut === 'suspendu' ? statutDeReactivation(b) : 'suspendu' })
   const sortir = async () => { marquerSortie(); await deconnecter() }
   const exporter = () => proposerFichier(`barpoint-bars-${new Date().toISOString().slice(0, 10)}.csv`, bonsEnCsv(liste), 'text/csv;charset=utf-8').catch(() => setErreur('Le fichier n’a pas pu être créé.'))
 

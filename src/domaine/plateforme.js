@@ -6,7 +6,7 @@ export const STATUTS = ['essai', 'actif', 'suspendu', 'resilie']
 export const PLANS = ['essentiel', 'premium']
 export const NOM_STATUT = { essai: 'En essai', actif: 'Actif', suspendu: 'Suspendu', resilie: 'Résilié' }
 export const NOM_PLAN = { essentiel: 'Essentiel', premium: 'Premium' }
-export const NOM_RAISON = { essai_fini: 'Essai terminé', essai_bientot: 'Essai bientôt fini', inactif: 'Aucune activité' }
+export const NOM_RAISON = { essai_fini: 'Essai terminé', essai_bientot: 'Essai bientôt fini', abonnement_fini: 'Abonnement terminé', abonnement_bientot: 'Abonnement bientôt fini', inactif: 'Aucune activité' }
 
 // Les ressemblances avec d'autres bars (calculées par la base, jamais d'e-mail ni d'adresse). Les deux premières sont fortes, les deux autres sont des indices.
 export const NOM_DOUBLON = { email: 'Même e-mail', appareil: 'Même téléphone', reseau: 'Même réseau', nom: 'Même nom' }
@@ -20,6 +20,8 @@ const t = (x) => (x ? new Date(x).getTime() : NaN)
 // Pourquoi ce bar mérite un coup d'œil. Rien pour un bar suspendu ou résilié : c'est déjà une décision prise.
 //   essai_fini     la fin d'essai est passée et le bar n'est pas devenu client
 //   essai_bientot  la fin d'essai tombe dans les 3 jours (le moment d'appeler)
+//   abonnement_fini     l'abonnement payé est fini (c'est le moment de relancer pour le renouveler)
+//   abonnement_bientot  l'abonnement payé finit dans les 7 jours
 //   inactif        plus rien depuis 7 jours (ou rien du tout depuis 3 jours après la création)
 export function raisonsDeSurveillance(b, maintenant = Date.now()) {
   if (b.statut === 'suspendu' || b.statut === 'resilie') return []
@@ -28,6 +30,11 @@ export function raisonsDeSurveillance(b, maintenant = Date.now()) {
   if (b.statut === 'essai' && Number.isFinite(fin)) {
     if (fin < maintenant) r.push('essai_fini')
     else if (fin - maintenant <= 3 * JOUR) r.push('essai_bientot')
+  }
+  const finAbo = t(b.abonnement_fin)
+  if (b.statut === 'actif' && Number.isFinite(finAbo)) {
+    if (finAbo < maintenant) r.push('abonnement_fini')
+    else if (finAbo - maintenant <= 7 * JOUR) r.push('abonnement_bientot')
   }
   const derniere = t(b.derniere_activite), cree = t(b.cree_le)
   const inactif = Number.isFinite(derniere) ? maintenant - derniere > 7 * JOUR : Number.isFinite(cree) && maintenant - cree > 3 * JOUR
@@ -45,6 +52,30 @@ export const peutCocher = (b) => b.statut !== 'resilie'
 
 // Jours restants d'un essai (négatif : dépassé), ou null s'il n'y a pas de fin d'essai
 export const joursDEssai = (b, maintenant = Date.now()) => (Number.isFinite(t(b.essai_fin)) ? Math.ceil((t(b.essai_fin) - maintenant) / JOUR) : null)
+
+// Jours d'abonnement restants (négatif : fini), ou null s'il n'y a pas de fin d'abonnement
+export const joursAbonnement = (b, maintenant = Date.now()) => (Number.isFinite(t(b.abonnement_fin)) ? Math.ceil((t(b.abonnement_fin) - maintenant) / JOUR) : null)
+
+// Les durées qu'on peut activer, en mois (la base n'accepte que celles-là ; 0 = accès offert, sans fin)
+export const DUREES_ABONNEMENT = [1, 3, 6, 12]
+const ajouterMois = (date, n) => {
+  const d = new Date(date), jour = d.getDate()
+  d.setDate(1); d.setMonth(d.getMonth() + n)
+  d.setDate(Math.min(jour, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate())) // 31 janvier + 1 mois = 28 février, comme la base
+  return d
+}
+// Où irait l'abonnement si on active N mois maintenant ? Les mois commencent à la fin de l'accès en cours s'il n'est pas fini (aucun jour perdu).
+// Même règle que la base (admin_activer_abonnement) : ceci sert seulement à montrer la date avant de confirmer.
+export function finAbonnementPrevue(b, mois, maintenant = Date.now()) {
+  if (!mois) return null
+  let depart = maintenant
+  if (b.statut === 'essai' && t(b.essai_fin) > depart) depart = t(b.essai_fin)
+  if (b.statut === 'actif' && t(b.abonnement_fin) > depart) depart = t(b.abonnement_fin)
+  return ajouterMois(depart, mois)
+}
+
+// Quand on réactive un bar suspendu : abonnement payé → « actif » ; sinon période gratuite connue → « essai » ; sinon « actif »
+export const statutDeReactivation = (b) => (b.abonnement_fin ? 'actif' : b.essai_fin ? 'essai' : 'actif')
 
 // Les chiffres du haut de la console
 export function compteurs(bars, maintenant = Date.now()) {
@@ -88,8 +119,8 @@ const cellule = (v) => {
   return /[";\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
 }
 export function bonsEnCsv(bars) {
-  const tete = ['Bar', 'Type', 'Statut', 'Plan', 'Créé le', 'Fin d’essai', 'Comptes', 'Invitations en attente', 'Dernière activité', 'Gestes (7 jours)', 'E-mail du promoteur']
+  const tete = ['Bar', 'Type', 'Statut', 'Plan', 'Créé le', 'Fin d’essai', 'Fin d’abonnement', 'Comptes', 'Invitations en attente', 'Dernière activité', 'Gestes (7 jours)', 'E-mail du promoteur']
   const jour = (x) => (x ? new Date(x).toISOString().slice(0, 10) : '')
-  const lignes = bars.map((b) => [b.nom, b.type, NOM_STATUT[b.statut] || b.statut, NOM_PLAN[b.plan] || b.plan, jour(b.cree_le), jour(b.essai_fin), b.nb_comptes, b.nb_invitations, jour(b.derniere_activite), b.gestes_7j, b.promoteur_email])
+  const lignes = bars.map((b) => [b.nom, b.type, NOM_STATUT[b.statut] || b.statut, NOM_PLAN[b.plan] || b.plan, jour(b.cree_le), jour(b.essai_fin), jour(b.abonnement_fin), b.nb_comptes, b.nb_invitations, jour(b.derniere_activite), b.gestes_7j, b.promoteur_email])
   return `﻿${[tete, ...lignes].map((l) => l.map(cellule).join(';')).join('\r\n')}\r\n`
 }
