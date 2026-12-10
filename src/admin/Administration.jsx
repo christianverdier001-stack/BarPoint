@@ -1,12 +1,12 @@
 // LA CONSOLE DU FONDATEUR. Une seule personne y entre : le fondateur de BarPoint (la base le vérifie à chaque demande).
-// Elle voit des compteurs par bar (jamais les ventes ni la caisse d'un promoteur) et peut suspendre, réactiver, changer le plan, prolonger un essai.
+// Elle voit des compteurs par bar (jamais les ventes ni la caisse d'un promoteur) et peut suspendre, réactiver, activer un abonnement, prolonger un essai.
 import MiseAJour from '../components/MiseAJour.jsx'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Bouton, Carte, Logo } from '../components/ui.jsx'
-import { NOM_DOUBLON, NOM_PLAN, NOM_RAISON, NOM_STATUT, PLANS, STATUTS, TRIS, bonsEnCsv, DUREES_ABONNEMENT, compteurs, doublonsDe, filtrerBars, finAbonnementPrevue, joursAbonnement, joursDEssai, peutCocher, peutSupprimer, peutSuspendre, raisonsDeSurveillance, statutDeReactivation } from '../domaine/plateforme.js'
+import { NOM_DOUBLON, NOM_RAISON, NOM_STATUT, STATUTS, TRIS, bonsEnCsv, DUREES_ABONNEMENT, compteurs, doublonsDe, filtrerBars, finAbonnementPrevue, joursAbonnement, joursDEssai, peutCocher, peutSupprimer, peutSuspendre, raisonsDeSurveillance, statutDeReactivation } from '../domaine/plateforme.js'
 import { proposerFichier } from '../fichier.js'
 import { marquerSortie } from '../deconnexion.js'
-import { activerAbonnement, changerPlan, changerStatut, chargerTout, deconnecter, prolongerEssai, supprimerBar } from './donnees.js'
+import { activerAbonnement, changerStatut, chargerTout, deconnecter, prolongerEssai, supprimerBar } from './donnees.js'
 
 const jour = (x) => (x ? new Date(x).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }) : '')
 const heure = (x) => (x ? new Date(x).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '')
@@ -164,7 +164,6 @@ function Detail({ bar, maintenant, onFermer, agir, occupe, onStatut }) {
     <Fenetre titre={bar.nom} onFermer={onFermer}>
       <div className="mb-3 flex flex-wrap gap-1.5">
         <Pastille className={COULEUR_STATUT[bar.statut]}>{NOM_STATUT[bar.statut]}</Pastille>
-        <Pastille className="bg-white/10 text-white/80">{NOM_PLAN[bar.plan]}</Pastille>
         {raisons.map((r) => <Pastille key={r} className="bg-alerte/15 text-alerte">{NOM_RAISON[r]}</Pastille>)}
         {doublonsDe(bar).map((r) => <Pastille key={r} className="bg-orange-400/15 text-orange-300" data-doublon={r}>{NOM_DOUBLON[r]}</Pastille>)}
       </div>
@@ -189,8 +188,6 @@ function Detail({ bar, maintenant, onFermer, agir, occupe, onStatut }) {
       <p className="mb-4 text-base text-white/45">Le bar passe « actif ». Les mois commencent à la fin de son accès en cours, s’il n’est pas fini.</p>
       {mois !== null && <ConfirmationAbonnement bar={bar} mois={mois} maintenant={maintenant} occupe={occupe} onFermer={() => setMois(null)}
         onValider={async (m, note) => { await agir(() => activerAbonnement(bar.id, m, note), m === 0 ? 'Accès offert, sans fin.' : `Abonnement de ${m} mois activé.`); setMois(null) }} />}
-      <h3 className="mb-2 text-lg font-bold text-white/70">Plan</h3>
-      <div className="mb-4"><Choix options={PLANS.map((p) => [p, NOM_PLAN[p]])} valeur={bar.plan} desactive={occupe} onChoisir={(p) => p !== bar.plan && agir(() => changerPlan(bar.id, p), `Plan « ${NOM_PLAN[p]} » enregistré.`)} /></div>
       <h3 className="mb-2 text-lg font-bold text-white/70">Statut</h3>
       <div className="mb-4"><Choix options={STATUTS.map((s) => [s, NOM_STATUT[s]])} valeur={bar.statut} desactive={occupe} onChoisir={(s) => s !== bar.statut && onStatut(bar, s)} /></div>
       <h3 className="mb-2 text-lg font-bold text-white/70">Prolonger l’essai</h3>
@@ -212,7 +209,6 @@ export default function Administration() {
   const [occupe, setOccupe] = useState(false)
   const [onglet, setOnglet] = useState('bars')
   const [statut, setStatut] = useState('tous')
-  const [plan, setPlan] = useState('tous')
   const [tri, setTri] = useState('recentes')
   const [recherche, setRecherche] = useState('')
   const [ouvert, setOuvert] = useState(null) // id du bar dont la fiche est ouverte
@@ -237,7 +233,7 @@ export default function Administration() {
 
   const bars = donnees?.bars || []
   const c = useMemo(() => compteurs(bars, maintenant), [bars, maintenant])
-  const liste = useMemo(() => filtrerBars(bars, { statut, plan, recherche, tri }, maintenant), [bars, statut, plan, recherche, tri, maintenant])
+  const liste = useMemo(() => filtrerBars(bars, { statut, recherche, tri }, maintenant), [bars, statut, recherche, tri, maintenant])
   const barOuvert = ouvert ? bars.find((b) => b.id === ouvert) : null
 
   const agir = async (fait, ok) => {
@@ -342,10 +338,6 @@ export default function Administration() {
                 </div>
                 <div className="mb-3 flex flex-wrap gap-2">
                   <input aria-label="Chercher un bar" type="search" value={recherche} onChange={(e) => setRecherche(e.target.value)} placeholder="Chercher un bar, un e-mail…" className={`${champ} min-w-0 flex-1 basis-56`} />
-                  <select aria-label="Plan" value={plan} onChange={(e) => setPlan(e.target.value)} className={champ}>
-                    <option value="tous">Tous les plans</option>
-                    {PLANS.map((p) => <option key={p} value={p}>{NOM_PLAN[p]}</option>)}
-                  </select>
                   <select aria-label="Trier" value={tri} onChange={(e) => setTri(e.target.value)} className={champ}>
                     {Object.entries(TRIS).map(([id, [nom]]) => <option key={id} value={id}>{nom}</option>)}
                   </select>
@@ -370,7 +362,6 @@ export default function Administration() {
                               <p className="truncate text-xl font-bold">{b.nom}</p>
                               <p className="truncate text-lg text-white/55">{b.promoteur_email || '—'} · {b.nb_comptes} compte{b.nb_comptes > 1 ? 's' : ''} · actif {ilYa(b.derniere_activite, maintenant)}</p>
                               <div className="mt-1.5 flex flex-wrap gap-1.5">
-                                <Pastille className="bg-white/10 text-white/80">{NOM_PLAN[b.plan]}</Pastille>
                                 <Pastille className={COULEUR_STATUT[b.statut]}>{NOM_STATUT[b.statut]}</Pastille>
                                 {raisons.map((r) => <Pastille key={r} className="bg-alerte/15 text-alerte">{NOM_RAISON[r]}</Pastille>)}
                                 {doublonsDe(b).map((r) => <Pastille key={r} className="bg-orange-400/15 text-orange-300" data-doublon={r}>{NOM_DOUBLON[r]}</Pastille>)}

@@ -24,12 +24,11 @@ Les codes d'invitation ne sont pas renvoyés non plus : c'est le code qui donne 
 | Réactiver | Le bar reprend. Ce qu'il avait tapé pendant la suspension est gardé sur son téléphone et part tout seul, dans l'ordre. |
 | Résilier | Même blocage que la suspension, pour un bar qui n'est plus client. Réversible. |
 | Supprimer un bar | Définitif. Seulement si le bar est **suspendu** (le bouton « Supprimer » est grisé sinon, et la base refuse aussi). Il faut écrire SUPPRIMER pour confirmer. Le bar part avec ses gestes, ses liens de comptes, ses invitations et ses notifications. Les personnes gardent leur compte. Une ligne reste dans le journal (nom du bar, nombre de gestes et de comptes). |
-| Changer le plan | Essentiel ou Premium. |
 | Prolonger l'essai | + 7, + 14 ou + 30 jours. |
 
 Statuts : `essai` (30 jours pour un bar créé après la migration), `actif`, `suspendu`, `resilie`. Les bars qui existaient avant la console sont `actif`, sans date de fin d'essai.
 
-Les plans ne limitent encore rien : ce sont des étiquettes pour le suivi commercial. Il faudra décider quoi retirer à l'Essentiel avant de les faire respecter.
+Il n'y a qu'un seul abonnement, avec toutes les fonctions. La console n'affiche plus de plan (ni pastille, ni filtre, ni colonne CSV). La colonne `plan` et la fonction `admin_changer_plan` restent en base, inutilisées : elles serviront si un palier supérieur existe un jour, qui ne contiendra que des fonctions nouvelles. Ce qu'un bar a aujourd'hui, il le garde.
 
 ### Sélectionner plusieurs bars
 

@@ -94,7 +94,7 @@ function baseSimulee({ fondateur }) {
   const kpi = async (nom) => (await p.locator(`[data-kpi="${nom}"]`).innerText()).trim()
   T('A3 Les chiffres du haut : 3 bars en service, 7 comptes, 1 essai, 2 à surveiller',
     (await kpi('Bars en service')) === '3' && (await kpi('Comptes')) === '7' && (await kpi('En essai')) === '1' && (await kpi('À surveiller')) === '2', `${await kpi('Bars en service')}/${await kpi('Comptes')}/${await kpi('En essai')}/${await kpi('À surveiller')}`)
-  T('A4 Les 4 bars sont listés avec plan et statut', (await p.locator('[data-bar]').count()) === 4 && /Premium/.test(await p.locator('[data-bar="Chez Maman Adèle"]').innerText()) && /Résilié/.test(await p.locator('[data-bar="Vieux Port"]').innerText()))
+  T('A4 Les 4 bars sont listés avec leur statut, sans plan (un seul abonnement)', (await p.locator('[data-bar]').count()) === 4 && !/Premium|Essentiel/.test(await p.locator('[data-bar="Chez Maman Adèle"]').innerText()) && /Résilié/.test(await p.locator('[data-bar="Vieux Port"]').innerText()))
   T('A5 « Étoile du Nord » (12 jours sans activité) et « Le Palmier » (essai bientôt fini) sont à surveiller', /Aucune activité/.test(await p.locator('[data-bar="Étoile du Nord"]').innerText()) && /Essai bientôt fini/.test(await p.locator('[data-bar="Le Palmier"]').innerText()))
   await p.screenshot({ path: process.env.CAPTURE || 'admin-console.png' })
 
@@ -102,9 +102,7 @@ function baseSimulee({ fondateur }) {
   await p.getByRole('button', { name: /^En essai ·/ }).click()
   T('A6 Le filtre « En essai » ne garde que Le Palmier', (await p.locator('[data-bar]').count()) === 1 && (await p.locator('[data-bar]').first().getAttribute('data-bar')) === 'Le Palmier')
   await p.getByRole('button', { name: /^Tous ·/ }).click()
-  await p.getByLabel('Plan').selectOption('premium')
-  T('A7 Le filtre « Premium » ne garde que Chez Maman Adèle', (await p.locator('[data-bar]').count()) === 1)
-  await p.getByLabel('Plan').selectOption('tous')
+  T('A7 Plus de filtre « Plan » dans la liste', (await p.getByLabel('Plan').count()) === 0 && !/Premium|Essentiel/.test(await p.locator('body').innerText()))
   await p.getByLabel('Chercher un bar').fill('etoile')
   T('A8 La recherche « etoile » (sans accent) trouve « Étoile du Nord »', (await p.locator('[data-bar]').count()) === 1 && (await p.locator('[data-bar]').first().getAttribute('data-bar')) === 'Étoile du Nord')
   await p.getByLabel('Chercher un bar').fill('')
@@ -132,8 +130,7 @@ function baseSimulee({ fondateur }) {
   const fiche = p.getByRole('dialog', { name: 'Étoile du Nord' })
   T('A16 La fiche montre promoteur, comptes, activité… et jamais d’argent', /etoile@x\.test/.test(await fiche.innerText()) && !/FCFA|ventes|caisse/i.test((await fiche.innerText()).replace(/Les chiffres d’argent[^.]*\./, '')))
   F.base.etat.appels.length = 0
-  await fiche.getByRole('button', { name: 'Premium' }).click(); await p.waitForTimeout(500)
-  T('A17 Changer le plan envoie « premium »', F.base.etat.appels.some((a) => a.nom === 'admin_changer_plan' && a.corps.p_plan === 'premium' && a.corps.p_bar === 'b3'))
+  T('A17 La fiche ne propose plus de plan (ni Essentiel ni Premium)', (await fiche.getByRole('button', { name: /Premium|Essentiel/ }).count()) === 0 && !/Premium|Essentiel/.test(await fiche.innerText()))
   await fiche.getByRole('button', { name: '+ 14 jours' }).click(); await p.waitForTimeout(500)
   T('A18 Prolonger l’essai envoie 14 jours', F.base.etat.appels.some((a) => a.nom === 'admin_prolonger_essai' && a.corps.p_jours === 14))
   await p.keyboard.press('Escape'); await p.waitForTimeout(200)
