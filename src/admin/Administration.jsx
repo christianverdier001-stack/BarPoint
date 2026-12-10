@@ -1,5 +1,6 @@
 // LA CONSOLE DU FONDATEUR. Une seule personne y entre : le fondateur de BarPoint (la base le vérifie à chaque demande).
 // Elle voit des compteurs par bar (jamais les ventes ni la caisse d'un promoteur) et peut suspendre, réactiver, changer le plan, prolonger un essai.
+import MiseAJour from '../components/MiseAJour.jsx'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Bouton, Carte, Logo } from '../components/ui.jsx'
 import { NOM_DOUBLON, NOM_PLAN, NOM_RAISON, NOM_STATUT, PLANS, STATUTS, TRIS, bonsEnCsv, DUREES_ABONNEMENT, compteurs, doublonsDe, filtrerBars, finAbonnementPrevue, joursAbonnement, joursDEssai, peutCocher, peutSupprimer, peutSuspendre, raisonsDeSurveillance, statutDeReactivation } from '../domaine/plateforme.js'
@@ -291,6 +292,8 @@ export default function Administration() {
 
   return (
     <div className="fixed inset-0 overflow-y-auto bg-fond text-white">
+      {/* « Nouvelle version disponible » : sans lui, une console ouverte depuis l'écran d'accueil du téléphone reste sur son ancienne copie */}
+      <div className="fixed inset-x-0 top-0 z-[95]"><MiseAJour /></div>
       <div className={`mx-auto w-full max-w-5xl px-4 pt-5 ${selection ? 'pb-28' : 'pb-16'}`}>
         <header className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center">
           <div className="flex min-w-0 flex-1 items-center gap-3">

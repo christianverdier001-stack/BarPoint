@@ -21,10 +21,11 @@ function baseSimulee({ fondateur }) {
       { id: 'i2', bar_id: 'b2', bar: 'Le Palmier', nom: 'Koffi', libelle: 'Caissier', cree_le: il(4), expire_le: dans(3), etat: 'utilisee' },
     ],
     journal: [{ le: il(0), action: 'bar_cree', nom_bar: 'Le Palmier', detail: '' }],
-    appels: [], estFondateurAppels: 0, coupure: false, refuserSuppression: false, doublons: [], doublonsEnPanne: false,
+    appels: [], estFondateurAppels: 0, coupure: false, refuserSuppression: false, doublons: [], doublonsEnPanne: false, versionEnLigne: null,
   }
   const reponse = (route, corps, status = 200) => route.fulfill({ status, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(corps) })
   const installer = async (ctx) => {
+    await ctx.route(/\/version\.json/, (route) => (etat.versionEnLigne ? route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ id: etat.versionEnLigne }) }) : route.fallback()))
     await ctx.route(/supabase\.co\//, async (route) => {
       const req = route.request(), u = req.url()
       if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' } })
@@ -267,6 +268,27 @@ function baseSimulee({ fondateur }) {
     const largeurBarre = await t.getByTestId('barre-selection').evaluate((e) => { const r = e.firstElementChild; return { dedans: r.scrollWidth - r.clientWidth, dehors: r.getBoundingClientRect().right - innerWidth } })
     T('E5 Téléphone : la barre flottante avec ses compteurs (Suspendre 2 …) tient dans l’écran', largeurBarre.dedans <= 0 && largeurBarre.dehors <= 0, JSON.stringify(largeurBarre))
     await t.screenshot({ path: (process.env.CAPTURE_TEL || 'admin-telephone.png').replace('.png', '-selection.png') })
+    await M.ctx.close()
+  }
+
+  // ---------- Une nouvelle version est en ligne : la console doit le dire (sinon elle reste sur sa vieille copie) ----------
+  {
+    const V = await nouvelle(true, { width: 414, height: 896 }); const v = V.p
+    V.base.etat.versionEnLigne = 'une-autre-version'
+    await seConnecter(v)
+    await v.getByRole('heading', { name: 'Administration' }).waitFor({ timeout: 8000 }).catch(() => {})
+    await v.getByText('Nouvelle version disponible').waitFor({ timeout: 6000 }).catch(() => {})
+    const ban = v.getByRole('alert').filter({ hasText: 'Nouvelle version disponible' })
+    T('I1 Quand une nouvelle version est en ligne, la console affiche « Nouvelle version disponible » avec « Mettre à jour maintenant »', (await ban.count()) === 1 && (await ban.getByRole('button', { name: 'Mettre à jour maintenant' }).count()) === 1)
+    const bb = await ban.boundingBox().catch(() => null)
+    T('I2 Le bandeau est entièrement visible en haut de l’écran du téléphone', !!bb && bb.y >= 0 && bb.x >= 0 && bb.x + bb.width <= 414, JSON.stringify(bb))
+    await v.screenshot({ path: (process.env.CAPTURE || 'admin-console.png').replace('.png', '-maj.png') })
+    await ban.getByRole('button', { name: 'Plus tard' }).click(); await v.waitForTimeout(300)
+    T('I3 « Plus tard » le range', (await v.getByText('Nouvelle version disponible').count()) === 0)
+    await V.ctx.close()
+    const M = await nouvelle(true); await seConnecter(M.p)
+    await M.p.getByRole('heading', { name: 'Administration' }).waitFor({ timeout: 8000 }).catch(() => {}); await M.p.waitForTimeout(2500)
+    T('I4 À jour : aucun bandeau', (await M.p.getByText('Nouvelle version disponible').count()) === 0)
     await M.ctx.close()
   }
 
