@@ -1,0 +1,81 @@
+// CONSOLE DU FONDATEUR : ce que le fondateur voit de la liste des bars, et comment on la trie. Pur : ni React, ni réseau.
+// Les données viennent des fonctions « admin_ » de la base (compteurs seulement : jamais de ventes ni de caisse).
+// Un bar : { id, nom, type, cree_le, statut, plan, essai_fin, statut_le, promoteur_email, nb_comptes, nb_invitations, derniere_activite, gestes_7j }
+
+export const STATUTS = ['essai', 'actif', 'suspendu', 'resilie']
+export const PLANS = ['essentiel', 'premium']
+export const NOM_STATUT = { essai: 'En essai', actif: 'Actif', suspendu: 'Suspendu', resilie: 'Résilié' }
+export const NOM_PLAN = { essentiel: 'Essentiel', premium: 'Premium' }
+export const NOM_RAISON = { essai_fini: 'Essai terminé', essai_bientot: 'Essai bientôt fini', inactif: 'Aucune activité' }
+
+const JOUR = 86400000
+const t = (x) => (x ? new Date(x).getTime() : NaN)
+
+// Pourquoi ce bar mérite un coup d'œil. Rien pour un bar suspendu ou résilié : c'est déjà une décision prise.
+//   essai_fini     la fin d'essai est passée et le bar n'est pas devenu client
+//   essai_bientot  la fin d'essai tombe dans les 3 jours (le moment d'appeler)
+//   inactif        plus rien depuis 7 jours (ou rien du tout depuis 3 jours après la création)
+export function raisonsDeSurveillance(b, maintenant = Date.now()) {
+  if (b.statut === 'suspendu' || b.statut === 'resilie') return []
+  const r = []
+  const fin = t(b.essai_fin)
+  if (b.statut === 'essai' && Number.isFinite(fin)) {
+    if (fin < maintenant) r.push('essai_fini')
+    else if (fin - maintenant <= 3 * JOUR) r.push('essai_bientot')
+  }
+  const derniere = t(b.derniere_activite), cree = t(b.cree_le)
+  const inactif = Number.isFinite(derniere) ? maintenant - derniere > 7 * JOUR : Number.isFinite(cree) && maintenant - cree > 3 * JOUR
+  if (inactif) r.push('inactif')
+  return r
+}
+export const aSurveiller = (b, maintenant = Date.now()) => raisonsDeSurveillance(b, maintenant).length > 0
+
+// Jours restants d'un essai (négatif : dépassé), ou null s'il n'y a pas de fin d'essai
+export const joursDEssai = (b, maintenant = Date.now()) => (Number.isFinite(t(b.essai_fin)) ? Math.ceil((t(b.essai_fin) - maintenant) / JOUR) : null)
+
+// Les chiffres du haut de la console
+export function compteurs(bars, maintenant = Date.now()) {
+  const d = new Date(maintenant)
+  const debutMois = new Date(d.getFullYear(), d.getMonth(), 1).getTime()
+  const n = (st) => bars.filter((b) => b.statut === st).length
+  const enService = bars.filter((b) => b.statut !== 'resilie')
+  return {
+    total: bars.length, actifs: n('actif'), essai: n('essai'), suspendus: n('suspendu'), resilies: n('resilie'),
+    comptes: enService.reduce((s, b) => s + (b.nb_comptes || 0), 0),
+    nouveauxCeMois: bars.filter((b) => t(b.cree_le) >= debutMois).length,
+    aSurveiller: bars.filter((b) => aSurveiller(b, maintenant)).length,
+  }
+}
+
+export const TRIS = {
+  recentes: ['Plus récents', (a, b) => t(b.cree_le) - t(a.cree_le)],
+  anciens: ['Plus anciens', (a, b) => t(a.cree_le) - t(b.cree_le)],
+  nom: ['Nom (A à Z)', (a, b) => a.nom.localeCompare(b.nom, 'fr')],
+  activite: ['Activité récente', (a, b) => (t(b.derniere_activite) || 0) - (t(a.derniere_activite) || 0)],
+  inactifs: ['Les plus silencieux d’abord', (a, b) => (t(a.derniere_activite) || 0) - (t(b.derniere_activite) || 0)],
+}
+
+const sansAccent = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+
+// Filtrer et trier. statut : 'tous' | 'essai' | 'actif' | 'suspendu' | 'resilie' | 'surveiller' ; plan : 'tous' | 'essentiel' | 'premium'
+export function filtrerBars(bars, { statut = 'tous', plan = 'tous', recherche = '', tri = 'recentes' } = {}, maintenant = Date.now()) {
+  const q = sansAccent(recherche).trim()
+  return bars
+    .filter((b) => (statut === 'tous' ? true : statut === 'surveiller' ? aSurveiller(b, maintenant) : b.statut === statut))
+    .filter((b) => plan === 'tous' || b.plan === plan)
+    .filter((b) => !q || sansAccent(`${b.nom} ${b.promoteur_email} ${b.type}`).includes(q))
+    .sort((TRIS[tri] || TRIS.recentes)[1])
+}
+
+// Le fichier CSV (séparateur « ; » : c'est celui qu'Excel attend en français). Les cellules sont protégées contre l'injection de formule.
+const cellule = (v) => {
+  let s = String(v ?? '')
+  if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`
+  return /[";\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
+}
+export function bonsEnCsv(bars) {
+  const tete = ['Bar', 'Type', 'Statut', 'Plan', 'Créé le', 'Fin d’essai', 'Comptes', 'Invitations en attente', 'Dernière activité', 'Gestes (7 jours)', 'E-mail du promoteur']
+  const jour = (x) => (x ? new Date(x).toISOString().slice(0, 10) : '')
+  const lignes = bars.map((b) => [b.nom, b.type, NOM_STATUT[b.statut] || b.statut, NOM_PLAN[b.plan] || b.plan, jour(b.cree_le), jour(b.essai_fin), b.nb_comptes, b.nb_invitations, jour(b.derniere_activite), b.gestes_7j, b.promoteur_email])
+  return `﻿${[tete, ...lignes].map((l) => l.map(cellule).join(';')).join('\r\n')}\r\n`
+}

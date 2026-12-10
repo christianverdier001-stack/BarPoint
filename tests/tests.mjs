@@ -1011,5 +1011,52 @@ const payer = (e, who, lignes, pay = 'especes', extra = {}) => { e = prise(e, wh
   T('CJ4', 'Sans journée gardée ou avec un bar à une caisse : aucune ligne de caissier', 'vide', `${M.bilanCaissiers([]).length} ${M.bilanCaissiers(unique.soirees).length} ${M.bilanCaissiers(undefined).length}`, M.bilanCaissiers([]).length === 0 && M.bilanCaissiers(unique.soirees).length === 0 && M.bilanCaissiers(undefined).length === 0)
   T('CJ5', 'Un caissier restreint ne voit pas les journées passées du bar (elles montrent les serveurs des autres)', 'soirees vides, archive vide', `${vueCaisse(j2, AWA).soirees.length} ${vueCaisse(j2, AWA).archive.length}`, j2.soirees.length === 2 && vueCaisse(j2, AWA).soirees.length === 0 && vueCaisse(j2, AWA).archive.length === 0)
 }
+
+// ---- Console du fondateur : classer et filtrer les bars ----
+{
+  const NOW = new Date('2026-12-10T12:00:00Z').getTime(), J = 86400000
+  const il = (jours) => new Date(NOW - jours * J).toISOString()
+  const bar = (o) => ({ id: o.nom, type: 'Bar', statut: 'actif', plan: 'essentiel', essai_fin: null, promoteur_email: `${o.nom.toLowerCase()}@x.test`, nb_comptes: 2, nb_invitations: 0, gestes_7j: 10, cree_le: il(60), derniere_activite: il(0), ...o })
+  const L = [
+    bar({ nom: 'Calme' }),
+    bar({ nom: 'Silencieux', derniere_activite: il(9) }),
+    bar({ nom: 'EssaiFini', statut: 'essai', essai_fin: il(2), cree_le: il(32) }),
+    bar({ nom: 'EssaiBientot', statut: 'essai', essai_fin: new Date(NOW + 2 * J).toISOString(), cree_le: il(28) }),
+    bar({ nom: 'EssaiLoin', statut: 'essai', essai_fin: new Date(NOW + 20 * J).toISOString(), cree_le: il(10) }),
+    bar({ nom: 'Suspendu', statut: 'suspendu', derniere_activite: il(30) }),
+    bar({ nom: 'Resilie', statut: 'resilie', derniere_activite: il(90), plan: 'premium' }),
+    bar({ nom: 'SansRien', derniere_activite: null, cree_le: il(5), nb_comptes: 1 }),
+    bar({ nom: 'ToutNeuf', derniere_activite: null, cree_le: il(1), statut: 'essai', essai_fin: new Date(NOW + 29 * J).toISOString() }),
+    bar({ nom: 'Étoile', plan: 'premium', cree_le: il(3) }),
+  ]
+  const noms = (l) => l.map((b) => b.nom).join(',')
+  const F = (o) => M.filtrerBars(L, o, NOW)
+  const surv = L.filter((b) => M.aSurveiller(b, NOW)).map((b) => b.nom).sort().join(',')
+  T('AP1', 'À surveiller : un bar silencieux depuis 9 jours, un essai terminé, un essai qui finit dans 2 jours, un bar sans aucun geste 5 jours après sa création', 'EssaiBientot,EssaiFini,SansRien,Silencieux', surv, surv === 'EssaiBientot,EssaiFini,SansRien,Silencieux')
+  const calmes = ['Calme', 'EssaiLoin', 'ToutNeuf', 'Suspendu', 'Resilie']
+  const dits = calmes.filter((n) => M.aSurveiller(L.find((b) => b.nom === n), NOW)).join(',') || 'aucun'
+  T('AP2', 'Pas à surveiller : un bar calme, un essai loin de sa fin, un bar tout neuf sans geste (1 jour), et jamais un bar déjà suspendu ou résilié', 'aucun', dits, dits === 'aucun')
+  const r = (i) => M.raisonsDeSurveillance(L[i], NOW).join()
+  T('AP3', 'Les raisons sont dites : essai terminé, essai bientôt fini, aucune activité', 'essai_fini ; essai_bientot ; inactif', `${r(2)} ; ${r(3)} ; ${r(1)}`, r(2) === 'essai_fini' && r(3) === 'essai_bientot' && r(1) === 'inactif')
+  const c = M.compteurs(L, NOW)
+  T('AP4', 'Les compteurs du haut : 10 bars dont 4 actifs, 4 en essai, 1 suspendu, 1 résilié ; 17 comptes (résiliés exclus) ; 3 nés ce mois ; 4 à surveiller', 'total 10, actifs 4, essai 4, suspendus 1, résiliés 1, comptes 17, nouveaux 3, à surveiller 4', JSON.stringify(c), c.total === 10 && c.actifs === 4 && c.essai === 4 && c.suspendus === 1 && c.resilies === 1 && c.comptes === 17 && c.nouveauxCeMois === 3 && c.aSurveiller === 4)
+  const nouveaux = M.compteurs([bar({ nom: 'A', cree_le: '2026-12-02T10:00:00Z' }), bar({ nom: 'B', cree_le: '2026-11-29T10:00:00Z' })], NOW).nouveauxCeMois
+  T('AP5', 'Nouveaux ce mois : seulement ceux créés depuis le 1er du mois', '1', String(nouveaux), nouveaux === 1)
+  const a6 = [noms(F({ statut: 'suspendu' })), F({ statut: 'essai' }).length, F({ statut: 'surveiller' }).length].join(' ; ')
+  T('AP6', 'Filtre par statut et filtre « à surveiller »', 'Suspendu ; 4 ; 4', a6, a6 === 'Suspendu ; 4 ; 4')
+  const a7 = [noms(F({ plan: 'premium', tri: 'nom' })), noms(F({ recherche: 'etoile' })), noms(F({ recherche: 'ÉTOILE@X' }))].join(' ; ')
+  T('AP7', 'Filtre par plan, et recherche sans tenir compte des accents ni des majuscules (nom ou e-mail)', 'Étoile,Resilie ; Étoile ; Étoile', a7, a7 === 'Étoile,Resilie ; Étoile ; Étoile')
+  const a8 = [F({ tri: 'recentes' })[0].nom, F({ tri: 'inactifs' })[0].nom, F({ tri: 'nom' })[0].nom].join(' ; ')
+  T('AP8', 'Tris : plus récents d’abord, plus silencieux d’abord, nom A à Z', 'ToutNeuf ; SansRien ; Calme', a8, a8 === 'ToutNeuf ; SansRien ; Calme')
+  const avant = JSON.stringify(L); F({ tri: 'nom' }); M.compteurs(L, NOW)
+  T('AP9', 'Filtrer et trier ne modifient pas la liste d’origine', 'identique', String(JSON.stringify(L) === avant), JSON.stringify(L) === avant)
+  const csv = M.bonsEnCsv([bar({ nom: '=CMD("x")', promoteur_email: 'a@b.test', type: 'Bar; "Resto"' }), bar({ nom: 'Normal' })])
+  const lignes = csv.replace('﻿', '').trim().split('\r\n')
+  const ok10 = lignes.length === 3 && lignes[1].includes("'=CMD") && !lignes[1].startsWith('=') && lignes[1].includes('"Bar; ""Resto"""') && !/vente|caisse|benefice|bénéfice|FCFA/i.test(lignes[0]) && csv.startsWith('﻿')
+  T('AP10', 'Export CSV : BOM, en-tête, guillemets doublés, une formule (=…) est neutralisée, aucune colonne d’argent', '3 lignes, formule neutralisée, guillemets doublés', `${lignes.length} lignes ; ${lignes[1].slice(0, 40)}`, ok10)
+  const j = `${M.joursDEssai(L[3], NOW)} ; ${M.joursDEssai(L[2], NOW)} ; ${M.joursDEssai(L[0], NOW)}`
+  T('AP11', 'Jours d’essai : 2 jours restants, -2 si dépassé, rien sans fin d’essai', '2 ; -2 ; null', j, j === '2 ; -2 ; null')
+}
+
 console.log('\nRÉSUMÉ', res.filter((r) => r.ok).length, 'conformes /', res.length)
 import { writeFileSync } from 'node:fs'; writeFileSync('tests-result.json', JSON.stringify(res, null, 1))
