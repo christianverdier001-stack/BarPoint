@@ -21,7 +21,7 @@ function baseSimulee({ fondateur }) {
       { id: 'i2', bar_id: 'b2', bar: 'Le Palmier', nom: 'Koffi', libelle: 'Caissier', cree_le: il(4), expire_le: dans(3), etat: 'utilisee' },
     ],
     journal: [{ le: il(0), action: 'bar_cree', nom_bar: 'Le Palmier', detail: '' }],
-    appels: [], estFondateurAppels: 0, coupure: false, refuserSuppression: false,
+    appels: [], estFondateurAppels: 0, coupure: false, refuserSuppression: false, doublons: [], doublonsEnPanne: false,
   }
   const reponse = (route, corps, status = 200) => route.fulfill({ status, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(corps) })
   const installer = async (ctx) => {
@@ -44,6 +44,7 @@ function baseSimulee({ fondateur }) {
           if (nom === 'admin_bars') return reponse(route, etat.bars)
           if (nom === 'admin_invitations') return reponse(route, etat.invitations)
           if (nom === 'admin_journal') return reponse(route, etat.journal)
+          if (nom === 'admin_doublons') return etat.doublonsEnPanne ? reponse(route, { message: 'function not found', code: 'PGRST202' }, 404) : reponse(route, etat.doublons)
           const b = etat.bars.find((x) => x.id === corps.p_bar)
           if (nom === 'admin_changer_statut' && b) { etat.journal.unshift({ le: new Date().toISOString(), action: 'statut', nom_bar: b.nom, detail: `${b.statut} → ${corps.p_statut}${corps.p_motif ? ' : ' + corps.p_motif : ''}` }); b.statut = corps.p_statut }
           if (nom === 'admin_supprimer_bar') {
@@ -266,6 +267,38 @@ function baseSimulee({ fondateur }) {
     T('E5 Téléphone : la barre flottante avec ses compteurs (Suspendre 2 …) tient dans l’écran', largeurBarre.dedans <= 0 && largeurBarre.dehors <= 0, JSON.stringify(largeurBarre))
     await t.screenshot({ path: (process.env.CAPTURE_TEL || 'admin-telephone.png').replace('.png', '-selection.png') })
     await M.ctx.close()
+  }
+
+  // ---------- Les doublons : un seul mois gratuit par personne ----------
+  {
+    const D = await nouvelle(true); const d = D.p
+    D.base.etat.doublons = [
+      { etablissement_id: 'b2', raisons: ['email', 'reseau'], lies: 1 },
+      { etablissement_id: 'b3', raisons: ['nom'], lies: 1 },
+    ]
+    await seConnecter(d)
+    await d.getByRole('heading', { name: 'Administration' }).waitFor({ timeout: 8000 }).catch(() => {})
+    const ligne = (nom) => d.locator(`[data-bar="${nom}"]`)
+    const pastilles = async (nom) => (await ligne(nom).locator('[data-doublon]').allInnerTexts()).join(' + ')
+    T('F1 « Le Palmier » porte « Même e-mail » et « Même réseau » ; « Étoile du Nord » seulement « Même nom » ; « Chez Maman Adèle » rien',
+      (await pastilles('Le Palmier')) === 'Même e-mail + Même réseau' && (await pastilles('Étoile du Nord')) === 'Même nom' && (await pastilles('Chez Maman Adèle')) === '', `${await pastilles('Le Palmier')} | ${await pastilles('Étoile du Nord')}`)
+    T('F2 Le bouton « Doublons » ne compte que les signaux forts (e-mail, téléphone) : 1, pas 2', await d.getByRole('button', { name: /^Doublons · 1$/ }).count() === 1)
+    await d.getByRole('button', { name: /^Doublons ·/ }).click()
+    T('F3 Le filtre « Doublons » ne garde que Le Palmier', (await d.locator('[data-bar]').count()) === 1 && (await d.locator('[data-bar]').first().getAttribute('data-bar')) === 'Le Palmier')
+    await d.getByRole('button', { name: 'Ouvrir Le Palmier' }).click()
+    const f = d.getByRole('dialog', { name: 'Le Palmier' })
+    T('F4 La fiche du bar montre aussi les ressemblances', (await f.locator('[data-doublon]').count()) === 2 && /Même e-mail/.test(await f.innerText()))
+    T('F5 Aucune donnée personnelle des autres bars n’est affichée (juste la raison)', !/@x\.test.*@x\.test/.test(await f.innerText().then((x) => x.replace(/palmier@x\.test/, ''))))
+    await d.screenshot({ path: (process.env.CAPTURE || 'admin-console.png').replace('.png', '-doublons.png') })
+    await D.ctx.close()
+
+    // si la base n'a pas (encore) la fonction, la console marche comme avant
+    const P = await nouvelle(true); const e = P.p
+    P.base.etat.doublonsEnPanne = true
+    await seConnecter(e)
+    await e.getByRole('heading', { name: 'Administration' }).waitFor({ timeout: 8000 }).catch(() => {})
+    T('F6 Sans la fonction « admin_doublons », les 4 bars s’affichent quand même, sans erreur ni pastille', (await e.locator('[data-bar]').count()) === 4 && (await e.locator('[data-doublon]').count()) === 0 && await e.getByRole('alert').count() === 0)
+    await P.ctx.close()
   }
 
   // ---------- Un promoteur de bar ----------

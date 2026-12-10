@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useStore } from '../store.jsx'
 import { client } from '../donnees/clientSupabase.js'
+import { signalerAppareil } from '../donnees/appareil.js'
 import { signaler } from '../donnees/push.js'
 import { messageAuth } from '../auth.js'
 import { prenomPropre } from '../domaine/index.js'
@@ -69,6 +70,7 @@ export default function Connexion({ mode: modeDepart = 'connexion', allerA, onRe
       if (!r.data.session) { changer('connexion'); setInfo(`Compte créé. Ouvre le message reçu par e-mail pour le confirmer, puis connecte-toi. Ton bar « ${nom.trim()} » se crée ensuite depuis Paramètres, Compte.`); return }
       const b = await client.rpc('creer_etablissement', { p_nom: nom.trim(), p_type: '' })
       if (b.error) { setErreur(messageAuth(b.error)); return }
+      await signalerAppareil(client, b.data)
       setMdp(''); onTermine(null); nuage.choisirBar({ etablissementId: b.data, nom: nom.trim() })
     } catch (e) { setErreur(messageAuth(e)) } finally { setOccupe(false) }
   }

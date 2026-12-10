@@ -1079,5 +1079,25 @@ const payer = (e, who, lignes, pay = 'especes', extra = {}) => { e = prise(e, wh
   T('AB5', 'Les textes : « finit dans 7 jours », « dans 1 jour » (singulier), numéro lisible +229 01 96 15 99 94', 'Ta période gratuite finit dans 7 jours. | … dans 1 jour. | Pour renouveler ton accès, contacte le +229 01 96 15 99 94. | +0196159994', t, t === 'Ta période gratuite finit dans 7 jours. | Ta période gratuite finit dans 1 jour. | Pour renouveler ton accès, contacte le +229 01 96 15 99 94. | +0196159994')
 }
 
+// ---- Console : les doublons ----
+{
+  const bars = [
+    { id: 'a', nom: 'A', statut: 'essai', doublons: ['email', 'reseau'] },
+    { id: 'b', nom: 'B', statut: 'essai', doublons: ['reseau'] },
+    { id: 'c', nom: 'C', statut: 'actif', doublons: ['nom'] },
+    { id: 'd', nom: 'D', statut: 'essai', doublons: ['appareil', 'bidon'] },
+    { id: 'e', nom: 'E', statut: 'essai' },
+    { id: 'f', nom: 'F', statut: 'essai', doublons: null },
+  ]
+  const forts = bars.filter(M.aDoublonFort).map((b) => b.id).join('')
+  T('AD1c', 'Doublon fort = même e-mail ou même téléphone ; le réseau et le nom ne sont que des indices ; une raison inconnue est ignorée', 'a, d', forts, forts === 'ad')
+  const d = M.doublonsDe(bars[3]).join(',') + ' | ' + M.doublonsDe(bars[4]).length + ' | ' + M.doublonsDe(bars[5]).length
+  T('AD2c', 'Les raisons lisibles (« bidon » écartée), et zéro raison quand la base n’a rien envoyé', 'appareil | 0 | 0', d, d === 'appareil | 0 | 0')
+  const f = M.filtrerBars(bars, { statut: 'doublons' }).map((b) => b.id).sort().join('')
+  const n = M.compteurs(bars).doublons
+  T('AD3c', 'Le filtre « Doublons » et le compteur ne comptent que les cas forts, jamais un simple réseau commun', 'ad ; 2', `${f} ; ${n}`, f === 'ad' && n === 2)
+  T('AD4c', 'Les noms affichés', 'Même e-mail, Même téléphone, Même réseau, Même nom', Object.values(M.NOM_DOUBLON).join(', '), Object.values(M.NOM_DOUBLON).join(', ') === 'Même e-mail, Même téléphone, Même réseau, Même nom')
+}
+
 console.log('\nRÉSUMÉ', res.filter((r) => r.ok).length, 'conformes /', res.length)
 import { writeFileSync } from 'node:fs'; writeFileSync('tests-result.json', JSON.stringify(res, null, 1))

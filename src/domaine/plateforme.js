@@ -8,6 +8,12 @@ export const NOM_STATUT = { essai: 'En essai', actif: 'Actif', suspendu: 'Suspen
 export const NOM_PLAN = { essentiel: 'Essentiel', premium: 'Premium' }
 export const NOM_RAISON = { essai_fini: 'Essai terminé', essai_bientot: 'Essai bientôt fini', inactif: 'Aucune activité' }
 
+// Les ressemblances avec d'autres bars (calculées par la base, jamais d'e-mail ni d'adresse). Les deux premières sont fortes, les deux autres sont des indices.
+export const NOM_DOUBLON = { email: 'Même e-mail', appareil: 'Même téléphone', reseau: 'Même réseau', nom: 'Même nom' }
+export const DOUBLONS_FORTS = ['email', 'appareil']
+export const doublonsDe = (b) => (Array.isArray(b?.doublons) ? b.doublons.filter((r) => NOM_DOUBLON[r]) : [])
+export const aDoublonFort = (b) => doublonsDe(b).some((r) => DOUBLONS_FORTS.includes(r))
+
 const JOUR = 86400000
 const t = (x) => (x ? new Date(x).getTime() : NaN)
 
@@ -51,6 +57,7 @@ export function compteurs(bars, maintenant = Date.now()) {
     comptes: enService.reduce((s, b) => s + (b.nb_comptes || 0), 0),
     nouveauxCeMois: bars.filter((b) => t(b.cree_le) >= debutMois).length,
     aSurveiller: bars.filter((b) => aSurveiller(b, maintenant)).length,
+    doublons: bars.filter(aDoublonFort).length,
   }
 }
 
@@ -64,11 +71,11 @@ export const TRIS = {
 
 const sansAccent = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 
-// Filtrer et trier. statut : 'tous' | 'essai' | 'actif' | 'suspendu' | 'resilie' | 'surveiller' ; plan : 'tous' | 'essentiel' | 'premium'
+// Filtrer et trier. statut : 'tous' | 'essai' | 'actif' | 'suspendu' | 'resilie' | 'surveiller' | 'doublons' ; plan : 'tous' | 'essentiel' | 'premium'
 export function filtrerBars(bars, { statut = 'tous', plan = 'tous', recherche = '', tri = 'recentes' } = {}, maintenant = Date.now()) {
   const q = sansAccent(recherche).trim()
   return bars
-    .filter((b) => (statut === 'tous' ? true : statut === 'surveiller' ? aSurveiller(b, maintenant) : b.statut === statut))
+    .filter((b) => (statut === 'tous' ? true : statut === 'surveiller' ? aSurveiller(b, maintenant) : statut === 'doublons' ? aDoublonFort(b) : b.statut === statut))
     .filter((b) => plan === 'tous' || b.plan === plan)
     .filter((b) => !q || sansAccent(`${b.nom} ${b.promoteur_email} ${b.type}`).includes(q))
     .sort((TRIS[tri] || TRIS.recentes)[1])

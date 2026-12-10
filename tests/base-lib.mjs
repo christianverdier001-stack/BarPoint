@@ -17,12 +17,13 @@ export const bilan = (nom) => {
   return bons === resultats.length
 }
 // Exécute du SQL « comme » l'API de Supabase : rôle authenticated + jeton avec l'identifiant de l'utilisateur. uid = null : rôle anon.
-export async function req(uid, sql, params = [], role = uid ? 'authenticated' : 'anon') {
+export async function req(uid, sql, params = [], role = uid ? 'authenticated' : 'anon', entetes = null) {
   const c = await pool.connect()
   try {
     await c.query('begin')
     await c.query(`set local role ${role}`)
     await c.query("select set_config('request.jwt.claims', $1, true)", [JSON.stringify(uid ? { sub: uid, role } : { role })])
+    if (entetes) await c.query("select set_config('request.headers', $1, true)", [JSON.stringify(entetes)])
     const r = await c.query(sql, params)
     await c.query('commit')
     return { rows: r.rows, n: r.rowCount }

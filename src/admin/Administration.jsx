@@ -2,7 +2,7 @@
 // Elle voit des compteurs par bar (jamais les ventes ni la caisse d'un promoteur) et peut suspendre, réactiver, changer le plan, prolonger un essai.
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Bouton, Carte, Logo } from '../components/ui.jsx'
-import { NOM_PLAN, NOM_RAISON, NOM_STATUT, PLANS, STATUTS, TRIS, bonsEnCsv, compteurs, filtrerBars, joursDEssai, peutCocher, peutSupprimer, peutSuspendre, raisonsDeSurveillance } from '../domaine/plateforme.js'
+import { NOM_DOUBLON, NOM_PLAN, NOM_RAISON, NOM_STATUT, PLANS, STATUTS, TRIS, bonsEnCsv, compteurs, doublonsDe, filtrerBars, joursDEssai, peutCocher, peutSupprimer, peutSuspendre, raisonsDeSurveillance } from '../domaine/plateforme.js'
 import { proposerFichier } from '../fichier.js'
 import { marquerSortie } from '../deconnexion.js'
 import { changerPlan, changerStatut, chargerTout, deconnecter, prolongerEssai, supprimerBar } from './donnees.js'
@@ -24,7 +24,7 @@ const Corbeille = () => (
   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6" /></svg>
 )
 
-const Pastille = ({ className = '', children }) => <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-sm font-bold ${className}`}>{children}</span>
+const Pastille = ({ className = '', children, ...reste }) => <span {...reste} className={`inline-flex items-center rounded-full px-2 py-0.5 text-sm font-bold ${className}`}>{children}</span>
 
 function Interrupteur({ actif, desactive, label, onClick }) {
   return (
@@ -140,6 +140,7 @@ function Detail({ bar, maintenant, onFermer, agir, occupe, onStatut }) {
         <Pastille className={COULEUR_STATUT[bar.statut]}>{NOM_STATUT[bar.statut]}</Pastille>
         <Pastille className="bg-white/10 text-white/80">{NOM_PLAN[bar.plan]}</Pastille>
         {raisons.map((r) => <Pastille key={r} className="bg-alerte/15 text-alerte">{NOM_RAISON[r]}</Pastille>)}
+        {doublonsDe(bar).map((r) => <Pastille key={r} className="bg-orange-400/15 text-orange-300" data-doublon={r}>{NOM_DOUBLON[r]}</Pastille>)}
       </div>
       <div className="mb-4">
         {ligne('Promoteur', bar.promoteur_email || '—')}
@@ -240,7 +241,7 @@ export default function Administration() {
     ['Nouveaux ce mois', c.nouveauxCeMois, null],
     ['À surveiller', c.aSurveiller, 'surveiller'],
   ]
-  const CHIPS = [['tous', 'Tous', bars.length], ['actif', 'Actifs', c.actifs], ['essai', 'En essai', c.essai], ['suspendu', 'Suspendus', c.suspendus], ['resilie', 'Résiliés', c.resilies], ['surveiller', 'À surveiller', c.aSurveiller]]
+  const CHIPS = [['tous', 'Tous', bars.length], ['actif', 'Actifs', c.actifs], ['essai', 'En essai', c.essai], ['suspendu', 'Suspendus', c.suspendus], ['resilie', 'Résiliés', c.resilies], ['surveiller', 'À surveiller', c.aSurveiller], ['doublons', 'Doublons', c.doublons]]
   const champ = 'h-11 rounded-2xl border-2 border-white/15 bg-white/5 px-3 text-lg font-semibold text-white'
 
   return (
@@ -324,6 +325,7 @@ export default function Administration() {
                                 <Pastille className="bg-white/10 text-white/80">{NOM_PLAN[b.plan]}</Pastille>
                                 <Pastille className={COULEUR_STATUT[b.statut]}>{NOM_STATUT[b.statut]}</Pastille>
                                 {raisons.map((r) => <Pastille key={r} className="bg-alerte/15 text-alerte">{NOM_RAISON[r]}</Pastille>)}
+                                {doublonsDe(b).map((r) => <Pastille key={r} className="bg-orange-400/15 text-orange-300" data-doublon={r}>{NOM_DOUBLON[r]}</Pastille>)}
                               </div>
                             </div>
                             {!selection && <span aria-hidden="true" className="text-2xl text-white/40">›</span>}

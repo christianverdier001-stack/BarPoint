@@ -7,8 +7,12 @@ const appeler = async (nom, args) => {
   return data
 }
 export const chargerTout = async () => {
-  const [bars, invitations, journal] = await Promise.all([appeler('admin_bars'), appeler('admin_invitations'), appeler('admin_journal', { p_limite: 200 })])
-  return { bars: bars || [], invitations: invitations || [], journal: journal || [] }
+  const [bars, invitations, journal, doublons] = await Promise.all([
+    appeler('admin_bars'), appeler('admin_invitations'), appeler('admin_journal', { p_limite: 200 }),
+    appeler('admin_doublons').catch(() => []), // les doublons sont un plus : s'ils manquent, la console marche comme avant
+  ])
+  const parBar = new Map((doublons || []).map((d) => [d.etablissement_id, d]))
+  return { bars: (bars || []).map((b) => (parBar.has(b.id) ? { ...b, doublons: parBar.get(b.id).raisons || [], doublons_lies: parBar.get(b.id).lies || 0 } : b)), invitations: invitations || [], journal: journal || [] }
 }
 export const changerStatut = (bar, statut, motif = '') => appeler('admin_changer_statut', { p_bar: bar, p_statut: statut, p_motif: motif })
 export const changerPlan = (bar, plan) => appeler('admin_changer_plan', { p_bar: bar, p_plan: plan })

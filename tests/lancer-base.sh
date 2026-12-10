@@ -8,7 +8,7 @@ PGBIN=/usr/lib/postgresql/16/bin
 D="$(mktemp -d)"; chmod 755 "$D"; chown postgres "$D"
 cleanup() { runuser -u postgres -- $PGBIN/pg_ctl -D "$D/data" -m immediate stop >/dev/null 2>&1 || true; rm -rf "$D"; }
 trap cleanup EXIT
-runuser -u postgres -- $PGBIN/initdb -D "$D/data" -A trust -U postgres >/dev/null
+runuser -u postgres -- $PGBIN/initdb -D "$D/data" -A trust -U postgres -E UTF8 --locale=C.UTF-8 >/dev/null
 runuser -u postgres -- $PGBIN/pg_ctl -D "$D/data" -o "-p 54329 -k $D -c listen_addresses='' -c max_connections=60" -l "$D/log" -w start >/dev/null
 export PGHOST="$D" PGPORT=54329 PGUSER=postgres
 psql -qX -v ON_ERROR_STOP=1 -c "create database barpoint_test" postgres
@@ -28,6 +28,6 @@ JS
 (cd "$W" && node build.mjs)
 export MIGRATIONS="$P/supabase/migrations"
 cd "$W"
-for t in ${TESTS:-base-droits base-fuzz base-adapter base-synchro base-durcissement base-comptes base-notifications base-admin}; do [ -f "$t.mjs" ] && { echo; echo "=== $t ==="; node "$t.mjs"; }; done
+for t in ${TESTS:-base-droits base-fuzz base-adapter base-synchro base-durcissement base-comptes base-notifications base-admin base-doublons}; do [ -f "$t.mjs" ] && { echo; echo "=== $t ==="; node "$t.mjs"; }; done
 cp resultat-base.json "$HERE"/ 2>/dev/null || true
 rm -rf "$W"

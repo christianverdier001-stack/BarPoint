@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useStore, useDroits } from '../store.jsx'
 import { client } from '../donnees/clientSupabase.js'
+import { signalerAppareil } from '../donnees/appareil.js'
 import { raisonLisible } from '../donnees/depotSupabase.js'
 import { messageAuth } from '../auth.js'
 import { Retour, Bouton } from '../components/ui.jsx'
@@ -119,7 +120,8 @@ export default function Compte({ allerA, onConnexion }) {
     setOccupe(true); setErreur(null)
     try {
       const r = await client.rpc('creer_etablissement', { p_nom: nomNouveau.trim(), p_type: '' })
-      if (r.error) setErreur(messageAuth(r.error)); else nuage.choisirBar({ etablissementId: r.data, nom: nomNouveau.trim() })
+      if (r.error) setErreur(messageAuth(r.error))
+      else { await signalerAppareil(client, r.data); nuage.choisirBar({ etablissementId: r.data, nom: nomNouveau.trim() }) }
     } catch (e) { setErreur(messageAuth(e)) } finally { setOccupe(false) }
   }
   const resumeNuage = resume(nuage)

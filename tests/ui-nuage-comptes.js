@@ -34,6 +34,7 @@ const attendre = async (f, ms = 20000, pas = 250) => { const t0 = Date.now(); fo
   await Promise.all([p.waitForNavigation({ timeout: 25000 }).catch(() => null), clic(p, 'Créer mon bar')])
   await p.waitForTimeout(1000)
   T('K1 Le promoteur a son bar ouvert', (await txt(p)).includes(nomBar))
+  T('K1d Un identifiant d’appareil est gardé dans le navigateur (un seul mois gratuit par personne) et il n’a pas gêné la création du bar', /^app-[A-Za-z0-9-]{16,60}$/.test(await p.evaluate(() => localStorage.getItem('barpoint-appareil') || '')))
 
   T('K1a Le badge de l\'accueil dit « Promoteur »', await attendre(async () => /^Promoteur$/.test((await p.getByTestId('titre-connecte').innerText().catch(() => '')).trim()), 10000))
 
