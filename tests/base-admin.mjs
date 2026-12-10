@@ -1,0 +1,152 @@
+// Console du fondateur : accès réservé, suspension d'un bar refusée par la base, journal qui ne se modifie pas, aucun montant qui sort.
+// Sur un vrai PostgreSQL local.
+import { readFileSync } from 'node:fs'
+import { pool, admin, req, T, bilan, creerUtilisateur, creerBar, ajouterMembre, envoyer, code, randomUUID } from './base-lib.mjs'
+
+const MIG_FONDATEUR = readFileSync(`${process.env.MIGRATIONS}/20261223000100_fondateur_initial.sql`, 'utf8')
+const P = await creerUtilisateur('promoteur'), C = await creerUtilisateur('caissier'), X = await creerUtilisateur('autre'), Z = await creerUtilisateur('intrus')
+const bar = await creerBar(P, 'Bar promoteur'), barX = await creerBar(X, 'Bar autre')
+await ajouterMembre(C, bar, 'utilisateur')
+const F = randomUUID()
+const rpc = (uid, fn, args = '') => req(uid, `select * from public.${fn}(${args})`)
+
+// ---------- Avant toute désignation : personne n'est fondateur ----------
+{
+  const n = (await admin('select count(*) n from public.plateforme_admin')).rows[0].n
+  T('AD1', 'La migration ne désigne personne tant que le compte fondateur n’existe pas (elle ne casse rien)', '0 fondateur', n, n === '0')
+  const f = await req(P, 'select public.est_fondateur() as f')
+  T('AD2', 'Un promoteur n’est pas fondateur', 'false', String(f.rows?.[0].f), f.rows?.[0].f === false)
+}
+
+// ---------- La désignation par la migration : le compte avec la bonne adresse, personne d'autre ----------
+{
+  await admin("insert into auth.users (id, email) values ($1, 'BarPoiint@Gmail.com')", [F])
+  await admin(MIG_FONDATEUR)
+  await admin(MIG_FONDATEUR) // rejouée : rien de plus
+  const l = (await admin('select utilisateur from public.plateforme_admin')).rows.map((r) => r.utilisateur)
+  T('AD3', 'La migration désigne le compte de l’adresse du fondateur (casse sans importance), une seule fois, et personne d’autre', '1 ligne : F', `${l.length}`, l.length === 1 && l[0] === F)
+  const f = await req(F, 'select public.est_fondateur() as f')
+  T('AD4', 'Le fondateur est reconnu', 'true', String(f.rows?.[0].f), f.rows?.[0].f === true)
+}
+
+// ---------- L'accès : réservé au fondateur, côté base ----------
+{
+  const fns = [['admin_bars'], ['admin_invitations'], ['admin_journal', '50'], ['admin_changer_statut', `'${bar}', 'suspendu', ''`], ['admin_changer_plan', `'${bar}', 'premium'`], ['admin_prolonger_essai', `'${bar}', 10`]]
+  const refus = []
+  for (const uid of [P, C, X, Z]) for (const [fn, a] of fns) { const r = await rpc(uid, fn, a); if (r.error?.message !== 'pas_fondateur') refus.push(`${fn}:${code(r)}`) }
+  T('AD5', 'Promoteur, caissier ou inconnu : chaque fonction d’administration répond « pas_fondateur »', 'aucune exception', refus.join(' | ') || 'aucune', refus.length === 0)
+  const anon = []
+  for (const [fn, a] of [...fns, ['est_fondateur']]) { const r = await req(null, `select * from public.${fn}(${a || ''})`); if (!r.error) anon.push(fn) }
+  T('AD6', 'Sans compte connecté, aucune de ces fonctions n’est appelable', 'toutes refusées', anon.join(',') || 'toutes refusées', anon.length === 0)
+  const garde = await req(P, 'select public.exiger_fondateur()')
+  T('AD7', 'La garde interne n’est pas appelable de l’extérieur', 'permission refusée', code(garde), !!garde.error && /permission denied/.test(garde.error.message))
+}
+
+// ---------- Les tables sont fermées ----------
+{
+  const lecture = [], ecriture = []
+  for (const t of ['plateforme_admin', 'journal_plateforme']) {
+    for (const uid of [P, F]) { const r = await req(uid, `select count(*) from public.${t}`); if (!r.error) lecture.push(`${t}:${uid === F ? 'fondateur' : 'promoteur'}`) }
+  }
+  const ins = await req(P, 'insert into public.plateforme_admin (utilisateur) values ($1)', [P]); if (!ins.error) ecriture.push('promoteur s’ajoute fondateur')
+  const ins2 = await req(F, 'insert into public.plateforme_admin (utilisateur) values ($1)', [P]); if (!ins2.error) ecriture.push('le fondateur écrit directement')
+  const st = await req(P, "update public.etablissement set statut = 'actif', plan = 'premium' where id = $1", [bar]); if (!st.error) ecriture.push('le promoteur change son statut ou son plan')
+  const st2 = await req(F, "update public.etablissement set statut = 'actif' where id = $1", [bar]); if (!st2.error) ecriture.push('le fondateur change le statut sans passer par la fonction')
+  T('AD8', 'Aucun compte (même le fondateur) ne lit ou n’écrit ces tables directement ; un promoteur ne touche ni à son statut ni à son plan', 'tout refusé', `${lecture.join(',')} ${ecriture.join(',')}`.trim() || 'tout refusé', lecture.length === 0 && ecriture.length === 0)
+}
+
+// ---------- Ce que le fondateur voit : des compteurs, jamais l'argent ----------
+let lignes
+{
+  await envoyer(P, bar, 'AJOUTER_CASIERS', { id: 'beninoise', casiers: 5 })
+  await envoyer(P, bar, 'CAISSE_FOND', { montant: 98765 })
+  const inv = await req(P, "select public.inviter($1, 'Koffi', 'Caissier', array['caisse'], '', '') as code", [bar])
+  const r = await rpc(F, 'admin_bars')
+  lignes = r.rows || []
+  const miens = lignes.filter((x) => x.id === bar || x.id === barX) // la base peut contenir les bars d'autres suites
+  const b = lignes.find((x) => x.id === bar)
+  T('AD9', 'La liste montre tous les bars, avec comptes, invitations en attente, dernière activité et gestes des 7 jours', '2 bars ; comptes 2 ; 1 invitation ; 2 gestes', `${miens.length} bars ; ${b?.nb_comptes} comptes ; ${b?.nb_invitations} invit ; ${b?.gestes_7j} gestes`, miens.length === 2 && lignes.length >= 2 && b.nb_comptes === 2 && b.nb_invitations === 1 && b.gestes_7j === 2 && !!b.derniere_activite)
+  const cols = Object.keys(b || {}).sort().join(',')
+  const attendues = 'cree_le,derniere_activite,essai_fin,gestes_7j,id,nb_comptes,nb_invitations,nom,plan,promoteur_email,statut,statut_le,type'
+  T('AD10', 'Aucune colonne ne porte d’argent : ni ventes, ni caisse, ni journal (la caisse à 98 765 n’apparaît nulle part)', attendues, cols, cols === attendues && !JSON.stringify(lignes).includes('98765'))
+  const iv = await rpc(F, 'admin_invitations')
+  iv.rows = (iv.rows || []).filter((x) => x.bar_id === bar)
+  const ivCols = Object.keys(iv.rows?.[0] || {}).sort().join(',')
+  T('AD11', 'Les invitations sont listées SANS leur code (le code donne l’accès à un bar)', 'pas de colonne code', ivCols, iv.rows?.length === 1 && !ivCols.split(',').includes('code') && iv.rows[0].etat === 'en_attente' && !JSON.stringify(iv.rows).includes(inv.rows[0].code))
+}
+
+// ---------- Nouveau bar : un essai de 30 jours ----------
+{
+  const neuf = await req(Z, "select public.creer_etablissement('Bar neuf', 'Bar') as id")
+  const l = (await admin('select statut, plan, essai_fin from public.etablissement where id = $1', [neuf.rows[0].id])).rows[0]
+  const jours = Math.round((new Date(l.essai_fin) - Date.now()) / 86400000)
+  T('AD12', 'Un bar créé aujourd’hui commence en essai (30 jours), plan essentiel', 'essai / essentiel / ~30 j', `${l.statut} / ${l.plan} / ${jours} j`, l.statut === 'essai' && l.plan === 'essentiel' && jours >= 29 && jours <= 30)
+  const ancien = (await admin('select statut from public.etablissement where id = $1', [bar])).rows[0].statut
+  T('AD12b', 'Un bar de test inséré directement prend le défaut « essai » (les bars RÉELS déjà en service, eux, passent « actif » à la migration : à vérifier sur la vraie base)', 'essai', ancien, ancien === 'essai')
+}
+
+// ---------- Suspendre : la base refuse les nouveaux gestes, la lecture reste ----------
+{
+  await admin("update public.etablissement set statut = 'actif' where id in ($1, $2)", [bar, barX])
+  const avant = await envoyer(P, bar, 'AJOUTER_CASIERS', { id: 'beninoise', casiers: 1 })
+  const s = await rpc(F, 'admin_changer_statut', `'${bar}', 'suspendu', 'Abonnement impayé'`)
+  const promo = await envoyer(P, bar, 'AJOUTER_CASIERS', { id: 'beninoise', casiers: 1 })
+  const caissier = await envoyer(C, bar, 'PRISE', { heure: '20:00', panier: {}, serveurId: 'x' })
+  T('AD13', 'Bar suspendu : le promoteur ET le caissier sont refusés avec « bar_suspendu » (code de la famille « réessayer plus tard »)', '55000:bar_suspendu ×2', `${code(promo)} | ${code(caissier)}`, !avant.error && !s.error && promo.error?.message === 'bar_suspendu' && promo.error.code === '55000' && caissier.error?.message === 'bar_suspendu')
+  const lu = await req(P, 'select count(*) n from public.operation where etablissement_id = $1', [bar])
+  T('AD14', 'Bar suspendu : le promoteur relit toujours son journal (rien ne s’efface)', 'lecture possible, gestes gardés', `${lu.rows?.[0].n}`, Number(lu.rows?.[0].n) >= 3)
+  const autre = await envoyer(X, barX, 'AJOUTER_CASIERS', { id: 'beninoise', casiers: 1 })
+  T('AD15', 'Les autres bars ne sont pas touchés', 'accepté', code(autre), !autre.error)
+  const etranger = await envoyer(Z, bar, 'AJOUTER_CASIERS', { id: 'beninoise', casiers: 1 })
+  T('AD16', 'Un étranger qui essaie d’écrire dans le bar suspendu n’apprend pas qu’il est suspendu', 'pas « bar_suspendu »', code(etranger), !!etranger.error && etranger.error.message !== 'bar_suspendu')
+  const nb = (await admin('select count(*) n from public.operation where etablissement_id = $1', [bar])).rows[0].n
+  const react = await rpc(F, 'admin_changer_statut', `'${bar}', 'actif', 'Payé'`)
+  const apres = await envoyer(P, bar, 'AJOUTER_CASIERS', { id: 'beninoise', casiers: 1 })
+  const nb2 = (await admin('select count(*) n from public.operation where etablissement_id = $1', [bar])).rows[0].n
+  T('AD17', 'Réactivé : le promoteur écrit de nouveau, et les gestes refusés pendant la suspension n’ont rien laissé', 'accepté ; +1 geste', `${code(apres)} ; ${nb} -> ${nb2}`, !react.error && !apres.error && Number(nb2) === Number(nb) + 1)
+  await rpc(F, 'admin_changer_statut', `'${bar}', 'resilie', ''`)
+  const res = await envoyer(P, bar, 'AJOUTER_CASIERS', { id: 'beninoise', casiers: 1 })
+  T('AD18', 'Résilié : même refus qu’une suspension', 'bar_suspendu', code(res), res.error?.message === 'bar_suspendu')
+  await rpc(F, 'admin_changer_statut', `'${bar}', 'essai', ''`)
+  const ess = await envoyer(P, bar, 'AJOUTER_CASIERS', { id: 'beninoise', casiers: 1 })
+  const e = (await admin('select statut, essai_fin from public.etablissement where id = $1', [bar])).rows[0]
+  T('AD19', 'En essai : le bar travaille ; repasser en essai redonne 30 jours si la fin d’essai était dépassée ou absente', 'accepté ; fin d’essai dans le futur', `${code(ess)} ; ${e.essai_fin}`, !ess.error && e.statut === 'essai' && new Date(e.essai_fin) > new Date())
+}
+
+// ---------- Les décisions sont refusées si elles sont fausses ----------
+{
+  const bad = []
+  for (const [fn, a] of [['admin_changer_statut', `'${bar}', 'banni', ''`], ['admin_changer_statut', `'${bar}', null, ''`], ['admin_changer_plan', `'${bar}', 'gold'`], ['admin_prolonger_essai', `'${bar}', 0`], ['admin_prolonger_essai', `'${bar}', 366`], ['admin_changer_statut', `'${randomUUID()}', 'actif', ''`]]) {
+    const r = await rpc(F, fn, a); if (!r.error) bad.push(`${fn}(${a})`)
+  }
+  T('AD20', 'Statut ou plan inconnu, durée hors limites, bar inexistant : tout est refusé', 'six refus', bad.join(' | ') || 'six refus', bad.length === 0)
+  const avant = (await admin('select essai_fin from public.etablissement where id = $1', [bar])).rows[0].essai_fin
+  await rpc(F, 'admin_prolonger_essai', `'${bar}', 14`)
+  const apres = (await admin('select essai_fin from public.etablissement where id = $1', [bar])).rows[0].essai_fin
+  const jours = Math.round((new Date(apres) - new Date(avant)) / 86400000)
+  T('AD21', 'Prolonger un essai de 14 jours ajoute 14 jours à la fin d’essai', '+14 j', `+${jours} j`, jours === 14)
+  await rpc(F, 'admin_changer_plan', `'${bar}', 'premium'`)
+  const p = (await admin('select plan from public.etablissement where id = $1', [bar])).rows[0].plan
+  T('AD22', 'Le fondateur change le plan', 'premium', p, p === 'premium')
+}
+
+// ---------- Le journal ----------
+{
+  const nb0 = (await admin('select count(*) n from public.journal_plateforme')).rows[0].n
+  await rpc(F, 'admin_changer_plan', `'${bar}', 'premium'`)          // déjà premium : rien
+  await rpc(F, 'admin_changer_statut', `'${bar}', 'essai', 'encore'`) // déjà en essai : rien
+  const nb1 = (await admin('select count(*) n from public.journal_plateforme')).rows[0].n
+  T('AD23', 'Un changement qui ne change rien n’écrit rien dans le journal', 'même nombre de lignes', `${nb0} -> ${nb1}`, nb0 === nb1)
+  const j = await rpc(F, 'admin_journal', '200')
+  const actions = new Set((j.rows || []).map((x) => x.action))
+  T('AD24', 'Le journal d’activité mêle les décisions du fondateur, les bars créés et les comptes arrivés dans un bar', 'statut, plan, essai, bar_cree', [...actions].join(','), ['statut', 'plan', 'essai', 'bar_cree'].every((a) => actions.has(a)))
+  const motif = (j.rows || []).find((x) => x.action === 'statut' && /Abonnement impayé/.test(x.detail))
+  T('AD25', 'La décision garde l’ancien et le nouveau statut, et le motif', '« actif → suspendu : Abonnement impayé »', motif?.detail, /actif → suspendu : Abonnement impayé/.test(motif?.detail || ''))
+  const maj = await admin("update public.journal_plateforme set detail = 'effacé'").catch((e) => ({ error: e }))
+  const sup = await admin('delete from public.journal_plateforme').catch((e) => ({ error: e }))
+  T('AD26', 'Le journal de la plateforme ne se modifie pas et ne s’efface pas, même pour l’administrateur de la base', 'immuable ×2', `${maj.error?.message} | ${sup.error?.message}`, maj.error?.message === 'immuable' && sup.error?.message === 'immuable')
+  const lim = await rpc(F, 'admin_journal', '1')
+  T('AD27', 'La limite du journal est respectée (au moins 1)', '1 ligne', String(lim.rows?.length), lim.rows?.length === 1)
+}
+
+const ok = bilan('base-admin'); await pool.end(); process.exit(ok ? 0 : 1)

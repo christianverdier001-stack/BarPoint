@@ -26,7 +26,8 @@ const b = await rolldown({ input: 'src/entree.js', platform: 'node' })
 await b.write({ file: 'store.bundle.mjs', format: 'esm' })
 JS
 (cd "$W" && node build.mjs)
+export MIGRATIONS="$P/supabase/migrations"
 cd "$W"
-for t in ${TESTS:-base-droits base-fuzz base-adapter base-synchro base-durcissement base-comptes base-notifications}; do [ -f "$t.mjs" ] && { echo; echo "=== $t ==="; node "$t.mjs"; }; done
+for t in ${TESTS:-base-droits base-fuzz base-adapter base-synchro base-durcissement base-comptes base-notifications base-admin}; do [ -f "$t.mjs" ] && { echo; echo "=== $t ==="; node "$t.mjs"; }; done
 cp resultat-base.json "$HERE"/ 2>/dev/null || true
 rm -rf "$W"
