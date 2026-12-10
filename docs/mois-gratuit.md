@@ -64,7 +64,8 @@ Dans la console : une pastille orange par ressemblance, sur la ligne du bar et d
 
 - Migration `20261226000000_anti_doublons.sql` : table `bar_empreinte` (fermée à tous les comptes), un trigger à la création du bar, la fonction `enregistrer_appareil` (une seule fois par bar, par son gérant, dans le jour qui suit la création) et `admin_doublons` (fondateur seulement).
 - Tout est dans des blocs qui avalent les erreurs : la création d'un bar ne peut pas échouer à cause de cette mémoire.
+- Les comptes de test (`test-barpoint-…@gmail.com`) sont hors de la règle (migration `20261226000100`) : sinon les tests réels se bloqueraient entre eux 30 jours après le premier.
 - Un bar supprimé par le fondateur laisse sa trace : un essai consommé reste consommé.
 - Les anciens bars sont retenus par leur e-mail nettoyé et leur nom (pas d'appareil ni de réseau : on ne les a jamais vus). Les doublons déjà présents apparaissent donc dans la console dès la mise en ligne.
 - Le sel qui sert à hacher les adresses est créé dans la base à la migration. Il n'est écrit nulle part dans le dépôt.
-- Tests : `tests/base-doublons.mjs` (D1 à D29), `tests/tests.mjs` AD1c à AD4c, `tests/ui-admin.js` F1 à F6.
+- Tests : `tests/base-doublons.mjs` (D1 à D31), `tests/tests.mjs` AD1c à AD4c, `tests/ui-admin.js` F1 à F6.

@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 import { pool, admin, req, T, bilan, randomUUID, code } from './base-lib.mjs'
 
 const MIG = readFileSync(`${process.env.MIGRATIONS}/20261226000000_anti_doublons.sql`, 'utf8')
+const MIG2 = readFileSync(`${process.env.MIGRATIONS}/20261226000100_anti_doublons_sans_tests.sql`, 'utf8')
 const SAUVEGARDE = MIG.match(/insert into public\.bar_empreinte \(etablissement_id, email_h, nom_norm, fin_essai, cree_le\)[\s\S]*?on conflict do nothing;/)[0]
 
 const compte = async (email) => { const id = randomUUID(); await admin('insert into auth.users (id, email) values ($1, $2)', [id, email]); return id }
@@ -193,6 +194,23 @@ let A, ea
   const t = uniq(), u = await compte(`simple${t}@exemple.test`), id = await creer(u, `Bar tout simple ${t}`)
   const x = await bar(id)
   T('D29', 'Un bar sans aucun lien avec un autre garde son mois complet', '≈ 30 jours, essai', `${x.statut}, ${jours(x)} j`, x.statut === 'essai' && jours(x) >= 29)
+}
+
+// ---------- Les comptes de test sont hors de la règle ----------
+{
+  const t = uniq(), appareil = `app-${randomUUID()}`
+  const u1 = await compte(`test-barpoint-${t}a@gmail.com`), b1 = await creer(u1, `Bar de test un ${t}`, IP('41.74.9.9'))
+  await req(u1, 'select public.enregistrer_appareil($1, $2)', [b1, appareil])
+  await fixer(b1, 'essai', passe)
+  const u2 = await compte(`test-barpoint-${t}b@gmail.com`), b2 = await creer(u2, `Bar de test deux ${t}`, IP('41.74.9.9'))
+  await req(u2, 'select public.enregistrer_appareil($1, $2)', [b2, appareil])
+  const x2 = await bar(b2)
+  T('D30', 'Deux comptes de test (test-barpoint-…@gmail.com) sur le même appareil : aucune trace gardée, aucun plafond (les tests réels ne se bloquent pas entre eux)', 'pas d’empreinte ; ≈ 30 jours', `${(await emp(b1)) ? 'empreinte' : 'rien'} ; ${jours(x2)} j`, !(await emp(b1)) && !(await emp(b2)) && jours(x2) >= 29)
+  // ce que la migration retire : une mémoire de bar de test déjà enregistrée (l'ancienne version du trigger les retenait)
+  await admin('insert into public.bar_empreinte (etablissement_id, email_h, fin_essai) values ($1, $2, now())', [b1, 'h'])
+  const vrai = await creer(await compte(`vrai.client${t}@exemple.test`), `Vrai bar ${t}q`)
+  await admin(MIG2.slice(MIG2.indexOf('delete from public.bar_empreinte')))
+  T('D31', 'La migration efface la mémoire des bars de test déjà enregistrés, pas celle des vrais bars', 'test effacé, vrai gardé', `${(await emp(b1)) ? 'test gardé' : 'test effacé'}, ${(await emp(vrai)) ? 'vrai gardé' : 'vrai effacé'}`, !(await emp(b1)) && !!(await emp(vrai)))
 }
 
 const ok = bilan('base-doublons'); await pool.end(); process.exit(ok ? 0 : 1)
