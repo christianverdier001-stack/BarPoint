@@ -209,4 +209,51 @@ let lignes
   T('AD36', 'Supprimer deux fois : la seconde répond « bar_inconnu »', 'bar_inconnu', encore2.error?.message, encore2.error?.message === 'bar_inconnu')
 }
 
+// ---------- Fin de l'essai gratuit : un bar en essai dont la date est passée n'enregistre plus ----------
+{
+  const MIG_ANCIENS = readFileSync(`${process.env.MIGRATIONS}/20261225000100_essai_bars_existants.sql`, 'utf8')
+  const PE = await creerUtilisateur('promoteurEssai'), CE = await creerUtilisateur('caissierEssai'), XE = await creerUtilisateur('etrangerEssai')
+  const b = await creerBar(PE, 'Bar essai'); await ajouterMembre(CE, b, 'utilisateur')
+  const geste = (uid, montant) => envoyer(uid, b, 'CAISSE_FOND', { montant })
+  const fixer = (statut, fin) => admin('update public.etablissement set statut = $2, essai_fin = $3 where id = $1', [b, statut, fin])
+
+  await fixer('essai', new Date(Date.now() + 5 * 86400000).toISOString())
+  const avant = await geste(PE, 1000)
+  await fixer('essai', new Date(Date.now() - 60000).toISOString())
+  const p = await geste(PE, 2000), c = await geste(CE, 3000), etr = await geste(XE, 4000)
+  T('AD37', 'Essai en cours : les gestes passent ; essai terminé : le promoteur ET le caissier sont refusés (« essai_termine », code 55000)', 'accepté ; refusé ×2', `${code(avant)} ; ${code(p)} | ${code(c)}`, !avant.error && p.error?.code === '55000' && /essai_termine/.test(p.error.message) && c.error?.code === '55000' && /essai_termine/.test(c.error.message))
+  T('AD38', 'Un étranger n’apprend pas que l’essai est terminé (refus habituel, sans « essai_termine »)', 'refus sans la raison', code(etr), !!etr.error && !/essai_termine/.test(etr.error.message))
+  const lecture = await req(PE, 'select statut, essai_fin from public.etablissement where id = $1', [b])
+  T('AD39', 'La lecture reste possible, avec le statut et la date de fin (l’app les affiche)', 'statut essai + date passée', `${lecture.rows?.[0]?.statut} ${lecture.rows?.[0]?.essai_fin?.toISOString?.().slice(0, 10)}`, lecture.rows?.[0]?.statut === 'essai' && new Date(lecture.rows[0].essai_fin) < new Date())
+  const rien = await geste(PE, 2000).then((r) => r.error?.code)
+  await fixer('essai', null)
+  const sansDate = await geste(PE, 5000)
+  T('AD40', 'Un essai sans date de fin n’expire jamais', 'accepté', code(sansDate), !sansDate.error)
+  await fixer('actif', new Date(Date.now() - 86400000).toISOString())
+  const abonne = await geste(PE, 6000)
+  T('AD41', 'Un bar « actif » (abonné) n’expire jamais, même avec une vieille date d’essai', 'accepté', code(abonne), !abonne.error)
+  await fixer('essai', new Date(Date.now() - 86400000).toISOString())
+  const bloque = await geste(PE, 7000)
+  await rpc(F, 'admin_prolonger_essai', `'${b}', 7`)
+  const apresProlongation = await geste(PE, 7000)
+  T('AD42', 'Le fondateur prolonge l’essai de 7 jours : le bar enregistre de nouveau', 'refusé puis accepté', `${bloque.error?.code} puis ${code(apresProlongation)}`, bloque.error?.code === '55000' && !apresProlongation.error && rien === '55000')
+  await fixer('essai', new Date(Date.now() - 86400000).toISOString())
+  await rpc(F, 'admin_changer_statut', `'${b}', 'actif', 'a payé'`)
+  const paye = await geste(PE, 8000)
+  T('AD43', 'Le fondateur passe le bar en « actif » (il a payé) : le bar enregistre de nouveau', 'accepté', code(paye), !paye.error)
+
+  // les bars qui existaient déjà : un mois à partir de leur création
+  const A1 = await creerBar(PE, 'Ancien récent'), A2 = await creerBar(PE, 'Ancien décidé'), A3 = await creerBar(PE, 'Ancien suspendu'), A4 = await creerBar(PE, 'Ancien avec date')
+  await admin("update public.etablissement set statut = 'actif', essai_fin = null, cree_le = now() - interval '10 days' where id = any($1)", [[A1, A2]])
+  await admin("update public.etablissement set statut = 'suspendu', essai_fin = null where id = $1", [A3])
+  await admin("update public.etablissement set statut = 'actif', essai_fin = '2031-01-01' where id = $1", [A4])
+  await rpc(F, 'admin_changer_statut', `'${A2}', 'suspendu', 'x'`); await rpc(F, 'admin_changer_statut', `'${A2}', 'actif', 'rétabli à la main'`)
+  await admin(MIG_ANCIENS); await admin(MIG_ANCIENS) // rejouée : sans effet
+  const ligne = async (id) => (await admin('select statut, essai_fin, cree_le from public.etablissement where id = $1', [id])).rows[0]
+  const [l1, l2, l3, l4] = [await ligne(A1), await ligne(A2), await ligne(A3), await ligne(A4)]
+  const jours = Math.round((new Date(l1.essai_fin) - new Date(l1.cree_le)) / 86400000)
+  T('AD44', 'Un ancien bar « actif » sans date passe en essai : fin = création + 30 jours (donc dans 20 jours s’il a 10 jours)', 'essai, +30 j depuis la création', `${l1.statut}, +${jours} j`, l1.statut === 'essai' && jours === 30 && new Date(l1.essai_fin) > new Date())
+  T('AD45', 'La migration ne touche pas un bar dont le statut a été décidé à la main, un bar suspendu, ni un bar qui a déjà une date', 'actif ; suspendu ; actif', `${l2.statut} ; ${l3.statut} ; ${l4.statut}`, l2.statut === 'actif' && l2.essai_fin === null && l3.statut === 'suspendu' && l4.statut === 'actif')
+}
+
 const ok = bilan('base-admin'); await pool.end(); process.exit(ok ? 0 : 1)

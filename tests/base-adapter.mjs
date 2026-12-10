@@ -131,9 +131,9 @@ T('A1b', 'La base contient exactement ces opérations', '6 lignes', `${brut} lig
   const actif = await lire(clientSimule(A))
   // une base pas encore à jour (colonne absente) ou en erreur : le bar s'ouvre quand même, statut inconnu
   const c2 = clientSimule(A); const from = c2.from.bind(c2)
-  c2.from = (t) => { const b = from(t); if (t === 'etablissement') { const sel = b.select.bind(b); b.select = (cols) => { if (cols === 'statut') throw new Error('colonne absente'); return sel(cols) } } return b }
+  c2.from = (t) => { const b = from(t); if (t === 'etablissement') { const sel = b.select.bind(b); b.select = (cols) => { if (/^statut/.test(cols)) throw new Error('colonne absente'); return sel(cols) } } return b }
   const sans = await lire(c2)
-  T('A5', 'Le statut du bar est lu avec le journal, et son absence n’empêche jamais d’ouvrir le bar', 'essai ; suspendu ; actif ; inconnu (null) avec le journal intact', `${neuf.statutBar} ; ${susp.statutBar} ; ${actif.statutBar} ; ${sans.statutBar}/${sans.nbOperations} opérations`, neuf.statutBar === 'essai' && susp.statutBar === 'suspendu' && actif.statutBar === 'actif' && sans.statutBar === null && sans.nbOperations === neuf.nbOperations && susp.nbOperations === neuf.nbOperations)
+  T('A5', 'Le statut du bar est lu avec le journal, et son absence n’empêche jamais d’ouvrir le bar', 'essai ; suspendu ; actif ; inconnu (null) avec le journal intact', `${neuf.statutBar} ; ${susp.statutBar} ; ${actif.statutBar} ; ${sans.statutBar}/${sans.nbOperations} opérations`, neuf.statutBar === 'essai' && Math.round((new Date(neuf.essaiFin) - Date.now()) / 86400000) === 30 && susp.statutBar === 'suspendu' && actif.statutBar === 'actif' && sans.statutBar === null && sans.nbOperations === neuf.nbOperations && susp.nbOperations === neuf.nbOperations)
 }
 
 // ---------- Un long journal : plus de 1000 lignes (limite de Supabase) ----------

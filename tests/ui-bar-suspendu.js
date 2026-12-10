@@ -9,29 +9,30 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url')
 ;(async () => {
   const b = await chromium.launch()
   const erreurs = []
-  const ouvrir = async (statut) => {
-    const ctx = await b.newContext({ viewport: { width: 414, height: 896 }, deviceScaleFactor: 1 })
-    const sim = { statut, panne: false, appels: [] }
+  const ouvrir = async (statut, { essaiFin = null, staff = false, viewport = { width: 414, height: 896 } } = {}) => {
+    const ctx = await b.newContext({ viewport, deviceScaleFactor: 1 })
+    const sim = { statut, essaiFin, panne: false, coupure: false, appels: [] }
     const exp = Math.floor(Date.now() / 1000) + 3600
     const session = { access_token: `${b64({ alg: 'HS256' })}.${b64({ sub: 'u1', exp, role: 'authenticated' })}.sig`, token_type: 'bearer', expires_in: 3600, expires_at: exp, refresh_token: 'r', user: { id: 'u1', aud: 'authenticated', role: 'authenticated', email: 'promoteur@x.test', app_metadata: {}, user_metadata: { prenom: 'Awa' }, created_at: new Date().toISOString() } }
     await ctx.addInitScript(([s]) => { try { localStorage.setItem('barpoint-compte', JSON.stringify(s)); localStorage.setItem('barpoint-nuage', JSON.stringify({ etablissementId: 'bar1', nom: 'Le Palmier' })) } catch { /* rien */ } }, [session])
     await ctx.route(/supabase\.co\//, async (route) => {
+      if (sim.coupure) return route.abort('internetdisconnected')
       const req = route.request(), u = req.url(), h = { 'access-control-allow-origin': '*' }
       const json = (corps, status = 200) => route.fulfill({ status, contentType: 'application/json', headers: h, body: JSON.stringify(corps) })
       if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: { ...h, 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' } })
       const unique = /vnd\.pgrst\.object/.test(req.headers().accept || '')
       if (/rpc\/est_fondateur/.test(u)) return json(false)
       if (/\/rest\/v1\/etablissement\?/.test(u)) {
-        if (/select=statut/.test(decodeURIComponent(u))) { sim.appels.push('statut'); return sim.panne ? json({ message: 'boom' }, 500) : json({ statut: sim.statut }) }
+        if (/select=statut/.test(decodeURIComponent(u))) { sim.appels.push('statut'); return sim.panne ? json({ message: 'boom' }, 500) : json({ statut: sim.statut, essai_fin: sim.essaiFin }) }
         return json(unique ? { id: 'bar1', nom: 'Le Palmier', type: 'Bar' } : [{ id: 'bar1', nom: 'Le Palmier', type: 'Bar' }])
       }
       if (/\/rest\/v1\/etat_soiree/.test(u)) return json(unique ? { cloture: false } : [{ cloture: false }])
-      if (/\/rest\/v1\/adhesion/.test(u)) return json(unique ? { role: 'gerant', nom: 'Awa', libelle: '', droits: [], actif: true } : [{ role: 'gerant', nom: 'Awa', libelle: '', droits: [], actif: true }])
+      if (/\/rest\/v1\/adhesion/.test(u)) { const m = staff ? { role: 'utilisateur', nom: 'Koffi', libelle: 'Caissier', droits: ['caisse'], actif: true } : { role: 'gerant', nom: 'Awa', libelle: '', droits: [], actif: true }; return json(unique ? m : [m]) }
       return json([])
     })
     const p = await ctx.newPage(); p.on('pageerror', (e) => erreurs.push(e.message))
     await p.goto(URL_APP); await p.waitForTimeout(2600)
-    return { ctx, p, sim }
+    return { ctx, p, sim, charger: async () => { await p.reload(); await p.waitForTimeout(2600) } }
   }
   const txt = (p) => p.locator('body').innerText()
 
@@ -68,6 +69,69 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url')
   { // essai et actif : jamais de bandeau
     const { ctx, p } = await ouvrir('essai')
     T('S8 Bar en essai : aucun bandeau', await p.getByTestId('bar-suspendu').count() === 0)
+    await ctx.close()
+  }
+  // ---------- La période gratuite ----------
+  const J = 86400000, dans = (ms) => new Date(Date.now() + ms).toISOString()
+  const mur = (p) => p.getByTestId('mur-fin-essai')
+  {
+    const { ctx, p, sim } = await ouvrir('essai', { essaiFin: dans(-3600000) })
+    const m = mur(p)
+    T('P1 Période gratuite finie : un écran plein s’affiche avec le message et le numéro à contacter', await m.count() === 1 && /Ta période gratuite est terminée/.test(await m.innerText()) && /Pour renouveler ton accès, contacte le \+229 01 96 15 99 94\./.test(await m.innerText()))
+    const href = (await m.getByRole('link', { name: 'Écrire sur WhatsApp' }).getAttribute('href')) || '', tel = (await m.getByRole('link', { name: /Appeler/ }).getAttribute('href')) || ''
+    T('P2 Boutons : WhatsApp prérempli (renouveler + nom du bar) et appel direct', /^https:\/\/wa\.me\/2290196159994\?text=/.test(href) && /renouveler/.test(decodeURIComponent(href)) && decodeURIComponent(href).includes('Le Palmier') && tel === 'tel:+2290196159994', `${href.slice(0, 50)} ${tel}`)
+    T('P3 L’écran recouvre tout : l’app derrière n’est pas touchable', await p.evaluate(() => [[200, 450], [200, 880], [200, 20]].every(([x, y]) => !!document.elementFromPoint(x, y)?.closest('[data-testid="mur-fin-essai"]'))))
+    await p.screenshot({ path: process.env.CAPTURE_MUR || 'mur-fin-essai.png' })
+    await m.getByRole('button', { name: /vérifier mon accès/ }).click(); await p.waitForTimeout(900)
+    T('P4 « Vérifier mon accès » avant renouvellement : l’écran reste et le dit', await m.count() === 1 && /Pas encore renouvelé/.test(await m.innerText()))
+    sim.essaiFin = dans(20 * J)
+    await m.getByRole('button', { name: /vérifier mon accès/ }).click(); await p.waitForTimeout(1200)
+    T('P5 Le fondateur a prolongé : « Vérifier mon accès » débloque tout de suite', await mur(p).count() === 0 && await p.getByRole('navigation', { name: 'Menu principal' }).count() === 1)
+    await ctx.close()
+  }
+  { // sans réseau : la date est gardée sur le téléphone, l'écran s'affiche quand même
+    const o = await ouvrir('essai', { essaiFin: dans(-3600000) })
+    o.sim.coupure = true; await o.charger()
+    T('P6 Sans réseau (après une première ouverture) : l’écran de fin de période est quand même là', await mur(o.p).count() === 1)
+    await o.ctx.close()
+  }
+  { // un compte qui n'est pas le promoteur
+    const { ctx, p } = await ouvrir('essai', { essaiFin: dans(-3600000), staff: true })
+    T('P7 Un caissier voit l’écran, avec « Dis au promoteur de contacter… »', await mur(p).count() === 1 && /Dis au promoteur du bar de contacter le \+229 01 96 15 99 94/.test(await mur(p).innerText()))
+    await ctx.close()
+  }
+  { // abonné, essai loin, suspendu : pas de mur
+    const a = await ouvrir('actif', { essaiFin: dans(-9 * J) }), e = await ouvrir('essai', { essaiFin: dans(20 * J) }), s2 = await ouvrir('suspendu')
+    T('P8 Bar abonné (même avec une vieille date d’essai), essai à 20 jours : ni écran ni rappel', await mur(a.p).count() === 0 && await mur(e.p).count() === 0 && await a.p.getByTestId('rappel-essai').count() === 0 && await e.p.getByTestId('rappel-essai').count() === 0)
+    T('P9 Bar suspendu : le bandeau habituel, pas l’écran de fin de période', await mur(s2.p).count() === 0 && await s2.p.getByTestId('bar-suspendu').count() === 1)
+    await a.ctx.close(); await e.ctx.close(); await s2.ctx.close()
+  }
+  { // les rappels : une fois à 7 jours, une fois à 3 jours
+    const o = await ouvrir('essai', { essaiFin: dans(6.5 * J) }), p = o.p
+    const rap = p.getByTestId('rappel-essai')
+    T('P10 À 7 jours de la fin : un message « Ta période gratuite finit dans 7 jours. » avec le numéro', await rap.count() === 1 && /Ta période gratuite finit dans 7 jours\./.test(await p.getByRole('dialog').innerText()) && /\+229 01 96 15 99 94/.test(await p.getByRole('dialog').innerText()))
+    await p.screenshot({ path: process.env.CAPTURE_RAPPEL || 'rappel-essai.png' })
+    await p.getByRole('button', { name: 'Plus tard' }).click()
+    await o.charger()
+    T('P11 Une seule fois : à la réouverture, le rappel de 7 jours ne revient pas', await rap.count() === 0)
+    o.sim.essaiFin = dans(5 * J); await o.charger()
+    T('P12 À 5 jours : rien de plus (le rappel de 7 jours est déjà passé)', await rap.count() === 0)
+    o.sim.essaiFin = dans(2.5 * J); await o.charger()
+    T('P13 À 3 jours de la fin : le 2e message, « finit dans 3 jours »', await rap.count() === 1 && /finit dans 3 jours\./.test(await p.getByRole('dialog').innerText()))
+    await p.keyboard.press('Escape'); await o.charger()
+    T('P14 Une seule fois aussi : il ne revient pas, ni à 3 jours ni à 1 jour', await rap.count() === 0 && (o.sim.essaiFin = dans(0.5 * J), await o.charger(), await rap.count() === 0))
+    await o.ctx.close()
+    const r2 = await ouvrir('essai', { essaiFin: dans(1.5 * J) })
+    T('P15 Un bar qui ne s’ouvre qu’à 2 jours de la fin : le message « 3 jours » une seule fois (pas de message périmé après)', await r2.p.getByTestId('rappel-essai').count() === 1 && /finit dans 2 jours\./.test(await r2.p.getByRole('dialog').innerText()))
+    await r2.ctx.close()
+    const st = await ouvrir('essai', { essaiFin: dans(2 * J), staff: true })
+    T('P16 Le rappel n’est que pour le promoteur : un caissier ne le voit pas', await st.p.getByTestId('rappel-essai').count() === 0)
+    await st.ctx.close()
+  }
+  { // grand écran : l'écran de fin de période recouvre aussi le menu de gauche
+    const { ctx, p } = await ouvrir('essai', { essaiFin: dans(-3600000), viewport: { width: 1100, height: 800 } })
+    T('P17 Sur ordinateur, l’écran recouvre tout, menu de gauche compris', await mur(p).count() === 1 && await p.evaluate(() => [[30, 300], [550, 400], [1070, 780], [30, 780]].every(([x, y]) => !!document.elementFromPoint(x, y)?.closest('[data-testid="mur-fin-essai"]'))))
+    await p.screenshot({ path: process.env.CAPTURE_MUR_PC || 'mur-fin-essai-pc.png' })
     await ctx.close()
   }
   T('C1 Aucune erreur JavaScript pendant tout le test', erreurs.length === 0, erreurs.slice(0, 2).join(' | '))

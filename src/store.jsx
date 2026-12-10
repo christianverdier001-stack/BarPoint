@@ -83,7 +83,7 @@ export function StoreProvider({ children }) {
   const [lecture, setLecture] = useState({ phase: N ? 'demarrage' : 'local', erreur: null, le: null })
   const [session, setSession] = useState(undefined) // undefined : on ne sait pas encore ; null : pas connecté
   const [acces, setAcces] = useState(() => (N ? N.lireAcces() : null)) // { role, nom, libelle, droits, actif } ; null = pas encore su
-  const [statutBar, setStatutBar] = useState(null) // essai | actif | suspendu | resilie ; null = pas su (le bar reste utilisable)
+  const [abo, setAbo] = useState(() => (N ? N.lireAbo() : null)) // { statut, essaiFin } : essai | actif | suspendu | resilie ; null = pas su (le bar reste utilisable)
   surSync.current = setSync
   // Notifications : la liste gardée sur ce téléphone, et ce qui vient d'arriver (bandeau en haut de l'écran, quelques secondes)
   const eidNotif = cfg?.etablissementId || 'local'
@@ -113,7 +113,7 @@ export function StoreProvider({ children }) {
       changer(e)
       N.ecrireCopie(e)
       if (r.acces) { setAcces(r.acces); N.ecrireAcces(r.acces) }
-      setStatutBar(r.statutBar || null)
+      if (r.statutBar) { const a = { statut: r.statutBar, essaiFin: r.essaiFin || null }; setAbo(a); N.ecrireAbo(a) }
       setLecture({ phase: 'a_jour', erreur: null, le: Date.now() })
     } else {
       const bloque = /bar_introuvable|lecture_reservee_au_gerant/.test(r.erreur)
@@ -306,12 +306,13 @@ export function StoreProvider({ children }) {
     lecture,
     sync,
     acces,                                // les droits de ce compte dans ce bar (null : promoteur ou pas encore su)
-    statutBar,                            // le statut du bar décidé par BarPoint : suspendu et résilié = lecture seule
+    statutBar: abo?.statut || null,       // le statut du bar décidé par BarPoint : suspendu et résilié = lecture seule
+    essaiFin: abo?.essaiFin || null,      // la fin de la période gratuite (statut « essai »)
     recaler,
     effacerRefus: () => N?.sync.effacerRefus(),
     // Choisir le bar à ouvrir (ou null pour revenir au mode local) : la page se recharge pour tout remettre à plat
     choisirBar(c) { if (ecrireConfig(localStorage, c)) window.location.reload(); else return false },
-  }), [N, cfg, session, lecture, sync, recaler, acces, statutBar])
+  }), [N, cfg, session, lecture, sync, recaler, acces, abo])
 
   const value = useMemo(() => ({ etat: etatVu, calc, dispatch, sauvegarde, nuage: nuageInfo, notifications }), [etatVu, calc, dispatch, sauvegarde, nuageInfo, notifications])
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>

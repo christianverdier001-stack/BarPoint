@@ -1060,5 +1060,24 @@ const payer = (e, who, lignes, pay = 'especes', extra = {}) => { e = prise(e, wh
   T('AP11', 'Jours d’essai : 2 jours restants, -2 si dépassé, rien sans fin d’essai', '2 ; -2 ; null', j, j === '2 ; -2 ; null')
 }
 
+
+// ---- Abonnement : un mois gratuit, puis renouveler ----
+{
+  const NOW = new Date('2026-12-10T12:00:00Z').getTime(), J = 86400000
+  const dans = (ms) => new Date(NOW + ms).toISOString()
+  const e = (statut, essaiFin) => M.etatAcces({ statut, essaiFin }, NOW)
+  const a1 = [e('essai', dans(10 * J)), e('essai', dans(-60000)), e('essai', null), e('actif', dans(-5 * J)), e('suspendu', dans(10 * J)), e('resilie', null)].map((x) => `${x.etat}${x.jours !== null ? ':' + x.jours : ''}`).join(' ; ')
+  T('AB1', 'Accès : essai en cours (10 j), essai fini il y a 1 minute, essai sans date, abonné avec vieille date, suspendu, résilié', 'essai:10 ; essai_termine:0 ; ok ; ok ; suspendu ; resilie', a1, a1 === 'essai:10 ; essai_termine:0 ; ok ; ok ; suspendu ; resilie')
+  const a2 = [M.joursRestants(dans(1000), NOW), M.joursRestants(dans(J), NOW), M.joursRestants(dans(J + 1000), NOW), M.joursRestants(dans(-2 * J), NOW), M.joursRestants(null, NOW)].map(String).join(' ; ')
+  T('AB2', 'Jours restants arrondis vers le haut : 1 seconde = 1 jour, 24 h = 1 jour, 24 h et 1 s = 2 jours, dépassé = négatif, sans date = rien', '1 ; 1 ; 2 ; -2 ; null', a2, a2 === '1 ; 1 ; 2 ; -2 ; null')
+  const r = (j, d) => { const x = M.rappelAMontrer(j, d); return x ? x.seuil : '-' }
+  const a3 = [r(8, []), r(7, []), r(5, [7]), r(5, []), r(3, [7]), r(3, []), r(2, [7, 3]), r(1, [7]), r(0, []), r(null, [])].join(' ')
+  T('AB3', 'Rappels : rien à 8 j ; « 7 » à 7 j ; rien à 5 j si le 7 est déjà vu ; « 3 » à 3 j ; rien après les deux ; « 3 » à 1 j ; rien à la fin', '- 7 - 7 3 3 - 3 - -', a3, a3 === '- 7 - 7 3 3 - 3 - -')
+  const x = M.rappelAMontrer(2, [])
+  T('AB4', 'Ouvrir l’app pour la 1re fois à 2 jours de la fin : on montre « 3 » une fois, et on retient aussi « 7 » (pas de rappel périmé ensuite)', 'seuil 3, retient 7 et 3', `seuil ${x.seuil}, retient ${x.marquer}`, x.seuil === 3 && x.marquer.join() === '7,3' && M.rappelAMontrer(2, x.marquer) === null)
+  const t = [M.texteRappel(7), M.texteRappel(1), M.texteRenouveler(M.numeroLisible('2290196159994')), M.numeroLisible('0196159994')].join(' | ')
+  T('AB5', 'Les textes : « finit dans 7 jours », « dans 1 jour » (singulier), numéro lisible +229 01 96 15 99 94', 'Ta période gratuite finit dans 7 jours. | … dans 1 jour. | Pour renouveler ton accès, contacte le +229 01 96 15 99 94. | +0196159994', t, t === 'Ta période gratuite finit dans 7 jours. | Ta période gratuite finit dans 1 jour. | Pour renouveler ton accès, contacte le +229 01 96 15 99 94. | +0196159994')
+}
+
 console.log('\nRÉSUMÉ', res.filter((r) => r.ok).length, 'conformes /', res.length)
 import { writeFileSync } from 'node:fs'; writeFileSync('tests-result.json', JSON.stringify(res, null, 1))

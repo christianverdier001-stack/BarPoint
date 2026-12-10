@@ -11,6 +11,10 @@ export const lienDemande = (bar, tel) =>
 export const lienQuestion = (bar) =>
   `https://wa.me/${WHATSAPP_DEMANDES}?text=${encodeURIComponent(`Bonjour, j'ai une question sur BarPoint.${bar ? `\nBar : ${bar}` : ''}`)}`
 
+// Fin de la période gratuite : le promoteur écrit pour renouveler son accès
+export const lienRenouvellement = (bar) =>
+  `https://wa.me/${WHATSAPP_DEMANDES}?text=${encodeURIComponent(`Bonjour, je veux renouveler mon accès à BarPoint.${bar ? `\nBar : ${bar}` : ''}`)}`
+
 export default function Offre() {
   const { dispatch } = useStore()
   const [lien, setLien] = useState(null)

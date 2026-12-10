@@ -13,6 +13,7 @@ export const CLE_CONFIG = 'barpoint-nuage'
 const cleFile = (id) => `barpoint-file-${id}`
 const cleCopie = (id) => `barpoint-copie-${id}`
 const cleAcces = (id) => `barpoint-acces-${id}`
+const cleAbo = (id) => `barpoint-abo-${id}`
 
 // Quel bar ce téléphone ouvre-t-il ? { etablissementId, nom } ou null (mode local / démo)
 export function lireConfig(stockage) {
@@ -42,13 +43,16 @@ export function creerNuage({ client, etablissementId, nom, stockage, surChangeme
   // Les droits de ce compte dans ce bar, gardés pour travailler sans réseau ({ role, libelle, droits } ou null : inconnu = promoteur historique)
   const lireAcces = () => { try { return JSON.parse(stockage.getItem(cleAcces(etablissementId)) || 'null') } catch { return null } }
   const ecrireAcces = (a) => { try { a ? stockage.setItem(cleAcces(etablissementId), JSON.stringify(a)) : stockage.removeItem(cleAcces(etablissementId)); return true } catch { return false } }
+  // L'abonnement du bar ({ statut, essaiFin }), gardé pour que l'écran de fin d'essai marche aussi sans réseau
+  const lireAbo = () => { try { return JSON.parse(stockage.getItem(cleAbo(etablissementId)) || 'null') } catch { return null } }
+  const ecrireAbo = (a) => { try { a ? stockage.setItem(cleAbo(etablissementId), JSON.stringify(a)) : stockage.removeItem(cleAbo(etablissementId)); return true } catch { return false } }
   const ecrireCopie = (etat) => { try { stockage.setItem(cleCopie(etablissementId), instantane(etat)); return true } catch { return false } }
 
   // Les lignes en attente rejouées par-dessus un état
   const rejouerFile = (etat, lignes) => lignes.reduce((e, l) => reducteur(e, depuisOperation(l)), etat)
 
   return {
-    depot, sync, lireCopie, ecrireCopie, lireAcces, ecrireAcces,
+    depot, sync, lireCopie, ecrireCopie, lireAcces, ecrireAcces, lireAbo, ecrireAbo,
     // état de départ : la copie du téléphone + ce qui attend d'être envoyé (déjà dedans, mais les rejouer est sans danger : même identifiant)
     depart() {
       const c = lireCopie()
@@ -69,8 +73,8 @@ export function creerNuage({ client, etablissementId, nom, stockage, surChangeme
       suivi = sync.file()
       recalage = (async () => {
         try {
-          const { etat, nbOperations, acces, statutBar } = await depot.charger()
-          return { ok: true, etat: rejouerFile(etat, suivi), nbOperations, acces, statutBar }
+          const { etat, nbOperations, acces, statutBar, essaiFin } = await depot.charger()
+          return { ok: true, etat: rejouerFile(etat, suivi), nbOperations, acces, statutBar, essaiFin }
         } catch (e) {
           return { ok: false, erreur: String(e?.message || e) }
         } finally { suivi = null; recalage = null }

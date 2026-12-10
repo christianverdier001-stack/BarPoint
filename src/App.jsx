@@ -32,6 +32,8 @@ import ChoixBar from './screens/ChoixBar.jsx'
 import InstallerApp from './components/InstallerApp.jsx'
 import MiseAJour from './components/MiseAJour.jsx'
 import BandeauBarSuspendu from './components/BandeauBarSuspendu.jsx'
+import MurFinEssai from './components/MurFinEssai.jsx'
+import RappelEssai from './components/RappelEssai.jsx'
 import Offre from './screens/Offre.jsx'
 import Compte, { Pastille } from './screens/Compte.jsx'
 import { IconeAccueil, IconeCaisse, IconeServeurs, IconeStock, IconeSoir, IconeMenu, IconeSortie, BoutonMenu, LogoHorizontal, Feuille, Bouton } from './components/ui.jsx'
@@ -277,6 +279,8 @@ export default function App() {
         {modeConnexion && <Connexion key={modeConnexion} mode={modeConnexion} allerA={allerA} onRetour={retourConnexion} onSansCompte={sorti ? sansCompte : null} onTermine={(vers) => { setConnexion(null); if (vers) allerA(vers) }} />}
         <ChoixBar />
         <InstallerApp />
+        <RappelEssai masque={accueil || !!modeConnexion || sorti} />
+        <MurFinEssai />
         <MiseAJour masque={accueil || !!modeConnexion} />
       </div>
     </div>

@@ -78,11 +78,12 @@ export function creerDepotSupabase({ client, etablissementId }) {
       const uid = s.data?.session?.user?.id
       const mon = uid ? await client.from('adhesion').select('role, nom, libelle, droits, actif').eq('etablissement_id', etablissementId).eq('utilisateur', uid).maybeSingle() : null
       const acces = mon?.data ? { role: mon.data.role, nom: mon.data.nom, libelle: mon.data.libelle, droits: mon.data.droits || [], actif: mon.data.actif } : null
-      // Le statut du bar (essai, actif, suspendu, résilié). Lu à part : une base pas encore à jour ou une erreur ne doit jamais empêcher d'ouvrir le bar.
-      let statutBar = null
+      // Le statut du bar (essai, actif, suspendu, résilié) et la fin de sa période gratuite. Lus à part : une base pas encore à jour
+      // ou une erreur ne doit jamais empêcher d'ouvrir le bar.
+      let statutBar = null, essaiFin = null
       try {
-        const st = await client.from('etablissement').select('statut').eq('id', etablissementId).maybeSingle()
-        if (!st.error && st.data?.statut) statutBar = st.data.statut
+        const st = await client.from('etablissement').select('statut, essai_fin').eq('id', etablissementId).maybeSingle()
+        if (!st.error && st.data?.statut) { statutBar = st.data.statut; essaiFin = st.data.essai_fin || null }
       } catch { /* inconnu : le bar reste utilisable */ }
       const lignes = []
       let pages = 0
@@ -94,7 +95,7 @@ export function creerDepotSupabase({ client, etablissementId }) {
         if (page.data.length < TAILLE_PAGE) break
       }
       const etat = rejouer(etatVide(bar.data.nom), lignes)
-      return { etat, nbOperations: lignes.length, pages, acces, statutBar }
+      return { etat, nbOperations: lignes.length, pages, acces, statutBar, essaiFin }
     },
 
     // Envoie UNE ligne. Réponses possibles :
