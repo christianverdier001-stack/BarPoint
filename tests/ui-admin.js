@@ -1,0 +1,176 @@
+// La console du fondateur dans le navigateur. La base est SIMULÉE (toutes les requêtes vers Supabase sont interceptées) :
+// ce test vérifie l'écran et ce qu'il envoie, pas la base (la base a ses tests : tests/base-admin.mjs).
+// Les mots de passe de ce fichier sont faux et ne servent qu'à remplir le formulaire.
+const { chromium } = require('playwright')
+const URL_APP = process.env.URL_APP || 'http://localhost:8765/index.html'
+const res = []
+const T = (nom, ok, info = '') => { res.push({ nom, ok }); console.log(`${ok ? 'OK   ' : 'ECHEC'} ${nom}${info ? ' : ' + info : ''}`) }
+const J = 86400000, il = (j) => new Date(Date.now() - j * J).toISOString(), dans = (j) => new Date(Date.now() + j * J).toISOString()
+const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url')
+
+function baseSimulee({ fondateur }) {
+  const etat = {
+    bars: [
+      { id: 'b1', nom: 'Chez Maman Adèle', type: 'Bar', cree_le: il(60), statut: 'actif', plan: 'premium', essai_fin: null, statut_le: il(60), promoteur_email: 'adele@x.test', nb_comptes: 4, nb_invitations: 1, derniere_activite: il(0), gestes_7j: 120 },
+      { id: 'b2', nom: 'Le Palmier', type: 'Bar', cree_le: il(5), statut: 'essai', plan: 'essentiel', essai_fin: dans(2), statut_le: il(5), promoteur_email: 'palmier@x.test', nb_comptes: 2, nb_invitations: 0, derniere_activite: il(1), gestes_7j: 30 },
+      { id: 'b3', nom: 'Étoile du Nord', type: 'Bar', cree_le: il(40), statut: 'actif', plan: 'essentiel', essai_fin: null, statut_le: il(40), promoteur_email: 'etoile@x.test', nb_comptes: 1, nb_invitations: 0, derniere_activite: il(12), gestes_7j: 0 },
+      { id: 'b4', nom: 'Vieux Port', type: 'Bar', cree_le: il(90), statut: 'resilie', plan: 'essentiel', essai_fin: null, statut_le: il(10), promoteur_email: 'port@x.test', nb_comptes: 2, nb_invitations: 0, derniere_activite: il(30), gestes_7j: 0 },
+    ],
+    invitations: [
+      { id: 'i1', bar_id: 'b1', bar: 'Chez Maman Adèle', nom: 'Awa', libelle: 'Serveuse', cree_le: il(1), expire_le: dans(6), etat: 'en_attente' },
+      { id: 'i2', bar_id: 'b2', bar: 'Le Palmier', nom: 'Koffi', libelle: 'Caissier', cree_le: il(4), expire_le: dans(3), etat: 'utilisee' },
+    ],
+    journal: [{ le: il(0), action: 'bar_cree', nom_bar: 'Le Palmier', detail: '' }],
+    appels: [], estFondateurAppels: 0, coupure: false,
+  }
+  const reponse = (route, corps, status = 200) => route.fulfill({ status, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(corps) })
+  const installer = async (ctx) => {
+    await ctx.route(/supabase\.co\//, async (route) => {
+      const req = route.request(), u = req.url()
+      if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' } })
+      if (/\/auth\/v1\/token/.test(u)) {
+        const uid = fondateur ? 'uid-fondateur' : 'uid-bar'
+        return reponse(route, { access_token: `${b64({ alg: 'HS256' })}.${b64({ sub: uid, exp: Math.floor(Date.now() / 1000) + 3600, role: 'authenticated' })}.sig`, token_type: 'bearer', expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, refresh_token: 'r', user: { id: uid, aud: 'authenticated', role: 'authenticated', email: fondateur ? 'fondateur@x.test' : 'promoteur@x.test', app_metadata: {}, user_metadata: {}, created_at: il(100) } })
+      }
+      if (/\/auth\/v1\/logout/.test(u)) return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*' } })
+      const m = u.match(/\/rest\/v1\/rpc\/(\w+)/)
+      if (m) {
+        const nom = m[1]; let corps = {}; try { corps = JSON.parse(req.postData() || '{}') } catch { /* sans corps */ }
+        if (nom === 'est_fondateur') { etat.estFondateurAppels++; return reponse(route, fondateur) }
+        if (nom.startsWith('admin_')) {
+          if (etat.coupure) return route.abort('internetdisconnected')
+          if (!fondateur) return reponse(route, { message: 'pas_fondateur', code: '42501' }, 403)
+          etat.appels.push({ nom, corps })
+          if (nom === 'admin_bars') return reponse(route, etat.bars)
+          if (nom === 'admin_invitations') return reponse(route, etat.invitations)
+          if (nom === 'admin_journal') return reponse(route, etat.journal)
+          const b = etat.bars.find((x) => x.id === corps.p_bar)
+          if (nom === 'admin_changer_statut' && b) { etat.journal.unshift({ le: new Date().toISOString(), action: 'statut', nom_bar: b.nom, detail: `${b.statut} → ${corps.p_statut}${corps.p_motif ? ' : ' + corps.p_motif : ''}` }); b.statut = corps.p_statut }
+          if (nom === 'admin_changer_plan' && b) b.plan = corps.p_plan
+          if (nom === 'admin_prolonger_essai' && b) b.essai_fin = new Date(Math.max(Date.now(), new Date(b.essai_fin || 0).getTime()) + corps.p_jours * J).toISOString()
+          return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*' } })
+        }
+        return reponse(route, [])
+      }
+      return reponse(route, [])
+    })
+  }
+  return { etat, installer }
+}
+
+;(async () => {
+  const b = await chromium.launch()
+  const erreurs = []
+  const nouvelle = async (fondateur, viewport = { width: 1100, height: 900 }) => {
+    const ctx = await b.newContext({ viewport, deviceScaleFactor: 1, acceptDownloads: true })
+    const base = baseSimulee({ fondateur }); await base.installer(ctx)
+    const p = await ctx.newPage(); p.on('pageerror', (e) => erreurs.push(e.message))
+    return { ctx, p, base }
+  }
+  const txt = (p) => p.locator('body').innerText()
+  const seConnecter = async (p) => {
+    await p.goto(URL_APP); await p.waitForTimeout(700)
+    await p.getByTestId('landing').getByRole('button', { name: 'Se connecter' }).first().click()
+    await p.locator('#compte-email').fill('quelquun@x.test'); await p.locator('#compte-mdp').fill('mot-de-passe-bidon')
+    await p.getByRole('button', { name: 'Continuer' }).click()
+  }
+
+  // ---------- Le fondateur ----------
+  const F = await nouvelle(true); const p = F.p
+  await seConnecter(p)
+  await p.getByRole('heading', { name: 'Administration' }).waitFor({ timeout: 8000 }).catch(() => {})
+  T('A1 Le fondateur se connecte et tombe directement sur la console', await p.getByRole('heading', { name: 'Administration' }).count() === 1)
+  T('A2 Aucun écran de bar (choix, création, accueil) n’est affiché', !/Créer mon bar|Choisis ton bar|Bonjour|Bonsoir/.test(await txt(p)))
+  const kpi = async (nom) => (await p.locator(`[data-kpi="${nom}"]`).innerText()).trim()
+  T('A3 Les chiffres du haut : 3 bars en service, 7 comptes, 1 essai, 2 à surveiller',
+    (await kpi('Bars en service')) === '3' && (await kpi('Comptes')) === '7' && (await kpi('En essai')) === '1' && (await kpi('À surveiller')) === '2', `${await kpi('Bars en service')}/${await kpi('Comptes')}/${await kpi('En essai')}/${await kpi('À surveiller')}`)
+  T('A4 Les 4 bars sont listés avec plan et statut', (await p.locator('[data-bar]').count()) === 4 && /Premium/.test(await p.locator('[data-bar="Chez Maman Adèle"]').innerText()) && /Résilié/.test(await p.locator('[data-bar="Vieux Port"]').innerText()))
+  T('A5 « Étoile du Nord » (12 jours sans activité) et « Le Palmier » (essai bientôt fini) sont à surveiller', /Aucune activité/.test(await p.locator('[data-bar="Étoile du Nord"]').innerText()) && /Essai bientôt fini/.test(await p.locator('[data-bar="Le Palmier"]').innerText()))
+  await p.screenshot({ path: process.env.CAPTURE || 'admin-console.png' })
+
+  // filtres, recherche, tri
+  await p.getByRole('button', { name: /^En essai ·/ }).click()
+  T('A6 Le filtre « En essai » ne garde que Le Palmier', (await p.locator('[data-bar]').count()) === 1 && (await p.locator('[data-bar]').first().getAttribute('data-bar')) === 'Le Palmier')
+  await p.getByRole('button', { name: /^Tous ·/ }).click()
+  await p.getByLabel('Plan').selectOption('premium')
+  T('A7 Le filtre « Premium » ne garde que Chez Maman Adèle', (await p.locator('[data-bar]').count()) === 1)
+  await p.getByLabel('Plan').selectOption('tous')
+  await p.getByLabel('Chercher un bar').fill('etoile')
+  T('A8 La recherche « etoile » (sans accent) trouve « Étoile du Nord »', (await p.locator('[data-bar]').count()) === 1 && (await p.locator('[data-bar]').first().getAttribute('data-bar')) === 'Étoile du Nord')
+  await p.getByLabel('Chercher un bar').fill('')
+  await p.getByLabel('Trier').selectOption('nom')
+  T('A9 Tri A à Z : « Chez Maman Adèle » en premier', (await p.locator('[data-bar]').first().getAttribute('data-bar')) === 'Chez Maman Adèle')
+  await p.getByLabel('Trier').selectOption('recentes')
+
+  // suspendre / réactiver
+  F.base.etat.appels.length = 0
+  await p.getByRole('switch', { name: 'Suspendre Le Palmier' }).click()
+  T('A10 Suspendre demande une confirmation et un motif', await p.getByRole('dialog', { name: /Suspendre « Le Palmier »/ }).count() === 1 && await p.locator('#adm-motif').count() === 1)
+  T('A11 Rien n’est envoyé avant la confirmation', F.base.etat.appels.filter((a) => a.nom === 'admin_changer_statut').length === 0)
+  await p.locator('#adm-motif').fill('abonnement non payé')
+  await p.getByRole('dialog').getByRole('button', { name: 'Suspendre' }).click(); await p.waitForTimeout(500)
+  const sus = F.base.etat.appels.find((a) => a.nom === 'admin_changer_statut')
+  T('A12 La suspension part avec le bon bar, le bon statut et le motif', !!sus && sus.corps.p_bar === 'b2' && sus.corps.p_statut === 'suspendu' && sus.corps.p_motif === 'abonnement non payé', JSON.stringify(sus?.corps))
+  T('A13 La liste se met à jour : « Suspendu », l’interrupteur propose « Réactiver »', /Suspendu/.test(await p.locator('[data-bar="Le Palmier"]').innerText()) && await p.getByRole('switch', { name: 'Réactiver Le Palmier' }).count() === 1)
+  await p.getByRole('switch', { name: 'Réactiver Le Palmier' }).click()
+  await p.getByRole('dialog').getByRole('button', { name: 'Réactiver' }).click(); await p.waitForTimeout(500)
+  T('A14 Réactiver remet le bar « Actif »', /Actif/.test(await p.locator('[data-bar="Le Palmier"]').innerText()) && F.base.etat.bars[1].statut === 'actif')
+  T('A15 Un bar résilié ne se bascule pas d’un clic (interrupteur bloqué)', await p.getByRole('switch', { name: /Vieux Port/ }).isDisabled())
+
+  // fiche d'un bar : plan, essai
+  await p.getByRole('button', { name: 'Ouvrir Étoile du Nord' }).click()
+  const fiche = p.getByRole('dialog', { name: 'Étoile du Nord' })
+  T('A16 La fiche montre promoteur, comptes, activité… et jamais d’argent', /etoile@x\.test/.test(await fiche.innerText()) && !/FCFA|ventes|caisse/i.test((await fiche.innerText()).replace(/Les chiffres d’argent[^.]*\./, '')))
+  F.base.etat.appels.length = 0
+  await fiche.getByRole('button', { name: 'Premium' }).click(); await p.waitForTimeout(500)
+  T('A17 Changer le plan envoie « premium »', F.base.etat.appels.some((a) => a.nom === 'admin_changer_plan' && a.corps.p_plan === 'premium' && a.corps.p_bar === 'b3'))
+  await fiche.getByRole('button', { name: '+ 14 jours' }).click(); await p.waitForTimeout(500)
+  T('A18 Prolonger l’essai envoie 14 jours', F.base.etat.appels.some((a) => a.nom === 'admin_prolonger_essai' && a.corps.p_jours === 14))
+  await p.keyboard.press('Escape'); await p.waitForTimeout(200)
+  T('A19 Échap ferme la fiche', await p.getByRole('dialog').count() === 0)
+
+  // export CSV
+  const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 5000 }).catch(() => null), p.getByRole('button', { name: 'Exporter CSV' }).click()])
+  let csv = ''
+  if (dl) { const flux = await dl.createReadStream(); for await (const m of flux) csv += m }
+  T('A20 L’export CSV contient les bars et aucune colonne d’argent', !!dl && /Chez Maman Adèle/.test(csv) && /^﻿Bar;Type;Statut/.test(csv) && !/FCFA|ventes|caisse/i.test(csv.split('\r\n')[0]), dl?.suggestedFilename())
+
+  // invitations, journal
+  await p.getByRole('tab', { name: 'Invitations' }).click()
+  T('A21 Onglet Invitations : bar, nom et état, sans aucun code', /Chez Maman Adèle/.test(await txt(p)) && /En attente/.test(await txt(p)) && /Utilisée/.test(await txt(p)) && !/[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}/.test(await txt(p)))
+  await p.getByRole('tab', { name: 'Journal d’activité' }).click()
+  T('A22 Onglet Journal : la suspension et la réactivation y sont, avec le motif', /Statut changé · Le Palmier/.test(await txt(p)) && /abonnement non payé/.test(await txt(p)))
+  await p.getByRole('tab', { name: 'Bars' }).click()
+
+  // rechargement : on reste sur la console, sans écran de bar
+  await p.reload(); await p.waitForTimeout(1200)
+  T('A23 Après rechargement, la console s’ouvre directement', await p.getByRole('heading', { name: 'Administration' }).count() === 1 && !/Créer mon bar/.test(await txt(p)))
+  // réseau coupé : (la console demande ses données, elle affiche une erreur claire plutôt qu’un écran vide)
+  F.base.etat.coupure = true; await p.getByRole('button', { name: 'Actualiser' }).click(); await p.waitForTimeout(800)
+  T('A24 Hors ligne : un message clair, pas d’écran vide', /connexion|marché/i.test(await txt(p)) && await p.getByRole('heading', { name: 'Administration' }).count() === 1)
+  F.base.etat.coupure = false
+  // déconnexion
+  await p.getByRole('button', { name: 'Se déconnecter' }).click(); await p.waitForTimeout(1200)
+  T('A25 Se déconnecter ramène à la page d’accueil de BarPoint', await p.getByRole('heading', { name: 'Administration' }).count() === 0 && await p.getByTestId('landing').count() === 1)
+  await p.reload(); await p.waitForTimeout(1200)
+  T('A26 Après déconnexion et rechargement, la console ne revient pas', await p.getByRole('heading', { name: 'Administration' }).count() === 0)
+  await F.ctx.close()
+
+  // ---------- Un promoteur de bar ----------
+  const N = await nouvelle(false, { width: 414, height: 896 }); const q = N.p
+  await seConnecter(q)
+  await q.waitForTimeout(2500)
+  T('B1 Un promoteur ne voit jamais la console', await q.getByRole('heading', { name: 'Administration' }).count() === 0 && !/Console plateforme/.test(await txt(q)))
+  T('B2 Il reste dans l’app d’un bar (écran de compte ou de choix)', /Créer|Compte|bar/i.test(await txt(q)))
+  const avant = N.base.etat.estFondateurAppels
+  await q.reload(); await q.waitForTimeout(1500)
+  T('B3 La vérification n’est faite qu’une fois par compte et par téléphone (pas de question à chaque ouverture)', avant === 1 && N.base.etat.estFondateurAppels === 1, `${avant}/${N.base.etat.estFondateurAppels}`)
+  T('B4 Aucune fonction admin_ n’est appelée par un promoteur', N.base.etat.appels.length === 0)
+  await N.ctx.close()
+
+  T('C1 Aucune erreur JavaScript pendant tout le test', erreurs.length === 0, erreurs.slice(0, 2).join(' | '))
+  await b.close()
+  const ko = res.filter((r) => !r.ok).length
+  console.log(`\nRÉSUMÉ ${res.length - ko} conformes / ${res.length}`)
+  process.exit(ko ? 1 : 0)
+})().catch((e) => { console.log('ECHEC test planté :', e.message); process.exit(1) })

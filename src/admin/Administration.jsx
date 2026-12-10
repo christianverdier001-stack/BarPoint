@@ -1,0 +1,296 @@
+// LA CONSOLE DU FONDATEUR. Une seule personne y entre : le fondateur de BarPoint (la base le vérifie à chaque demande).
+// Elle voit des compteurs par bar (jamais les ventes ni la caisse d'un promoteur) et peut suspendre, réactiver, changer le plan, prolonger un essai.
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Bouton, Carte, Logo } from '../components/ui.jsx'
+import { NOM_PLAN, NOM_RAISON, NOM_STATUT, PLANS, STATUTS, TRIS, bonsEnCsv, compteurs, filtrerBars, joursDEssai, raisonsDeSurveillance } from '../domaine/plateforme.js'
+import { proposerFichier } from '../fichier.js'
+import { marquerSortie } from '../deconnexion.js'
+import { changerPlan, changerStatut, chargerTout, deconnecter, prolongerEssai } from './donnees.js'
+
+const jour = (x) => (x ? new Date(x).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }) : '')
+const heure = (x) => (x ? new Date(x).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '')
+const ilYa = (x, maintenant = Date.now()) => {
+  if (!x) return 'jamais'
+  const j = Math.floor((maintenant - new Date(x).getTime()) / 86400000)
+  return j <= 0 ? 'aujourd’hui' : j === 1 ? 'hier' : `il y a ${j} jours`
+}
+const COULEUR_STATUT = { actif: 'bg-argent/15 text-argent', essai: 'bg-braise/15 text-braise', suspendu: 'bg-alerte/15 text-alerte', resilie: 'bg-white/10 text-white/55' }
+const ACTION = { bar_cree: 'Bar créé', compte_rejoint: 'Un compte a rejoint le bar', statut: 'Statut changé', plan: 'Plan changé', essai: 'Essai prolongé' }
+const ETAT_INVITATION = { en_attente: ['En attente', 'bg-braise/15 text-braise'], utilisee: ['Utilisée', 'bg-argent/15 text-argent'], annulee: ['Annulée', 'bg-white/10 text-white/55'], expiree: ['Expirée', 'bg-white/10 text-white/55'] }
+const MESSAGES = { pas_fondateur: 'Ce compte n’est pas celui du fondateur.', bar_inconnu: 'Ce bar n’existe plus.', statut_invalide: 'Statut inconnu.', plan_invalide: 'Plan inconnu.', jours_invalide: 'Nombre de jours invalide.' }
+const messageErreur = (e) => { const m = String(e?.message || e); return MESSAGES[m] || (/fetch|network|failed/i.test(m) ? 'Pas de connexion à internet.' : 'Ça n’a pas marché. Réessaie.') }
+
+const Pastille = ({ className = '', children }) => <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-sm font-bold ${className}`}>{children}</span>
+
+function Interrupteur({ actif, desactive, label, onClick }) {
+  return (
+    <button type="button" role="switch" aria-checked={actif} aria-label={label} disabled={desactive} onClick={onClick}
+      className={`relative h-6 w-11 shrink-0 rounded-full transition ${actif ? 'bg-argent' : 'bg-white/20'} ${desactive ? 'opacity-40' : ''}`}>
+      <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-all ${actif ? 'left-[22px]' : 'left-0.5'}`} />
+    </button>
+  )
+}
+
+function Fenetre({ titre, onFermer, children }) {
+  useEffect(() => {
+    const f = (e) => e.key === 'Escape' && onFermer()
+    window.addEventListener('keydown', f)
+    return () => window.removeEventListener('keydown', f)
+  }, [onFermer])
+  return (
+    <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/80 sm:items-center" onClick={onFermer}>
+      <div className="carte max-h-[92%] w-full max-w-xl overflow-y-auto !rounded-b-none !rounded-t-[28px] p-5 pb-8 sm:!rounded-[28px]" role="dialog" aria-label={titre} onClick={(e) => e.stopPropagation()}>
+        <h2 className="mb-4 text-2xl font-bold leading-tight">{titre}</h2>
+        {children}
+      </div>
+    </div>
+  )
+}
+
+const Choix = ({ options, valeur, onChoisir, desactive }) => (
+  <div className="flex flex-wrap gap-2">
+    {options.map(([id, label]) => (
+      <button key={id} type="button" disabled={desactive} aria-pressed={valeur === id} onClick={() => onChoisir(id)}
+        className={`min-h-10 rounded-xl px-3 text-lg font-semibold transition ${valeur === id ? 'btn-braise' : 'bg-white/8 text-white/70'}`}>{label}</button>
+    ))}
+  </div>
+)
+
+// Une décision : un seul écran de confirmation pour suspendre, réactiver ou résilier
+function Confirmation({ bar, vers, onFermer, onValider, occupe }) {
+  const [motif, setMotif] = useState('')
+  const titre = vers === 'suspendu' ? `Suspendre « ${bar.nom} » ?` : vers === 'resilie' ? `Résilier « ${bar.nom} » ?` : `Réactiver « ${bar.nom} » ?`
+  const texte = vers === 'suspendu'
+    ? 'Le bar reste lisible mais ne peut plus rien enregistrer (ventes, stock, caisse). Ce qu’il a déjà tapé reste en attente et partira à la réactivation.'
+    : vers === 'resilie'
+      ? 'Le bar est fermé comme client : lecture seule, plus aucun geste. Tu pourras le remettre en service plus tard.'
+      : 'Le bar peut de nouveau enregistrer. Ce qu’il avait tapé pendant la suspension part tout de suite.'
+  return (
+    <Fenetre titre={titre} onFermer={onFermer}>
+      <p className="mb-3 text-lg text-white/70">{texte}</p>
+      {vers !== 'actif' && (
+        <>
+          <label htmlFor="adm-motif" className="mb-1 block text-lg font-semibold text-white/70">Motif (gardé dans le journal)</label>
+          <input id="adm-motif" value={motif} maxLength={120} onChange={(e) => setMotif(e.target.value)} placeholder="Ex : abonnement non payé"
+            className="mb-4 h-11 w-full rounded-2xl border-2 border-white/15 bg-white/5 px-4 text-xl font-bold text-white placeholder:text-white/35" />
+        </>
+      )}
+      <div className="flex gap-2">
+        <Bouton variante="neutre" onClick={onFermer} disabled={occupe}>Annuler</Bouton>
+        <Bouton variante={vers === 'actif' ? 'argent' : 'alerte'} disabled={occupe} onClick={() => onValider(vers, motif)}>
+          {occupe ? '…' : vers === 'suspendu' ? 'Suspendre' : vers === 'resilie' ? 'Résilier' : 'Réactiver'}
+        </Bouton>
+      </div>
+    </Fenetre>
+  )
+}
+
+function Detail({ bar, maintenant, onFermer, agir, occupe, onStatut }) {
+  const raisons = raisonsDeSurveillance(bar, maintenant)
+  const j = joursDEssai(bar, maintenant)
+  const ligne = (a, b) => <div className="flex justify-between gap-3 border-b border-white/8 py-2 text-lg"><span className="text-white/55">{a}</span><span className="text-right font-semibold">{b}</span></div>
+  return (
+    <Fenetre titre={bar.nom} onFermer={onFermer}>
+      <div className="mb-3 flex flex-wrap gap-1.5">
+        <Pastille className={COULEUR_STATUT[bar.statut]}>{NOM_STATUT[bar.statut]}</Pastille>
+        <Pastille className="bg-white/10 text-white/80">{NOM_PLAN[bar.plan]}</Pastille>
+        {raisons.map((r) => <Pastille key={r} className="bg-alerte/15 text-alerte">{NOM_RAISON[r]}</Pastille>)}
+      </div>
+      <div className="mb-4">
+        {ligne('Promoteur', bar.promoteur_email || '—')}
+        {ligne('Type', bar.type)}
+        {ligne('Créé le', jour(bar.cree_le))}
+        {ligne('Comptes', bar.nb_comptes)}
+        {ligne('Invitations en attente', bar.nb_invitations)}
+        {ligne('Dernière activité', ilYa(bar.derniere_activite, maintenant))}
+        {ligne('Gestes sur 7 jours', bar.gestes_7j)}
+        {bar.essai_fin && ligne('Fin d’essai', `${jour(bar.essai_fin)}${j !== null ? (j >= 0 ? ` (${j} j)` : ` (dépassé de ${-j} j)`) : ''}`)}
+      </div>
+      <h3 className="mb-2 text-lg font-bold text-white/70">Plan</h3>
+      <div className="mb-4"><Choix options={PLANS.map((p) => [p, NOM_PLAN[p]])} valeur={bar.plan} desactive={occupe} onChoisir={(p) => p !== bar.plan && agir(() => changerPlan(bar.id, p), `Plan « ${NOM_PLAN[p]} » enregistré.`)} /></div>
+      <h3 className="mb-2 text-lg font-bold text-white/70">Statut</h3>
+      <div className="mb-4"><Choix options={STATUTS.map((s) => [s, NOM_STATUT[s]])} valeur={bar.statut} desactive={occupe} onChoisir={(s) => s !== bar.statut && onStatut(bar, s)} /></div>
+      <h3 className="mb-2 text-lg font-bold text-white/70">Prolonger l’essai</h3>
+      <div className="mb-2 flex gap-2">
+        {[7, 14, 30].map((n) => (
+          <button key={n} type="button" disabled={occupe} onClick={() => agir(() => prolongerEssai(bar.id, n), `Essai prolongé de ${n} jours.`)} className="min-h-10 rounded-xl bg-white/8 px-3 text-lg font-semibold text-white/80">+ {n} jours</button>
+        ))}
+      </div>
+      <p className="text-base text-white/45">Les chiffres d’argent d’un bar (ventes, caisse) ne sont jamais visibles ici.</p>
+    </Fenetre>
+  )
+}
+
+export default function Administration() {
+  const [donnees, setDonnees] = useState(null) // { bars, invitations, journal }
+  const [erreur, setErreur] = useState(null)
+  const [info, setInfo] = useState(null)
+  const [occupe, setOccupe] = useState(false)
+  const [onglet, setOnglet] = useState('bars')
+  const [statut, setStatut] = useState('tous')
+  const [plan, setPlan] = useState('tous')
+  const [tri, setTri] = useState('recentes')
+  const [recherche, setRecherche] = useState('')
+  const [ouvert, setOuvert] = useState(null) // id du bar dont la fiche est ouverte
+  const [decision, setDecision] = useState(null) // { bar, vers }
+  const [maintenant, setMaintenant] = useState(() => Date.now())
+
+  const charger = useCallback(async () => {
+    try { setDonnees(await chargerTout()); setErreur(null); setMaintenant(Date.now()) } catch (e) { setErreur(messageErreur(e)) }
+  }, [])
+  useEffect(() => { charger() }, [charger])
+
+  const bars = donnees?.bars || []
+  const c = useMemo(() => compteurs(bars, maintenant), [bars, maintenant])
+  const liste = useMemo(() => filtrerBars(bars, { statut, plan, recherche, tri }, maintenant), [bars, statut, plan, recherche, tri, maintenant])
+  const barOuvert = ouvert ? bars.find((b) => b.id === ouvert) : null
+
+  const agir = async (fait, ok) => {
+    setOccupe(true); setInfo(null)
+    try { await fait(); await charger(); setInfo(ok) } catch (e) { setErreur(messageErreur(e)) } finally { setOccupe(false) }
+  }
+  const valider = async (vers, motif) => {
+    const { bar } = decision
+    await agir(() => changerStatut(bar.id, vers, motif), vers === 'suspendu' ? `« ${bar.nom} » est suspendu.` : vers === 'resilie' ? `« ${bar.nom} » est résilié.` : `« ${bar.nom} » est de nouveau actif.`)
+    setDecision(null)
+  }
+  const basculer = (b) => setDecision({ bar: b, vers: b.statut === 'suspendu' ? 'actif' : 'suspendu' })
+  const sortir = async () => { marquerSortie(); await deconnecter() }
+  const exporter = () => proposerFichier(`barpoint-bars-${new Date().toISOString().slice(0, 10)}.csv`, bonsEnCsv(liste), 'text/csv;charset=utf-8').catch(() => setErreur('Le fichier n’a pas pu être créé.'))
+
+  const KPI = [
+    ['Bars en service', c.total - c.resilies, null],
+    ['Comptes', c.comptes, null],
+    ['En essai', c.essai, 'essai'],
+    ['Nouveaux ce mois', c.nouveauxCeMois, null],
+    ['À surveiller', c.aSurveiller, 'surveiller'],
+  ]
+  const CHIPS = [['tous', 'Tous', bars.length], ['actif', 'Actifs', c.actifs], ['essai', 'En essai', c.essai], ['suspendu', 'Suspendus', c.suspendus], ['resilie', 'Résiliés', c.resilies], ['surveiller', 'À surveiller', c.aSurveiller]]
+  const champ = 'h-11 rounded-2xl border-2 border-white/15 bg-white/5 px-3 text-lg font-semibold text-white'
+
+  return (
+    <div className="fixed inset-0 overflow-y-auto bg-fond text-white">
+      <div className="mx-auto w-full max-w-5xl px-4 pb-16 pt-5">
+        <header className="mb-5 flex flex-wrap items-center gap-3">
+          <Logo taille={36} />
+          <div className="min-w-0 flex-1">
+            <h1 className="text-3xl font-bold leading-tight">Administration</h1>
+            <p className="text-lg text-white/55">Console plateforme · {new Date(maintenant).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p>
+          </div>
+          <button type="button" onClick={charger} className="min-h-10 rounded-xl bg-white/8 px-3 text-lg font-semibold text-white/80">Actualiser</button>
+          <button type="button" onClick={sortir} className="min-h-10 rounded-xl border border-white/20 px-3 text-lg font-semibold text-white/80">Se déconnecter</button>
+        </header>
+
+        {erreur && <div role="alert" className="mb-4 rounded-2xl bg-alerte/15 p-3 text-lg font-semibold text-alerte">{erreur}</div>}
+        {info && <div role="status" className="mb-4 rounded-2xl bg-argent/15 p-3 text-lg font-semibold text-argent">{info}</div>}
+
+        {!donnees && !erreur && <p className="py-10 text-center text-xl text-white/55">Chargement…</p>}
+
+        {donnees && (
+          <>
+            <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+              {KPI.map(([nom, n, filtre]) => (
+                <Carte key={nom} className={filtre ? 'cursor-pointer' : ''} onClick={filtre ? () => { setOnglet('bars'); setStatut(filtre) } : undefined}>
+                  <p className="text-4xl font-bold leading-none" data-kpi={nom}>{n}</p>
+                  <p className="mt-1 text-lg text-white/55">{nom}</p>
+                </Carte>
+              ))}
+            </div>
+
+            <div className="verre mb-4 flex gap-1 rounded-xl p-1" role="tablist">
+              {[['bars', 'Bars'], ['invitations', 'Invitations'], ['journal', 'Journal d’activité']].map(([id, label]) => (
+                <button key={id} type="button" role="tab" aria-selected={onglet === id} onClick={() => setOnglet(id)}
+                  className={`min-h-10 flex-1 rounded-lg px-2 text-lg font-semibold transition ${onglet === id ? 'btn-braise' : 'text-white/60'}`}>{label}</button>
+              ))}
+            </div>
+
+            {onglet === 'bars' && (
+              <>
+                <div className="mb-3 flex flex-wrap gap-2">
+                  {CHIPS.map(([id, label, n]) => (
+                    <button key={id} type="button" aria-pressed={statut === id} onClick={() => setStatut(id)}
+                      className={`min-h-9 rounded-full px-3 text-lg font-semibold transition ${statut === id ? 'btn-braise' : 'bg-white/8 text-white/70'}`}>{label} · {n}</button>
+                  ))}
+                </div>
+                <div className="mb-3 flex flex-wrap gap-2">
+                  <input aria-label="Chercher un bar" type="search" value={recherche} onChange={(e) => setRecherche(e.target.value)} placeholder="Chercher un bar, un e-mail…" className={`${champ} min-w-0 flex-1 basis-56`} />
+                  <select aria-label="Plan" value={plan} onChange={(e) => setPlan(e.target.value)} className={champ}>
+                    <option value="tous">Tous les plans</option>
+                    {PLANS.map((p) => <option key={p} value={p}>{NOM_PLAN[p]}</option>)}
+                  </select>
+                  <select aria-label="Trier" value={tri} onChange={(e) => setTri(e.target.value)} className={champ}>
+                    {Object.entries(TRIS).map(([id, [nom]]) => <option key={id} value={id}>{nom}</option>)}
+                  </select>
+                  <button type="button" onClick={exporter} disabled={!liste.length} className="min-h-11 rounded-2xl bg-white/8 px-4 text-lg font-semibold text-white/80 disabled:opacity-40">Exporter CSV</button>
+                </div>
+                <p className="mb-2 text-lg text-white/55">{liste.length} bar{liste.length > 1 ? 's' : ''}</p>
+                <ul className="space-y-2">
+                  {liste.map((b) => {
+                    const raisons = raisonsDeSurveillance(b, maintenant)
+                    return (
+                      <li key={b.id}>
+                        <Carte className="flex items-center gap-3 !p-3" data-bar={b.nom}>
+                          <button type="button" onClick={() => setOuvert(b.id)} aria-label={`Ouvrir ${b.nom}`} className="flex min-w-0 flex-1 items-center gap-3 text-left">
+                            <div className="min-w-0 flex-1">
+                              <p className="truncate text-xl font-bold">{b.nom}</p>
+                              <p className="truncate text-lg text-white/55">{b.promoteur_email || '—'} · {b.nb_comptes} compte{b.nb_comptes > 1 ? 's' : ''} · actif {ilYa(b.derniere_activite, maintenant)}</p>
+                              <div className="mt-1.5 flex flex-wrap gap-1.5">
+                                <Pastille className="bg-white/10 text-white/80">{NOM_PLAN[b.plan]}</Pastille>
+                                <Pastille className={COULEUR_STATUT[b.statut]}>{NOM_STATUT[b.statut]}</Pastille>
+                                {raisons.map((r) => <Pastille key={r} className="bg-alerte/15 text-alerte">{NOM_RAISON[r]}</Pastille>)}
+                              </div>
+                            </div>
+                            <span aria-hidden="true" className="text-2xl text-white/40">›</span>
+                          </button>
+                          <Interrupteur actif={b.statut === 'actif' || b.statut === 'essai'} desactive={occupe || b.statut === 'resilie'} label={b.statut === 'suspendu' ? `Réactiver ${b.nom}` : `Suspendre ${b.nom}`} onClick={() => basculer(b)} />
+                        </Carte>
+                      </li>
+                    )
+                  })}
+                </ul>
+                {!liste.length && <p className="py-8 text-center text-xl text-white/55">Aucun bar ne correspond.</p>}
+              </>
+            )}
+
+            {onglet === 'invitations' && (
+              <ul className="space-y-2">
+                {donnees.invitations.map((i) => {
+                  const [nom, cl] = ETAT_INVITATION[i.etat] || [i.etat, 'bg-white/10 text-white/55']
+                  return (
+                    <li key={i.id}>
+                      <Carte className="flex items-center gap-3 !p-3">
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-xl font-bold">{i.bar}</p>
+                          <p className="truncate text-lg text-white/55">{i.nom || i.libelle || 'Invitation'} · créée le {jour(i.cree_le)}</p>
+                        </div>
+                        <Pastille className={cl}>{nom}</Pastille>
+                      </Carte>
+                    </li>
+                  )
+                })}
+                {!donnees.invitations.length && <p className="py-8 text-center text-xl text-white/55">Aucune invitation.</p>}
+              </ul>
+            )}
+
+            {onglet === 'journal' && (
+              <ul className="space-y-2">
+                {donnees.journal.map((l, k) => (
+                  <li key={k}>
+                    <Carte className="!p-3">
+                      <p className="text-xl font-bold">{ACTION[l.action] || l.action} · {l.nom_bar}</p>
+                      <p className="text-lg text-white/55">{heure(l.le)}{l.detail ? ` · ${l.detail}` : ''}</p>
+                    </Carte>
+                  </li>
+                ))}
+                {!donnees.journal.length && <p className="py-8 text-center text-xl text-white/55">Rien pour l’instant.</p>}
+              </ul>
+            )}
+          </>
+        )}
+      </div>
+
+      {barOuvert && !decision && <Detail bar={barOuvert} maintenant={maintenant} occupe={occupe} agir={agir} onFermer={() => setOuvert(null)} onStatut={(b, s) => setDecision({ bar: b, vers: s })} />}
+      {decision && <Confirmation bar={decision.bar} vers={decision.vers} occupe={occupe} onFermer={() => setDecision(null)} onValider={valider} />}
+    </div>
+  )
+}
