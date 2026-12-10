@@ -207,6 +207,7 @@ export default function Administration() {
   const [donnees, setDonnees] = useState(null) // { bars, invitations, journal }
   const [erreur, setErreur] = useState(null)
   const [info, setInfo] = useState(null)
+  const [actualise, setActualise] = useState(false)
   const [occupe, setOccupe] = useState(false)
   const [onglet, setOnglet] = useState('bars')
   const [statut, setStatut] = useState('tous')
@@ -220,9 +221,17 @@ export default function Administration() {
   const [selection, setSelection] = useState(null) // null : mode normal ; Set d'identifiants : mode « Sélectionner »
   const [maintenant, setMaintenant] = useState(() => Date.now())
 
+  // Rend le nombre de bars lus, ou null si la lecture a échoué
   const charger = useCallback(async () => {
-    try { setDonnees(await chargerTout()); setErreur(null); setMaintenant(Date.now()) } catch (e) { setErreur(messageErreur(e)) }
+    try { const d = await chargerTout(); setDonnees(d); setErreur(null); setMaintenant(Date.now()); return d.bars.length } catch (e) { setErreur(messageErreur(e)); return null }
   }, [])
+  // Le bouton « Actualiser » : il dit qu'il travaille, puis il dit l'heure et le nombre de bars lus (sinon, quand rien n'a changé, on croit qu'il ne marche pas)
+  const actualiser = async () => {
+    setActualise(true); setInfo(null)
+    const n = await charger()
+    setActualise(false)
+    if (n !== null) setInfo(`Liste à jour à ${new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })} : ${n} bar${n > 1 ? 's' : ''}.`)
+  }
   useEffect(() => { charger() }, [charger])
 
   const bars = donnees?.bars || []
@@ -292,7 +301,7 @@ export default function Administration() {
             </div>
           </div>
           <div className="flex shrink-0 gap-2">
-            <button type="button" onClick={charger} className="min-h-10 rounded-xl bg-white/8 px-3 text-lg font-semibold text-white/80">Actualiser</button>
+            <button type="button" onClick={actualiser} disabled={actualise} aria-busy={actualise} className="min-h-10 rounded-xl bg-white/8 px-3 text-lg font-semibold text-white/80 disabled:opacity-60">{actualise ? 'Actualisation…' : 'Actualiser'}</button>
             <button type="button" onClick={sortir} className="min-h-10 rounded-xl border border-white/20 px-3 text-lg font-semibold text-white/80">Se déconnecter</button>
           </div>
         </header>

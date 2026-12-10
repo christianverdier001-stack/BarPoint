@@ -270,6 +270,32 @@ function baseSimulee({ fondateur }) {
     await M.ctx.close()
   }
 
+  // ---------- Le bouton « Actualiser » : il doit se voir ----------
+  {
+    const H = await nouvelle(true); const h = H.p
+    await seConnecter(h)
+    await h.getByRole('heading', { name: 'Administration' }).waitFor({ timeout: 8000 }).catch(() => {})
+    const appelsBars = () => H.base.etat.appels.filter((a) => a.nom === 'admin_bars').length
+    const avant = appelsBars()
+    await h.getByRole('button', { name: 'Actualiser' }).click(); await h.waitForTimeout(600)
+    T('H1 Un clic sur « Actualiser » relit vraiment la base (un nouvel appel) et le dit : « Liste à jour à HH:MM : 4 bars. »', appelsBars() === avant + 1 && /Liste à jour à \d\d:\d\d : 4 bars\./.test(await h.getByRole('status').innerText().catch(() => '')), await h.getByRole('status').innerText().catch(() => 'aucun message'))
+    H.base.etat.bars.push({ id: 'b9', nom: 'Nouveau Bar', type: 'Bar', cree_le: il(0), statut: 'essai', plan: 'essentiel', essai_fin: dans(30), statut_le: il(0), promoteur_email: 'nouveau@x.test', nb_comptes: 1, nb_invitations: 0, derniere_activite: null, gestes_7j: 0 })
+    await h.getByRole('button', { name: 'Actualiser' }).click(); await h.waitForTimeout(600)
+    T('H2 Un bar créé entre-temps apparaît, et le message annonce 5 bars', (await h.locator('[data-bar="Nouveau Bar"]').count()) === 1 && /: 5 bars\./.test(await h.getByRole('status').innerText().catch(() => '')))
+    // pendant la lecture : le bouton le dit et ne se laisse pas cliquer deux fois
+    await h.route(/rpc\/admin_bars/, async (route) => { await new Promise((ok) => setTimeout(ok, 1200)); await route.fallback() })
+    await h.getByRole('button', { name: 'Actualiser' }).click(); await h.waitForTimeout(300)
+    const bouton = h.getByRole('button', { name: /Actualisation…/ })
+    T('H3 Pendant la lecture : « Actualisation… », bouton bloqué', (await bouton.count()) === 1 && await bouton.isDisabled())
+    await h.waitForTimeout(1500)
+    T('H4 Ensuite le bouton redevient « Actualiser »', (await h.getByRole('button', { name: 'Actualiser', exact: true }).count()) === 1)
+    await h.unroute(/rpc\/admin_bars/)
+    H.base.etat.coupure = true
+    await h.getByRole('button', { name: 'Actualiser' }).click(); await h.waitForTimeout(800)
+    T('H5 Hors ligne : un message d’erreur clair, jamais « Liste à jour »', await h.getByRole('alert').count() === 1 && !/Liste à jour/.test(await txt(h)))
+    await H.ctx.close()
+  }
+
   // ---------- Abonnement payé : 1, 3, 6, 12 mois ----------
   {
     const G = await nouvelle(true); const g = G.p
