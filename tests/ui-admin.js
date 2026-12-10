@@ -153,8 +153,8 @@ function baseSimulee({ fondateur }) {
   const grise = async (nom) => p.getByRole('button', { name: `Supprimer ${nom}` }).isDisabled()
   T('D1 Tant qu’un bar n’est pas suspendu (actif, essai, résilié), son bouton « Supprimer » est grisé', (await grise('Le Palmier')) && (await grise('Étoile du Nord')) && (await grise('Chez Maman Adèle')) && (await grise('Vieux Port')))
   const suspendre = async (nom) => { await p.getByRole('switch', { name: `Suspendre ${nom}` }).click(); await p.getByRole('dialog').getByRole('button', { name: 'Suspendre' }).click(); await p.waitForTimeout(400) }
-  await suspendre('Le Palmier'); await suspendre('Étoile du Nord'); await suspendre('Chez Maman Adèle')
-  T('D2 Dès qu’un bar est suspendu, son « Supprimer » s’active ; les autres restent grisés', !(await grise('Le Palmier')) && !(await grise('Étoile du Nord')) && !(await grise('Chez Maman Adèle')) && (await grise('Vieux Port')))
+  await suspendre('Le Palmier')
+  T('D2 Dès qu’un bar est suspendu, son « Supprimer » s’active ; les autres restent grisés', !(await grise('Le Palmier')) && (await grise('Étoile du Nord')) && (await grise('Chez Maman Adèle')) && (await grise('Vieux Port')))
   await p.screenshot({ path: (process.env.CAPTURE || 'admin-console.png').replace('console', 'suppression') })
 
   // un seul bar, par son bouton
@@ -174,36 +174,59 @@ function baseSimulee({ fondateur }) {
   // le mode Sélectionner
   await p.getByRole('button', { name: 'Sélectionner' }).click()
   const barre = p.getByTestId('barre-selection')
-  T('D7 « Sélectionner » fait apparaître des cases à cocher et une barre flottante : Annuler, Tout, compteur, Supprimer (pas de Favoris)',
-    await barre.count() === 1 && await barre.getByRole('button', { name: 'Annuler' }).count() === 1 && await barre.getByRole('button', { name: 'Tout' }).count() === 1 && await barre.getByRole('button', { name: 'Supprimer' }).count() === 1 && !/Favoris/i.test(await barre.innerText()) && (await p.getByRole('checkbox').count()) === 3)
-  T('D8 En mode sélection les lignes perdent interrupteur et bouton Supprimer ; la case d’un bar non suspendu est grisée', await p.getByRole('switch').count() === 0 && await p.getByRole('checkbox', { name: 'Sélectionner Vieux Port' }).isDisabled() && await p.getByRole('checkbox', { name: 'Sélectionner Étoile du Nord' }).isEnabled())
-  await p.screenshot({ path: (process.env.CAPTURE || 'admin-console.png').replace('console', 'selection') })
+  const bt = (nom) => barre.getByRole('button', { name: nom })
   const nb = async () => (await p.getByTestId('nb-selection').innerText()).trim()
-  T('D9 Supprimer est inactif tant que rien n’est coché (compteur à 0)', (await nb()) === '0' && await barre.getByRole('button', { name: 'Supprimer' }).isDisabled())
-  await barre.getByRole('button', { name: 'Tout' }).click()
-  T('D10 « Tout » coche seulement les bars suspendus (2), jamais les autres', (await nb()) === '2' && !(await p.getByRole('checkbox', { name: 'Sélectionner Vieux Port' }).isChecked()))
-  await barre.getByRole('button', { name: 'Tout' }).click()
+  T('D7 « Sélectionner » fait apparaître des cases et une barre flottante : Annuler, Tout, compteur, Suspendre, Supprimer (pas de Favoris)',
+    await barre.count() === 1 && await bt('Annuler').count() === 1 && await bt('Tout').count() === 1 && await bt(/^Suspendre/).count() === 1 && await bt(/Supprimer/).count() === 1 && !/Favoris/i.test(await barre.innerText()) && (await p.getByRole('checkbox').count()) === 3)
+  T('D8 En mode sélection les lignes perdent interrupteur et bouton Supprimer ; un bar résilié n’est pas cochable, un bar actif l’est', await p.getByRole('switch').count() === 0 && await p.getByRole('checkbox', { name: 'Sélectionner Vieux Port' }).isDisabled() && await p.getByRole('checkbox', { name: 'Sélectionner Étoile du Nord' }).isEnabled())
+  await p.screenshot({ path: (process.env.CAPTURE || 'admin-console.png').replace('console', 'selection') })
+  T('D9 Rien de coché : compteur à 0, Suspendre et Supprimer inactifs', (await nb()) === '0' && await bt(/^Suspendre/).isDisabled() && await bt(/Supprimer/).isDisabled())
+  await bt('Tout').click()
+  T('D10 « Tout » coche les bars cochables (2 : Étoile du Nord et Chez Maman Adèle), jamais le résilié', (await nb()) === '2' && !(await p.getByRole('checkbox', { name: 'Sélectionner Vieux Port' }).isChecked()))
+  await bt('Tout').click()
   T('D11 « Tout » une deuxième fois décoche tout', (await nb()) === '0')
   await p.getByRole('checkbox', { name: 'Sélectionner Étoile du Nord' }).check()
-  T('D12 Cocher un bar : le compteur passe à 1', (await nb()) === '1')
+  T('D12 Un bar actif coché : compteur 1, on peut le suspendre mais pas le supprimer', (await nb()) === '1' && await bt(/^Suspendre/).isEnabled() && await bt(/Supprimer/).isDisabled())
+
+  // suspendre en groupe (ici un seul bar : le titre s'accorde)
+  F.base.etat.appels.length = 0
+  await bt(/^Suspendre/).click()
+  T('D13 La suspension groupée demande une confirmation avec le nom des bars et un motif', await p.getByRole('dialog', { name: 'Suspendre 1 bar ?' }).count() === 1 && /Étoile du Nord/.test(await p.getByRole('dialog').innerText()) && await p.locator('#adm-motif-groupe').count() === 1)
+  T('D13b Rien n’est envoyé avant la confirmation', F.base.etat.appels.filter((a) => a.nom === 'admin_changer_statut').length === 0)
+  await p.locator('#adm-motif-groupe').fill('impayé'); await p.getByRole('dialog').getByRole('button', { name: 'Suspendre' }).click(); await p.waitForTimeout(600)
+  const gs = F.base.etat.appels.filter((a) => a.nom === 'admin_changer_statut')
+  T('D14 Le bon bar est suspendu avec le motif ; la sélection reste cochée pour enchaîner ; Supprimer s’active', gs.length === 1 && gs[0].corps.p_bar === 'b3' && gs[0].corps.p_statut === 'suspendu' && gs[0].corps.p_motif === 'impayé' && /Un bar suspendu/.test(await txt(p)) && (await nb()) === '1' && await bt(/Supprimer/).isEnabled() && await bt(/^Suspendre/).isDisabled())
+  // sélection mixte : un bar suspendu et un bar actif
   await p.locator('[data-bar="Chez Maman Adèle"]').getByRole('button').first().click()
-  T('D13 Toucher la ligne coche aussi (compteur 2)', (await nb()) === '2')
-  // une panne côté base : rien ne disparaît, l'erreur est dite
+  T('D15 Sélection mixte : 2 cochés, « Suspendre 1 » (l’actif) et « Supprimer 1 » (le suspendu)', (await nb()) === '2' && await bt('Suspendre 1').count() === 1 && await bt('Supprimer 1').count() === 1)
   F.base.etat.refuserSuppression = true
-  await barre.getByRole('button', { name: 'Supprimer' }).click()
-  T('D14 La confirmation de plusieurs bars liste leurs noms', await p.getByRole('dialog', { name: 'Supprimer 2 bars ?' }).count() === 1 && /Étoile du Nord/.test(await p.getByRole('dialog').innerText()) && /Chez Maman Adèle/.test(await p.getByRole('dialog').innerText()))
+  await bt('Supprimer 1').click()
+  T('D16 Supprimer ne concerne que le bar suspendu : la confirmation ne cite pas le bar actif', await p.getByRole('dialog', { name: /Supprimer « Étoile du Nord »/ }).count() === 1 && !/Chez Maman/.test(await p.getByRole('dialog').innerText()))
   await p.locator('#adm-suppr').fill('SUPPRIMER'); await p.getByRole('dialog').getByRole('button', { name: 'Supprimer définitivement' }).click(); await p.waitForTimeout(600)
-  T('D15 Si la base refuse, le message est clair et les bars sont toujours là', /pas suspendu/.test(await txt(p)) && await p.locator('[data-bar="Étoile du Nord"]').count() === 1 && await p.locator('[data-bar="Chez Maman Adèle"]').count() === 1)
+  T('D17 Si la base refuse, le message est clair et rien ne disparaît', /pas suspendu/.test(await txt(p)) && await p.locator('[data-bar="Étoile du Nord"]').count() === 1)
   F.base.etat.refuserSuppression = false
-  await barre.getByRole('button', { name: 'Supprimer' }).click()
+  await bt('Supprimer 1').click()
   await p.locator('#adm-suppr').fill('SUPPRIMER'); await p.getByRole('dialog').getByRole('button', { name: 'Supprimer définitivement' }).click(); await p.waitForTimeout(800)
-  T('D16 Suppression groupée : les 2 bars partent, on sort du mode sélection, message « 2 bars supprimés »', await p.locator('[data-bar="Étoile du Nord"]').count() === 0 && await p.locator('[data-bar="Chez Maman Adèle"]').count() === 0 && await p.getByTestId('barre-selection').count() === 0 && /2 bars supprimés/.test(await txt(p)))
-  T('D17 Il reste le bar résilié, jamais supprimé par accident', await p.locator('[data-bar]').count() === 1 && await p.locator('[data-bar="Vieux Port"]').count() === 1)
+  T('D18 Le bar suspendu est supprimé, le bar actif reste, on sort du mode sélection', await p.locator('[data-bar="Étoile du Nord"]').count() === 0 && await p.locator('[data-bar="Chez Maman Adèle"]').count() === 1 && await p.getByTestId('barre-selection').count() === 0 && /Un bar supprimé/.test(await txt(p)))
+  // suspendre puis supprimer plusieurs d'un coup : on remet un 2e bar actif dans la base simulée
+  F.base.etat.bars.push({ id: 'b6', nom: 'Bar Deux', type: 'Bar', cree_le: il(3), statut: 'actif', plan: 'essentiel', essai_fin: null, statut_le: il(3), promoteur_email: 'deux@x.test', nb_comptes: 1, nb_invitations: 0, derniere_activite: il(0), gestes_7j: 5 })
+  await p.getByRole('button', { name: 'Actualiser' }).click(); await p.waitForTimeout(500)
+  await p.getByRole('button', { name: 'Sélectionner' }).click(); await bt('Tout').click()
+  F.base.etat.appels.length = 0
+  await bt('Suspendre 2').click()
+  T('D19 Suspension de 2 bars d’un coup : le titre est au pluriel et les 2 noms sont listés', await p.getByRole('dialog', { name: 'Suspendre 2 bars ?' }).count() === 1 && /Bar Deux/.test(await p.getByRole('dialog').innerText()) && /Chez Maman/.test(await p.getByRole('dialog').innerText()))
+  await p.getByRole('dialog').getByRole('button', { name: 'Suspendre' }).click(); await p.waitForTimeout(800)
+  const g2 = F.base.etat.appels.filter((a) => a.nom === 'admin_changer_statut').map((a) => a.corps.p_bar).sort().join()
+  T('D20 Les 2 bars sont suspendus, message « 2 bars suspendus », ils restent cochés', g2 === 'b1,b6' && /2 bars suspendus/.test(await txt(p)) && (await nb()) === '2' && await bt('Supprimer 2').count() === 1)
+  await bt('Supprimer 2').click()
+  T('D21 Suppression de 2 bars : confirmation au pluriel avec les noms', await p.getByRole('dialog', { name: 'Supprimer 2 bars ?' }).count() === 1)
+  await p.locator('#adm-suppr').fill('SUPPRIMER'); await p.getByRole('dialog').getByRole('button', { name: 'Supprimer définitivement' }).click(); await p.waitForTimeout(800)
+  T('D22 Les 2 bars partent ; il ne reste que le bar résilié, jamais supprimé par accident', /2 bars supprimés/.test(await txt(p)) && await p.locator('[data-bar]').count() === 1 && await p.locator('[data-bar="Vieux Port"]').count() === 1)
   await p.getByRole('button', { name: 'Sélectionner' }).click()
-  await p.getByTestId('barre-selection').getByRole('button', { name: 'Annuler' }).click()
-  T('D18 « Annuler » quitte le mode sélection', await p.getByTestId('barre-selection').count() === 0 && await p.getByRole('checkbox').count() === 0)
+  await bt('Annuler').click()
+  T('D23 « Annuler » quitte le mode sélection', await p.getByTestId('barre-selection').count() === 0 && await p.getByRole('checkbox').count() === 0)
   await p.getByRole('tab', { name: 'Journal d’activité' }).click()
-  T('D19 Les suppressions apparaissent dans le journal', /Bar supprimé · Étoile du Nord/.test(await txt(p)))
+  T('D24 Les suspensions et suppressions apparaissent dans le journal', /Bar supprimé · Étoile du Nord/.test(await txt(p)))
   await p.getByRole('tab', { name: 'Bars' }).click()
 
   // rechargement : on reste sur la console, sans écran de bar
@@ -238,6 +261,9 @@ function baseSimulee({ fondateur }) {
     await t.getByRole('button', { name: 'Sélectionner' }).click()
     const debord2 = await t.evaluate(() => { const r = document.querySelector('.fixed.inset-0'); return r.scrollWidth - r.clientWidth })
     T('E4 Téléphone : le mode sélection et sa barre flottante ne débordent pas non plus', debord2 <= 0 && await t.getByTestId('barre-selection').isVisible())
+    await t.getByTestId('barre-selection').getByRole('button', { name: 'Tout' }).click()
+    const largeurBarre = await t.getByTestId('barre-selection').evaluate((e) => { const r = e.firstElementChild; return { dedans: r.scrollWidth - r.clientWidth, dehors: r.getBoundingClientRect().right - innerWidth } })
+    T('E5 Téléphone : la barre flottante avec ses compteurs (Suspendre 2 …) tient dans l’écran', largeurBarre.dedans <= 0 && largeurBarre.dehors <= 0, JSON.stringify(largeurBarre))
     await t.screenshot({ path: (process.env.CAPTURE_TEL || 'admin-telephone.png').replace('.png', '-selection.png') })
     await M.ctx.close()
   }

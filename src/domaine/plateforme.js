@@ -33,6 +33,10 @@ export const aSurveiller = (b, maintenant = Date.now()) => raisonsDeSurveillance
 // Un bar ne se supprime que s'il est suspendu (la base le refuse aussi : cette règle sert à griser le bouton)
 export const peutSupprimer = (b) => b.statut === 'suspendu'
 
+// Un bar actif ou en essai peut être suspendu ; un bar résilié ne se coche pas (il n'y a rien à lui faire en groupe)
+export const peutSuspendre = (b) => b.statut === 'actif' || b.statut === 'essai'
+export const peutCocher = (b) => b.statut !== 'resilie'
+
 // Jours restants d'un essai (négatif : dépassé), ou null s'il n'y a pas de fin d'essai
 export const joursDEssai = (b, maintenant = Date.now()) => (Number.isFinite(t(b.essai_fin)) ? Math.ceil((t(b.essai_fin) - maintenant) / JOUR) : null)
 

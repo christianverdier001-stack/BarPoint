@@ -2,7 +2,7 @@
 // Elle voit des compteurs par bar (jamais les ventes ni la caisse d'un promoteur) et peut suspendre, réactiver, changer le plan, prolonger un essai.
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Bouton, Carte, Logo } from '../components/ui.jsx'
-import { NOM_PLAN, NOM_RAISON, NOM_STATUT, PLANS, STATUTS, TRIS, bonsEnCsv, compteurs, filtrerBars, joursDEssai, peutSupprimer, raisonsDeSurveillance } from '../domaine/plateforme.js'
+import { NOM_PLAN, NOM_RAISON, NOM_STATUT, PLANS, STATUTS, TRIS, bonsEnCsv, compteurs, filtrerBars, joursDEssai, peutCocher, peutSupprimer, peutSuspendre, raisonsDeSurveillance } from '../domaine/plateforme.js'
 import { proposerFichier } from '../fichier.js'
 import { marquerSortie } from '../deconnexion.js'
 import { changerPlan, changerStatut, chargerTout, deconnecter, prolongerEssai, supprimerBar } from './donnees.js'
@@ -89,6 +89,24 @@ function Confirmation({ bar, vers, onFermer, onValider, occupe }) {
   )
 }
 
+// Suspendre plusieurs bars d'un coup : un seul motif, gardé dans le journal pour chacun
+function ConfirmationSuspensionGroupee({ bars, onFermer, onValider, occupe }) {
+  const [motif, setMotif] = useState('')
+  return (
+    <Fenetre titre={`Suspendre ${bars.length} bar${bars.length > 1 ? 's' : ''} ?`} onFermer={onFermer}>
+      <p className="mb-3 text-lg text-white/70">Ces bars restent lisibles mais ne peuvent plus rien enregistrer. Ce qu’ils tapent en attendant reste sur leur téléphone et part à la réactivation.</p>
+      <ul className="mb-3 max-h-32 list-disc overflow-y-auto pl-5 text-lg text-white/80">{bars.map((b) => <li key={b.id}>{b.nom}</li>)}</ul>
+      <label htmlFor="adm-motif-groupe" className="mb-1 block text-lg font-semibold text-white/70">Motif (gardé dans le journal)</label>
+      <input id="adm-motif-groupe" value={motif} maxLength={120} onChange={(e) => setMotif(e.target.value)} placeholder="Ex : abonnement non payé"
+        className="mb-4 h-11 w-full rounded-2xl border-2 border-white/15 bg-white/5 px-4 text-xl font-bold text-white placeholder:text-white/35" />
+      <div className="flex gap-2">
+        <Bouton variante="neutre" onClick={onFermer} disabled={occupe}>Annuler</Bouton>
+        <Bouton variante="alerte" disabled={occupe} onClick={() => onValider(motif)}>{occupe ? '…' : 'Suspendre'}</Bouton>
+      </div>
+    </Fenetre>
+  )
+}
+
 // Supprimer pour de bon : on doit écrire SUPPRIMER pour que le bouton s'active
 function ConfirmationSuppression({ bars, onFermer, onValider, occupe }) {
   const [mot, setMot] = useState('')
@@ -160,6 +178,7 @@ export default function Administration() {
   const [recherche, setRecherche] = useState('')
   const [ouvert, setOuvert] = useState(null) // id du bar dont la fiche est ouverte
   const [decision, setDecision] = useState(null) // { bar, vers }
+  const [aSuspendre, setASuspendre] = useState(null) // liste de bars en cours de confirmation de suspension groupée
   const [aSupprimer, setASupprimer] = useState(null) // liste de bars en cours de confirmation de suppression
   const [selection, setSelection] = useState(null) // null : mode normal ; Set d'identifiants : mode « Sélectionner »
   const [maintenant, setMaintenant] = useState(() => Date.now())
@@ -183,10 +202,23 @@ export default function Administration() {
     await agir(() => changerStatut(bar.id, vers, motif), vers === 'suspendu' ? `« ${bar.nom} » est suspendu.` : vers === 'resilie' ? `« ${bar.nom} » est résilié.` : `« ${bar.nom} » est de nouveau actif.`)
     setDecision(null)
   }
-  const choisis = selection ? liste.filter((b) => selection.has(b.id) && peutSupprimer(b)) : []
-  const supprimables = liste.filter(peutSupprimer)
-  const cocher = (b) => { if (!peutSupprimer(b)) return; setSelection((s) => { const n = new Set(s); n.has(b.id) ? n.delete(b.id) : n.add(b.id); return n }) }
-  const toutCocher = () => setSelection((s) => (supprimables.length > 0 && supprimables.every((b) => s.has(b.id)) ? new Set() : new Set(supprimables.map((b) => b.id))))
+  // On ne touche que ce qui est affiché ET coché : un filtre qui cache un bar le sort de la sélection
+  const coches = selection ? liste.filter((b) => selection.has(b.id) && peutCocher(b)) : []
+  const choisis = coches.filter(peutSupprimer) // à supprimer : les suspendus cochés
+  const suspendables = coches.filter(peutSuspendre) // à suspendre : les actifs et en essai cochés
+  const cochables = liste.filter(peutCocher)
+  const cocher = (b) => { if (!peutCocher(b)) return; setSelection((s) => { const n = new Set(s); n.has(b.id) ? n.delete(b.id) : n.add(b.id); return n }) }
+  const toutCocher = () => setSelection((s) => (cochables.length > 0 && cochables.every((b) => s.has(b.id)) ? new Set() : new Set(cochables.map((b) => b.id))))
+  const suspendreGroupe = async (motif) => {
+    const cibles = aSuspendre
+    setOccupe(true); setInfo(null); setErreur(null)
+    let faits = 0, echec = null
+    for (const b of cibles) { try { await changerStatut(b.id, 'suspendu', motif); faits++ } catch (e) { echec = `« ${b.nom} » : ${messageErreur(e)}`; break } }
+    try { await charger() } catch { /* l'erreur de lecture s'affiche d'elle-même */ }
+    setOccupe(false); setASuspendre(null)
+    if (faits) setInfo(faits === 1 ? 'Un bar suspendu.' : `${faits} bars suspendus.`)
+    if (echec) setErreur(`${echec}${faits ? ` (${faits} déjà suspendu${faits > 1 ? 's' : ''}).` : ''}`)
+  }
   const supprimer = async () => {
     const cibles = aSupprimer
     setOccupe(true); setInfo(null); setErreur(null)
@@ -279,9 +311,9 @@ export default function Administration() {
                     const raisons = raisonsDeSurveillance(b, maintenant)
                     return (
                       <li key={b.id}>
-                        <Carte className={`flex items-center gap-3 !p-3 ${selection && !peutSupprimer(b) ? 'opacity-60' : ''}`} data-bar={b.nom}>
+                        <Carte className={`flex items-center gap-3 !p-3 ${selection && !peutCocher(b) ? 'opacity-60' : ''}`} data-bar={b.nom}>
                           {selection && (
-                            <input type="checkbox" aria-label={`Sélectionner ${b.nom}`} checked={selection.has(b.id) && peutSupprimer(b)} disabled={!peutSupprimer(b)} onChange={() => cocher(b)}
+                            <input type="checkbox" aria-label={`Sélectionner ${b.nom}`} checked={selection.has(b.id) && peutCocher(b)} disabled={!peutCocher(b)} onChange={() => cocher(b)}
                               className="h-6 w-6 shrink-0 accent-[#ff7a00] disabled:opacity-40" />
                           )}
                           <button type="button" onClick={() => (selection ? cocher(b) : setOuvert(b.id))} aria-label={selection ? undefined : `Ouvrir ${b.nom}`} className="flex min-w-0 flex-1 items-center gap-3 text-left">
@@ -351,14 +383,20 @@ export default function Administration() {
 
       {selection && onglet === 'bars' && (
         <div className="fixed inset-x-0 bottom-0 z-30 flex justify-center px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]" data-testid="barre-selection">
-          <div className="verre flex w-full max-w-xl items-center gap-2 rounded-full border border-white/15 bg-[#1c1c1f]/95 p-2 shadow-[0_10px_40px_-5px_rgba(0,0,0,0.8)]" style={{ backdropFilter: 'blur(14px)' }}>
-            <button type="button" onClick={() => setSelection(null)} className="min-h-10 rounded-full border border-braise/50 px-4 text-lg font-bold uppercase tracking-wider text-braise">Annuler</button>
-            <button type="button" onClick={toutCocher} disabled={!supprimables.length} className="min-h-10 rounded-full border border-braise/50 px-4 text-lg font-bold uppercase tracking-wider text-braise disabled:opacity-40">Tout</button>
-            <span className="min-w-6 text-center text-2xl font-bold text-braise" aria-live="polite" data-testid="nb-selection">{choisis.length}</span>
-            <button type="button" onClick={() => setASupprimer(choisis)} disabled={!choisis.length || occupe} className="ml-auto flex min-h-10 items-center gap-1.5 rounded-full px-4 text-lg font-bold uppercase tracking-wider text-alerte disabled:opacity-35"><Corbeille />Supprimer</button>
+          <div className="verre flex w-full max-w-xl flex-wrap items-center justify-between gap-x-2 gap-y-1 rounded-3xl border border-white/15 bg-[#1c1c1f]/95 p-2 shadow-[0_10px_40px_-5px_rgba(0,0,0,0.8)]" style={{ backdropFilter: 'blur(14px)' }}>
+            <div className="flex items-center gap-2">
+            <button type="button" onClick={() => setSelection(null)} className="min-h-10 rounded-full border border-braise/50 px-3 text-base font-bold uppercase tracking-wider text-braise">Annuler</button>
+            <button type="button" onClick={toutCocher} disabled={!cochables.length} className="min-h-10 rounded-full border border-braise/50 px-3 text-base font-bold uppercase tracking-wider text-braise disabled:opacity-40">Tout</button>
+            <span className="min-w-5 text-center text-2xl font-bold text-braise" aria-live="polite" data-testid="nb-selection">{coches.length}</span>
+            </div>
+            <div className="ml-auto flex items-center gap-1">
+            <button type="button" onClick={() => setASuspendre(suspendables)} disabled={!suspendables.length || occupe} title="Suspendre les bars actifs ou en essai cochés" className="min-h-10 rounded-full px-2.5 text-base font-bold uppercase tracking-wider text-braise disabled:opacity-35">Suspendre{suspendables.length ? ` ${suspendables.length}` : ''}</button>
+            <button type="button" onClick={() => setASupprimer(choisis)} disabled={!choisis.length || occupe} title="Supprimer les bars suspendus cochés" className="flex min-h-10 items-center gap-1 rounded-full px-2.5 text-base font-bold uppercase tracking-wider text-alerte disabled:opacity-35"><Corbeille />Supprimer{choisis.length ? ` ${choisis.length}` : ''}</button>
+            </div>
           </div>
         </div>
       )}
+      {aSuspendre && <ConfirmationSuspensionGroupee bars={aSuspendre} occupe={occupe} onFermer={() => setASuspendre(null)} onValider={suspendreGroupe} />}
       {aSupprimer && <ConfirmationSuppression bars={aSupprimer} occupe={occupe} onFermer={() => setASupprimer(null)} onValider={supprimer} />}
       {barOuvert && !decision && <Detail bar={barOuvert} maintenant={maintenant} occupe={occupe} agir={agir} onFermer={() => setOuvert(null)} onStatut={(b, s) => setDecision({ bar: b, vers: s })} />}
       {decision && <Confirmation bar={decision.bar} vers={decision.vers} occupe={occupe} onFermer={() => setDecision(null)} onValider={valider} />}

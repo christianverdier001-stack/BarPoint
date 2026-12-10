@@ -33,7 +33,12 @@ Les plans ne limitent encore rien : ce sont des étiquettes pour le suivi commer
 
 ### Sélectionner plusieurs bars
 
-Le bouton « Sélectionner », au-dessus de la liste, fait apparaître des cases à cocher et une barre flottante : Annuler, Tout, le nombre de bars cochés, Supprimer. Seuls les bars suspendus peuvent être cochés. « Tout » coche les bars suspendus de la liste affichée (filtres compris), jamais les autres. La suppression groupée demande aussi d'écrire SUPPRIMER, et s'arrête au premier refus de la base en le disant.
+Le bouton « Sélectionner », au-dessus de la liste, fait apparaître des cases à cocher et une barre flottante : Annuler, Tout, le nombre de bars cochés, Suspendre, Supprimer. Tous les bars se cochent sauf les résiliés. « Tout » coche les bars de la liste affichée (filtres compris).
+
+- **Suspendre N** : suspend les bars actifs ou en essai cochés (un seul motif pour tous, gardé dans le journal). La sélection reste cochée, pour enchaîner avec Supprimer.
+- **Supprimer N** : supprime les bars suspendus cochés, jamais les autres. Il faut écrire SUPPRIMER pour confirmer. Les deux actions s'arrêtent au premier refus de la base et le disent.
+
+Un filtre qui cache un bar le retire de ce que les boutons touchent : on n'agit que sur ce qui est affiché et coché.
 
 Pendant quelques instants de la suppression, les autres bars attendent leur tour pour enregistrer : la base lève le verrou du journal le temps d'une transaction (même méthode que le nettoyage des comptes de test).
 
