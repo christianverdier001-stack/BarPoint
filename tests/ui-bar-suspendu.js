@@ -9,9 +9,9 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url')
 ;(async () => {
   const b = await chromium.launch()
   const erreurs = []
-  const ouvrir = async (statut, { essaiFin = null, abonnementFin = null, staff = false, viewport = { width: 414, height: 896 } } = {}) => {
+  const ouvrir = async (statut, { essaiFin = null, abonnementFin = null, abonnementMois, staff = false, viewport = { width: 414, height: 896 } } = {}) => {
     const ctx = await b.newContext({ viewport, deviceScaleFactor: 1 })
-    const sim = { statut, essaiFin, abonnementFin, panne: false, coupure: false, appels: [] }
+    const sim = { statut, essaiFin, abonnementFin, abonnementMois, panne: false, coupure: false, appels: [] }
     const exp = Math.floor(Date.now() / 1000) + 3600
     const session = { access_token: `${b64({ alg: 'HS256' })}.${b64({ sub: 'u1', exp, role: 'authenticated' })}.sig`, token_type: 'bearer', expires_in: 3600, expires_at: exp, refresh_token: 'r', user: { id: 'u1', aud: 'authenticated', role: 'authenticated', email: 'promoteur@x.test', app_metadata: {}, user_metadata: { prenom: 'Awa' }, created_at: new Date().toISOString() } }
     await ctx.addInitScript(([s]) => { try { localStorage.setItem('barpoint-compte', JSON.stringify(s)); localStorage.setItem('barpoint-nuage', JSON.stringify({ etablissementId: 'bar1', nom: 'Le Palmier' })) } catch { /* rien */ } }, [session])
@@ -23,7 +23,7 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url')
       const unique = /vnd\.pgrst\.object/.test(req.headers().accept || '')
       if (/rpc\/est_fondateur/.test(u)) return json(false)
       if (/\/rest\/v1\/etablissement\?/.test(u)) {
-        if (/select=statut/.test(decodeURIComponent(u))) { sim.appels.push('statut'); return sim.panne ? json({ message: 'boom' }, 500) : json({ statut: sim.statut, essai_fin: sim.essaiFin, abonnement_fin: sim.abonnementFin ?? null }) }
+        if (/select=statut/.test(decodeURIComponent(u))) { sim.appels.push('statut'); return sim.panne ? json({ message: 'boom' }, 500) : json({ statut: sim.statut, essai_fin: sim.essaiFin, abonnement_fin: sim.abonnementFin ?? null, abonnement_mois: sim.abonnementMois ?? null }) }
         return json(unique ? { id: 'bar1', nom: 'Le Palmier', type: 'Bar' } : [{ id: 'bar1', nom: 'Le Palmier', type: 'Bar' }])
       }
       if (/\/rest\/v1\/etat_soiree/.test(u)) return json(unique ? { cloture: false } : [{ cloture: false }])
@@ -71,6 +71,31 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url')
     T('S8 Bar en essai : aucun bandeau', await p.getByTestId('bar-suspendu').count() === 0)
     await ctx.close()
   }
+  // ---------- Le statut sur l'écran d'accueil du promoteur ----------
+  {
+    const J0 = 86400000, dans0 = (ms) => new Date(Date.now() + ms).toISOString()
+    const stat = (p) => p.getByTestId('statut-bar')
+    const a3 = await ouvrir('actif', { abonnementFin: dans0(80 * J0), abonnementMois: 3 })
+    T('R1 Abonné 3 mois : l’accueil du promoteur dit « Actif · 3 mois »', await stat(a3.p).count() === 1 && (await stat(a3.p).innerText()) === 'Actif · 3 mois', await stat(a3.p).innerText().catch(() => '-'))
+    await a3.p.screenshot({ path: process.env.CAPTURE_ACCUEIL || 'accueil-statut.png' })
+    await a3.ctx.close()
+    const a0 = await ouvrir('actif', { abonnementMois: 0 })
+    T('R2 Accès offert : « Actif · à vie »', (await stat(a0.p).innerText().catch(() => '')) === 'Actif · à vie')
+    await a0.ctx.close()
+    const au = await ouvrir('actif')
+    T('R3 Bar actif dont la durée n’est pas connue : « Actif » tout court', (await stat(au.p).innerText().catch(() => '')) === 'Actif')
+    await au.ctx.close()
+    const es = await ouvrir('essai', { essaiFin: dans0(12 * J0 - 3600000) })
+    T('R4 En période gratuite : « Essai · 12 jours restants »', (await stat(es.p).innerText().catch(() => '')) === 'Essai · 12 jours restants', await stat(es.p).innerText().catch(() => '-'))
+    await es.ctx.close()
+    const cs = await ouvrir('actif', { abonnementMois: 3, staff: true })
+    T('R5 Un caissier ne voit pas le statut du bar', await stat(cs.p).count() === 0)
+    await cs.ctx.close()
+    const su = await ouvrir('suspendu', { abonnementMois: 3 })
+    T('R6 Bar suspendu : pas de pastille (le bandeau en parle)', await stat(su.p).count() === 0 && await su.p.getByTestId('bar-suspendu').count() === 1)
+    await su.ctx.close()
+  }
+
   // ---------- La période gratuite ----------
   const J = 86400000, dans = (ms) => new Date(Date.now() + ms).toISOString()
   const mur = (p) => p.getByTestId('mur-fin-essai')

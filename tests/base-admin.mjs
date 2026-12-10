@@ -67,7 +67,7 @@ let lignes
   const b = lignes.find((x) => x.id === bar)
   T('AD9', 'La liste montre tous les bars, avec comptes, invitations en attente, dernière activité et gestes des 7 jours', '2 bars ; comptes 2 ; 1 invitation ; 2 gestes', `${miens.length} bars ; ${b?.nb_comptes} comptes ; ${b?.nb_invitations} invit ; ${b?.gestes_7j} gestes`, miens.length === 2 && lignes.length >= 2 && b.nb_comptes === 2 && b.nb_invitations === 1 && b.gestes_7j === 2 && !!b.derniere_activite)
   const cols = Object.keys(b || {}).sort().join(',')
-  const attendues = 'abonnement_fin,cree_le,derniere_activite,essai_fin,gestes_7j,id,nb_comptes,nb_invitations,nom,plan,promoteur_email,statut,statut_le,type'
+  const attendues = 'abonnement_fin,abonnement_mois,cree_le,derniere_activite,essai_fin,gestes_7j,id,nb_comptes,nb_invitations,nom,plan,promoteur_email,statut,statut_le,type'
   T('AD10', 'Aucune colonne ne porte d’argent : ni ventes, ni caisse, ni journal (la caisse à 98 765 n’apparaît nulle part)', attendues, cols, cols === attendues && !JSON.stringify(lignes).includes('98765'))
   const iv = await rpc(F, 'admin_invitations')
   iv.rows = (iv.rows || []).filter((x) => x.bar_id === bar)
@@ -323,6 +323,16 @@ let lignes
   for (const uid of [PA, CA, XA]) { const r = await rpc(uid, 'admin_activer_abonnement', `'${b}', 1, ''`); if (r.error?.message !== 'pas_fondateur') non.push(code(r)) }
   const anon = await req(null, `select public.admin_activer_abonnement('${b}', 1, '')`)
   const inconnu = await rpc(F, 'admin_activer_abonnement', `'${randomUUID()}', 1, ''`)
+  // la durée choisie est gardée (pour l'afficher à côté de « Actif »)
+  await act(12); const m12 = (await admin('select abonnement_mois from public.etablissement where id = $1', [b])).rows[0].abonnement_mois
+  const lc = await req(CA, 'select abonnement_mois from public.etablissement where id = $1', [b])
+  const ladm = (await rpc(F, 'admin_bars')).rows.find((x) => x.id === b)
+  T('AD62', 'Activer 12 mois : la durée « 12 » est gardée, la console la voit, un caissier du bar peut la lire (l’écran d’accueil en a besoin)', '12 ; 12 ; 12', `${m12} ; ${ladm?.abonnement_mois} ; ${lc.rows?.[0]?.abonnement_mois}`, m12 === 12 && ladm?.abonnement_mois === 12 && lc.rows?.[0]?.abonnement_mois === 12)
+  await act(0); const m0 = (await admin('select abonnement_mois, abonnement_fin from public.etablissement where id = $1', [b])).rows[0]
+  T('AD63', '« Offrir sans fin » garde 0 (à vie) et supprime la date de fin', '0 ; pas de date', `${m0.abonnement_mois} ; ${m0.abonnement_fin}`, m0.abonnement_mois === 0 && m0.abonnement_fin === null)
+  const mauvais = await admin('update public.etablissement set abonnement_mois = 7 where id = $1', [b]).then(() => 'accepté', () => 'refusé')
+  T('AD64', 'La base refuse une durée inventée (7 mois)', 'refusé', mauvais, mauvais === 'refusé')
+
   T('AD57', 'Seul le fondateur active un abonnement ; un bar inconnu est refusé', 'promoteur, caissier, inconnu, anonyme refusés ; bar_inconnu', `${non.join(' | ') || 'refusés'} ; ${anon.error ? 'anon refusé' : 'anon accepté'} ; ${code(inconnu)}`, non.length === 0 && !!anon.error && inconnu.error?.message === 'bar_inconnu')
 }
 

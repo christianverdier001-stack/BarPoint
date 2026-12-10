@@ -3,6 +3,7 @@ import { useStore, useDroits, joursArchive, rappelFichierDu, chargesUrgentes } f
 import { lireReglage } from '../donnees/copiesAuto.js'
 import { HIER } from '../data'
 import { salutation, serieVentesParHeure } from '../domaine/outils.js'
+import { libelleAcces } from '../domaine/abonnement.js'
 import { Barres, Section, Bouton, Puce, Fleche, Courbe, IconeCaisse, IconePrises, IconeSoir } from '../components/ui.jsx'
 import { Art } from '../components/Art.jsx'
 import { useCompteur } from '../hooks.js'
@@ -28,8 +29,10 @@ function Tuile({ label, valeur, ton = '', sous, pastille = 'bg-braise', onClick,
 const teinte = { alerte: ['border-alerte/45 bg-alerte/[0.09]', 'bg-alerte'], braise: ['border-braise/40 bg-braise/[0.09]', 'bg-braise'], neutre: ['border-white/10 bg-white/[0.04]', 'bg-white/40'] }
 
 export default function Accueil({ allerA }) {
-  const { etat, calc, sauvegarde } = useStore()
-  const { peut, titre, prenom } = useDroits()
+  const { etat, calc, sauvegarde, nuage } = useStore()
+  const { peut, titre, prenom, promoteur } = useDroits()
+  // Le promoteur d'un bar en ligne voit où en est son accès : « Essai · 12 jours restants », « Actif · 3 mois », « Actif · à vie »
+  const accesBar = promoteur && nuage?.actif ? libelleAcces({ statut: nuage.statutBar, essaiFin: nuage.essaiFin, abonnementMois: nuage.abonnementMois }) : null
   const [toutStock, setToutStock] = useState(false)
   const total = useCompteur(calc.totalVendu)
   const hier = etat.reel ? joursArchive(etat.archive).slice(-1)[0]?.vendu : HIER
@@ -70,7 +73,12 @@ export default function Accueil({ allerA }) {
         <div className="min-w-0">
           <div className="text-base font-semibold uppercase tracking-[0.16em] text-braise">{dateLongue()}</div>
           <h1 className="mt-0.5 truncate text-[26px] font-bold leading-tight tracking-tight">{prenom ? `${salutation()} ${prenom}` : salutation()}</h1>
-          {titre && <span data-testid="titre-connecte" className="mt-1 inline-block max-w-full truncate rounded-full border border-braise/40 bg-braise/10 px-3 py-0.5 text-base font-bold text-braise">{titre}</span>}
+          {(accesBar || titre) && (
+            <div className="mt-1 flex flex-wrap gap-1.5">
+              {accesBar && <span data-testid="statut-bar" className={`inline-block max-w-full truncate rounded-full border px-3 py-0.5 text-base font-bold ${accesBar.startsWith('Actif') ? 'border-argent/40 bg-argent/10 text-argent' : 'border-white/20 bg-white/5 text-white/75'}`}>{accesBar}</span>}
+              {titre && <span data-testid="titre-connecte" className="inline-block max-w-full truncate rounded-full border border-braise/40 bg-braise/10 px-3 py-0.5 text-base font-bold text-braise">{titre}</span>}
+            </div>
+          )}
         </div>
         {/* rien à dire tant que la journée est ouverte ; on ne signale que la journée clôturée */}
         {etat.cloture && (

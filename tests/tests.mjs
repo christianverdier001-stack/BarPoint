@@ -1102,6 +1102,12 @@ const payer = (e, who, lignes, pay = 'especes', extra = {}) => { e = prise(e, wh
   const rea = [M.statutDeReactivation({ abonnement_fin: dans(J), essai_fin: dans(J) }), M.statutDeReactivation({ essai_fin: dans(J) }), M.statutDeReactivation({ essai_fin: null, abonnement_fin: null })].join(',')
   T('AA6', 'Réactiver un bar suspendu : abonné → actif ; en période gratuite → essai (pas d’accès sans fin par erreur) ; rien de connu → actif', 'actif,essai,actif', rea, rea === 'actif,essai,actif')
   T('AA7', 'Les durées proposées : 1, 3, 6, 12 mois', '1,3,6,12', M.DUREES_ABONNEMENT.join(','), M.DUREES_ABONNEMENT.join(',') === '1,3,6,12')
+  const L = (o) => M.libelleAcces(o, NOW)
+  const lib = [L({ statut: 'actif', abonnementMois: 3 }), L({ statut: 'actif', abonnementMois: 12 }), L({ statut: 'actif', abonnementMois: 1 }), L({ statut: 'actif', abonnementMois: 0 }), L({ statut: 'actif' }), L({ statut: 'actif', abonnementMois: 7 }), L({ statut: 'essai', essaiFin: dans(12 * J) }), L({ statut: 'essai', essaiFin: dans(1 * J) }), L({ statut: 'suspendu' })].map(String).join(' ; ')
+  T('AA8', 'Écran d’accueil du bar : « Actif · 3 mois », « Actif · à vie », « Actif » si la durée est inconnue, « Essai · N jours restants », rien si suspendu', 'Actif · 3 mois ; Actif · 12 mois ; Actif · 1 mois ; Actif · à vie ; Actif ; Actif ; Essai · 12 jours restants ; Essai · 1 jour restant ; null', lib,
+    lib === 'Actif · 3 mois ; Actif · 12 mois ; Actif · 1 mois ; Actif · à vie ; Actif ; Actif ; Essai · 12 jours restants ; Essai · 1 jour restant ; null')
+  const sd = [{ statut: 'actif', abonnement_mois: 6 }, { statut: 'actif', abonnement_mois: 0 }, { statut: 'actif' }, { statut: 'essai', abonnement_mois: 6 }, { statut: 'suspendu', abonnement_mois: 3 }].map(M.statutAvecDuree).join(' ; ')
+  T('AA9', 'Console : « Actif · 6 mois », « Actif · à vie », « Actif » sans durée connue ; la durée ne s’affiche que pour un bar actif', 'Actif · 6 mois ; Actif · à vie ; Actif ; En essai ; Suspendu', sd, sd === 'Actif · 6 mois ; Actif · à vie ; Actif ; En essai ; Suspendu')
 }
 
 // ---- Console : les doublons ----

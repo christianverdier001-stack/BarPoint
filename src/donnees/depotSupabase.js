@@ -80,12 +80,13 @@ export function creerDepotSupabase({ client, etablissementId }) {
       const acces = mon?.data ? { role: mon.data.role, nom: mon.data.nom, libelle: mon.data.libelle, droits: mon.data.droits || [], actif: mon.data.actif } : null
       // Le statut du bar (essai, actif, suspendu, résilié) et la fin de sa période gratuite. Lus à part : une base pas encore à jour
       // ou une erreur ne doit jamais empêcher d'ouvrir le bar.
-      let statutBar = null, essaiFin = null, abonnementFin = null
+      let statutBar = null, essaiFin = null, abonnementFin = null, abonnementMois = null
       try {
-        // avec la fin d'abonnement ; si la base n'a pas encore cette colonne, on relit sans elle (le bar s'ouvre dans tous les cas)
-        let st = await client.from('etablissement').select('statut, essai_fin, abonnement_fin').eq('id', etablissementId).maybeSingle()
+        // avec la fin et la durée d'abonnement ; si la base n'a pas encore ces colonnes, on relit sans elles (le bar s'ouvre dans tous les cas)
+        let st = await client.from('etablissement').select('statut, essai_fin, abonnement_fin, abonnement_mois').eq('id', etablissementId).maybeSingle()
+        if (st.error) st = await client.from('etablissement').select('statut, essai_fin, abonnement_fin').eq('id', etablissementId).maybeSingle()
         if (st.error) st = await client.from('etablissement').select('statut, essai_fin').eq('id', etablissementId).maybeSingle()
-        if (!st.error && st.data?.statut) { statutBar = st.data.statut; essaiFin = st.data.essai_fin || null; abonnementFin = st.data.abonnement_fin || null }
+        if (!st.error && st.data?.statut) { statutBar = st.data.statut; essaiFin = st.data.essai_fin || null; abonnementFin = st.data.abonnement_fin || null; abonnementMois = Number.isInteger(st.data.abonnement_mois) ? st.data.abonnement_mois : null }
       } catch { /* inconnu : le bar reste utilisable */ }
       const lignes = []
       let pages = 0
@@ -97,7 +98,7 @@ export function creerDepotSupabase({ client, etablissementId }) {
         if (page.data.length < TAILLE_PAGE) break
       }
       const etat = rejouer(etatVide(bar.data.nom), lignes)
-      return { etat, nbOperations: lignes.length, pages, acces, statutBar, essaiFin, abonnementFin }
+      return { etat, nbOperations: lignes.length, pages, acces, statutBar, essaiFin, abonnementFin, abonnementMois }
     },
 
     // Envoie UNE ligne. Réponses possibles :

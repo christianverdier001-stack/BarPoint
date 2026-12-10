@@ -53,6 +53,20 @@ export function rappelAMontrer(jours, deja = []) {
   return neufs.length ? { seuil: Math.min(...neufs), marquer: atteints } : null
 }
 
+// La durée du dernier abonnement activé, pour l'afficher à côté de « Actif » : 3 -> « 3 mois », 0 (offert) -> « à vie ». Inconnue : rien.
+export const dureeAbonnement = (mois) => (mois === 0 ? 'à vie' : [1, 3, 6, 12].includes(mois) ? `${mois} mois` : '')
+
+// Ce que le bar lit sur son écran d'accueil : « Actif · 3 mois », « Actif · à vie », « Actif » (durée pas connue),
+// « Essai · 12 jours restants ». Rien pour un bar suspendu ou résilié : le bandeau en parle déjà.
+export function libelleAcces({ statut, essaiFin, abonnementMois } = {}, maintenant = Date.now()) {
+  if (statut === 'actif') { const d = dureeAbonnement(abonnementMois); return d ? `Actif · ${d}` : 'Actif' }
+  if (statut === 'essai') {
+    const j = joursRestants(essaiFin, maintenant)
+    return j !== null && j > 0 ? `Essai · ${j} jour${j > 1 ? 's' : ''} restant${j > 1 ? 's' : ''}` : 'Essai'
+  }
+  return null
+}
+
 export const dansJours = (n) => (n <= 1 ? 'dans 1 jour' : `dans ${n} jours`)
 
 // « 2290196159994 » -> « +229 01 96 15 99 94 »

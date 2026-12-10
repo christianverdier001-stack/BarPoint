@@ -98,3 +98,7 @@ Dans la console : une pastille orange par ressemblance, sur la ligne du bar et d
 
 ## Les prix affichés
 Un seul abonnement, toutes les fonctions. Le mur de fin de période montre les prix au promoteur (pas aux caissiers) : 1 mois 5 000, 3 mois 14 000, 6 mois 27 000, 12 mois 50 000 FCFA, avec l'économie par rapport à 1 mois. Ils sont définis à un seul endroit : `TARIFS` dans `src/config.js`. Pour les changer, modifier ce tableau et pousser. L'application ne débite rien : le promoteur paie par WhatsApp ou par téléphone, puis tu actives son accès dans la console (clic sur « Actif »).
+
+## Où le statut s'affiche
+- **Console :** chaque bar porte son statut avec la durée du dernier abonnement activé : « Actif · 1 mois », « Actif · 3 mois », « Actif · 6 mois », « Actif · 12 mois », « Actif · à vie » (accès offert sans fin). Un bar actif dont la durée n'est pas connue (activé avant cette version) reste « Actif » tout court. Cette durée vient de la colonne `abonnement_mois`, remplie par « Activer » dans la console. Un renouvellement remplace la durée par celle du dernier achat.
+- **Écran d'accueil du bar :** une pastille à côté de « Promoteur », visible par le promoteur seulement : « Essai · 12 jours restants », « Actif · 3 mois » ou « Actif · à vie ». Rien pour un bar suspendu ou résilié (le bandeau rouge en parle).

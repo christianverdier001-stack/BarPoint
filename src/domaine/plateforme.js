@@ -1,9 +1,16 @@
 // CONSOLE DU FONDATEUR : ce que le fondateur voit de la liste des bars, et comment on la trie. Pur : ni React, ni réseau.
 // Les données viennent des fonctions « admin_ » de la base (compteurs seulement : jamais de ventes ni de caisse).
-// Un bar : { id, nom, type, cree_le, statut, essai_fin, statut_le, promoteur_email, nb_comptes, nb_invitations, derniere_activite, gestes_7j }
+// Un bar : { id, nom, type, cree_le, statut, essai_fin, abonnement_fin, abonnement_mois, statut_le, promoteur_email, nb_comptes, nb_invitations, derniere_activite, gestes_7j }
+
+import { dureeAbonnement } from './abonnement.js'
 
 export const STATUTS = ['essai', 'actif', 'suspendu', 'resilie']
 export const NOM_STATUT = { essai: 'En essai', actif: 'Actif', suspendu: 'Suspendu', resilie: 'Résilié' }
+// Le statut d'un bar dans la console : « Actif · 3 mois », « Actif · à vie » (la durée du dernier abonnement activé), sinon le nom du statut
+export function statutAvecDuree(b) {
+  const d = b?.statut === 'actif' ? dureeAbonnement(b.abonnement_mois) : ''
+  return d ? `${NOM_STATUT.actif} · ${d}` : NOM_STATUT[b?.statut] || b?.statut
+}
 export const NOM_RAISON = { essai_fini: 'Essai terminé', essai_bientot: 'Essai bientôt fini', abonnement_fini: 'Abonnement terminé', abonnement_bientot: 'Abonnement bientôt fini', inactif: 'Aucune activité' }
 
 // Les ressemblances avec d'autres bars (calculées par la base, jamais d'e-mail ni d'adresse). Les deux premières sont fortes, les deux autres sont des indices.
@@ -118,6 +125,6 @@ const cellule = (v) => {
 export function bonsEnCsv(bars) {
   const tete = ['Bar', 'Type', 'Statut', 'Créé le', 'Fin d’essai', 'Fin d’abonnement', 'Comptes', 'Invitations en attente', 'Dernière activité', 'Gestes (7 jours)', 'E-mail du promoteur']
   const jour = (x) => (x ? new Date(x).toISOString().slice(0, 10) : '')
-  const lignes = bars.map((b) => [b.nom, b.type, NOM_STATUT[b.statut] || b.statut, jour(b.cree_le), jour(b.essai_fin), jour(b.abonnement_fin), b.nb_comptes, b.nb_invitations, jour(b.derniere_activite), b.gestes_7j, b.promoteur_email])
+  const lignes = bars.map((b) => [b.nom, b.type, statutAvecDuree(b), jour(b.cree_le), jour(b.essai_fin), jour(b.abonnement_fin), b.nb_comptes, b.nb_invitations, jour(b.derniere_activite), b.gestes_7j, b.promoteur_email])
   return `﻿${[tete, ...lignes].map((l) => l.map(cellule).join(';')).join('\r\n')}\r\n`
 }

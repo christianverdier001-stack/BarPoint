@@ -3,7 +3,7 @@
 import MiseAJour from '../components/MiseAJour.jsx'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Bouton, Carte, Logo } from '../components/ui.jsx'
-import { NOM_DOUBLON, NOM_RAISON, NOM_STATUT, STATUTS, TRIS, bonsEnCsv, DUREES_ABONNEMENT, compteurs, doublonsDe, filtrerBars, finAbonnementPrevue, joursAbonnement, joursDEssai, peutCocher, peutSupprimer, peutSuspendre, raisonsDeSurveillance, statutDeReactivation } from '../domaine/plateforme.js'
+import { NOM_DOUBLON, NOM_RAISON, NOM_STATUT, STATUTS, statutAvecDuree, TRIS, bonsEnCsv, DUREES_ABONNEMENT, compteurs, doublonsDe, filtrerBars, finAbonnementPrevue, joursAbonnement, joursDEssai, peutCocher, peutSupprimer, peutSuspendre, raisonsDeSurveillance, statutDeReactivation } from '../domaine/plateforme.js'
 import { proposerFichier } from '../fichier.js'
 import { marquerSortie } from '../deconnexion.js'
 import { activerAbonnement, changerStatut, chargerTout, deconnecter, prolongerEssai, supprimerBar } from './donnees.js'
@@ -174,7 +174,7 @@ function Detail({ bar, maintenant, onFermer, agir, occupe, onStatut }) {
   return (
     <Fenetre titre={bar.nom} onFermer={onFermer}>
       <div className="mb-3 flex flex-wrap gap-1.5">
-        <Pastille className={COULEUR_STATUT[bar.statut]}>{NOM_STATUT[bar.statut]}</Pastille>
+        <Pastille className={COULEUR_STATUT[bar.statut]}>{statutAvecDuree(bar)}</Pastille>
         {raisons.map((r) => <Pastille key={r} className="bg-alerte/15 text-alerte">{NOM_RAISON[r]}</Pastille>)}
         {doublonsDe(bar).map((r) => <Pastille key={r} className="bg-orange-400/15 text-orange-300" data-doublon={r}>{NOM_DOUBLON[r]}</Pastille>)}
       </div>
@@ -365,7 +365,7 @@ export default function Administration() {
                               <p className="truncate text-xl font-bold">{b.nom}</p>
                               <p className="truncate text-lg text-white/55">{b.promoteur_email || '—'} · {b.nb_comptes} compte{b.nb_comptes > 1 ? 's' : ''} · actif {ilYa(b.derniere_activite, maintenant)}</p>
                               <div className="mt-1.5 flex flex-wrap gap-1.5">
-                                <Pastille className={COULEUR_STATUT[b.statut]}>{NOM_STATUT[b.statut]}</Pastille>
+                                <Pastille className={COULEUR_STATUT[b.statut]}>{statutAvecDuree(b)}</Pastille>
                                 {raisons.map((r) => <Pastille key={r} className="bg-alerte/15 text-alerte">{NOM_RAISON[r]}</Pastille>)}
                                 {doublonsDe(b).map((r) => <Pastille key={r} className="bg-orange-400/15 text-orange-300" data-doublon={r}>{NOM_DOUBLON[r]}</Pastille>)}
                               </div>
