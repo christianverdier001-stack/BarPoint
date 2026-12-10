@@ -149,4 +149,64 @@ let lignes
   T('AD27', 'La limite du journal est respectée (au moins 1)', '1 ligne', String(lim.rows?.length), lim.rows?.length === 1)
 }
 
+// ---------- Supprimer un bar : seulement le fondateur, seulement un bar suspendu ----------
+{
+  const P2 = await creerUtilisateur('promoteur2'), C2 = await creerUtilisateur('caissier2')
+  const cible = await creerBar(P2, 'Bar à supprimer'), temoin = await creerBar(X, 'Bar témoin')
+  await ajouterMembre(C2, cible, 'utilisateur')
+  await envoyer(P2, cible, 'AJOUTER_CASIERS', { id: 'beninoise', casiers: 5 })
+  await envoyer(P2, cible, 'CAISSE_FOND', { montant: 4321 })
+  await envoyer(X, temoin, 'CAISSE_FOND', { montant: 1111 })
+  await req(P2, "select public.inviter($1, 'Awa', 'Serveuse', array['caisse'], '', '')", [cible])
+  await admin("insert into public.appareil_push (utilisateur, etablissement_id, endpoint, p256dh, auth) values ($1, $2, 'https://push.exemple.test/abcdefghijklmnopqrstuvwxyz', 'p256dh-bidon-0123456789', 'auth-bidon-0123456789')", [P2, cible])
+  await admin("insert into public.notification_envoyee (etablissement_id, cle) values ($1, 'cle-test')", [cible])
+  const compte = async (eid) => ({
+    bar: Number((await admin('select count(*) n from public.etablissement where id = $1', [eid])).rows[0].n),
+    gestes: Number((await admin('select count(*) n from public.operation where etablissement_id = $1', [eid])).rows[0].n),
+    membres: Number((await admin('select count(*) n from public.adhesion where etablissement_id = $1', [eid])).rows[0].n),
+    invitations: Number((await admin('select count(*) n from public.invitation where etablissement_id = $1', [eid])).rows[0].n),
+    appareils: Number((await admin('select count(*) n from public.appareil_push where etablissement_id = $1', [eid])).rows[0].n),
+    etat: Number((await admin('select count(*) n from public.etat_soiree where etablissement_id = $1', [eid])).rows[0].n),
+  })
+  const avantT = JSON.stringify(await compte(temoin)), avantC = await compte(cible)
+
+  const refus = []
+  for (const uid of [P2, C2, X, Z]) { const r = await rpc(uid, 'admin_supprimer_bar', `'${cible}'`); if (r.error?.message !== 'pas_fondateur') refus.push(code(r)) }
+  const anon = await req(null, 'select public.admin_supprimer_bar($1)', [cible])
+  T('AD28', 'Même le promoteur du bar ne peut pas le supprimer : seule la garde fondateur répond, et sans compte la fonction n’est pas appelable', 'pas_fondateur ×4, anonyme refusé', `${refus.join('|') || 'pas_fondateur ×4'} ; anonyme : ${anon.error ? 'refusé' : 'ACCEPTÉ'}`, refus.length === 0 && !!anon.error)
+
+  const non = []
+  for (const st of ['essai', 'actif', 'resilie']) {
+    await admin('update public.etablissement set statut = $2 where id = $1', [cible, st])
+    const r = await rpc(F, 'admin_supprimer_bar', `'${cible}'`)
+    if (r.error?.message !== 'bar_non_suspendu') non.push(`${st}:${code(r)}`)
+  }
+  const encore = await compte(cible)
+  T('AD29', 'Un bar en essai, actif ou résilié ne se supprime pas (« bar_non_suspendu »), et rien n’est touché', 'refusé ×3, tout intact', `${non.join('|') || 'refusé ×3'} ; intact=${JSON.stringify(encore) === JSON.stringify(avantC)}`, non.length === 0 && JSON.stringify(encore) === JSON.stringify(avantC))
+
+  const inconnu = await rpc(F, 'admin_supprimer_bar', `'${randomUUID()}'`)
+  T('AD30', 'Un bar qui n’existe pas : « bar_inconnu »', 'bar_inconnu', inconnu.error?.message, inconnu.error?.message === 'bar_inconnu')
+
+  await admin("update public.etablissement set statut = 'suspendu' where id = $1", [cible])
+  const ok1 = await rpc(F, 'admin_supprimer_bar', `'${cible}'`)
+  const apres = await compte(cible)
+  T('AD31', 'Un bar suspendu est supprimé avec tout ce qui lui appartient : fiche, gestes, liens des comptes, invitations, appareils, état de la journée', 'tout à 0', `${code(ok1)} ; ${JSON.stringify(apres)}`, !ok1.error && Object.values(apres).every((n) => n === 0) && avantC.gestes === 2 && avantC.membres === 2 && avantC.invitations === 1 && avantC.appareils === 1)
+  const restes = (await admin('select count(*) n from public.notification_envoyee where etablissement_id = $1', [cible])).rows[0].n
+  const comptes = (await admin('select count(*) n from auth.users where id = any($1)', [[P2, C2]])).rows[0].n
+  T('AD32', 'Les personnes gardent leur compte (elles pourront créer un autre bar) ; les notifications du bar sont parties aussi', '2 comptes ; 0 notification', `${comptes} comptes ; ${restes} notification`, comptes === '2' && restes === '0')
+  T('AD33', 'Un autre bar n’est pas touché', 'identique', String(JSON.stringify(await compte(temoin)) === avantT), JSON.stringify(await compte(temoin)) === avantT)
+
+  const j = await rpc(F, 'admin_journal', '200')
+  const ligne = (j.rows || []).find((x) => x.action === 'supprime' && x.nom_bar === 'Bar à supprimer')
+  T('AD34', 'La suppression reste écrite dans le journal de la plateforme, avec le nom du bar et ce qui est parti', '« 2 gestes, 2 comptes »', ligne?.detail, ligne?.detail === '2 gestes, 2 comptes')
+
+  const verrous = (await admin("select tgname, tgenabled from pg_trigger where tgname in ('operation_immuable', 'etablissement_sans_suppression', 'adhesion_sans_suppression') order by 1")).rows
+  const sup1 = await admin("delete from public.operation where etablissement_id = $1", [temoin]).catch((e) => ({ error: e }))
+  const sup2 = await admin("delete from public.etablissement where id = $1", [temoin]).catch((e) => ({ error: e }))
+  T('AD35', 'Les verrous sont tous remis : le journal et les bars des autres restent impossibles à effacer', '3 verrous actifs, 2 refus', `${verrous.map((v) => v.tgname + '=' + v.tgenabled).join(',')} ; ${sup1.error?.message} / ${sup2.error?.message}`, verrous.length === 3 && verrous.every((v) => v.tgenabled === 'O') && sup1.error?.message === 'immuable' && sup2.error?.message === 'immuable')
+
+  const encore2 = await rpc(F, 'admin_supprimer_bar', `'${cible}'`)
+  T('AD36', 'Supprimer deux fois : la seconde répond « bar_inconnu »', 'bar_inconnu', encore2.error?.message, encore2.error?.message === 'bar_inconnu')
+}
+
 const ok = bilan('base-admin'); await pool.end(); process.exit(ok ? 0 : 1)

@@ -1055,6 +1055,7 @@ const payer = (e, who, lignes, pay = 'especes', extra = {}) => { e = prise(e, wh
   const ok10 = lignes.length === 3 && lignes[1].includes("'=CMD") && !lignes[1].startsWith('=') && lignes[1].includes('"Bar; ""Resto"""') && !/vente|caisse|benefice|bénéfice|FCFA/i.test(lignes[0]) && csv.startsWith('﻿')
   T('AP10', 'Export CSV : BOM, en-tête, guillemets doublés, une formule (=…) est neutralisée, aucune colonne d’argent', '3 lignes, formule neutralisée, guillemets doublés', `${lignes.length} lignes ; ${lignes[1].slice(0, 40)}`, ok10)
   const j = `${M.joursDEssai(L[3], NOW)} ; ${M.joursDEssai(L[2], NOW)} ; ${M.joursDEssai(L[0], NOW)}`
+  T('AP12', 'Seul un bar suspendu peut être supprimé (actif, en essai, résilié : non)', 'Suspendu seul', L.filter((b) => M.peutSupprimer(b)).map((b) => b.nom).join(','), L.filter((b) => M.peutSupprimer(b)).map((b) => b.nom).join(',') === 'Suspendu')
   T('AP11', 'Jours d’essai : 2 jours restants, -2 si dépassé, rien sans fin d’essai', '2 ; -2 ; null', j, j === '2 ; -2 ; null')
 }
 

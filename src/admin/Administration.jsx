@@ -2,10 +2,10 @@
 // Elle voit des compteurs par bar (jamais les ventes ni la caisse d'un promoteur) et peut suspendre, réactiver, changer le plan, prolonger un essai.
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Bouton, Carte, Logo } from '../components/ui.jsx'
-import { NOM_PLAN, NOM_RAISON, NOM_STATUT, PLANS, STATUTS, TRIS, bonsEnCsv, compteurs, filtrerBars, joursDEssai, raisonsDeSurveillance } from '../domaine/plateforme.js'
+import { NOM_PLAN, NOM_RAISON, NOM_STATUT, PLANS, STATUTS, TRIS, bonsEnCsv, compteurs, filtrerBars, joursDEssai, peutSupprimer, raisonsDeSurveillance } from '../domaine/plateforme.js'
 import { proposerFichier } from '../fichier.js'
 import { marquerSortie } from '../deconnexion.js'
-import { changerPlan, changerStatut, chargerTout, deconnecter, prolongerEssai } from './donnees.js'
+import { changerPlan, changerStatut, chargerTout, deconnecter, prolongerEssai, supprimerBar } from './donnees.js'
 
 const jour = (x) => (x ? new Date(x).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }) : '')
 const heure = (x) => (x ? new Date(x).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '')
@@ -15,10 +15,14 @@ const ilYa = (x, maintenant = Date.now()) => {
   return j <= 0 ? 'aujourd’hui' : j === 1 ? 'hier' : `il y a ${j} jours`
 }
 const COULEUR_STATUT = { actif: 'bg-argent/15 text-argent', essai: 'bg-braise/15 text-braise', suspendu: 'bg-alerte/15 text-alerte', resilie: 'bg-white/10 text-white/55' }
-const ACTION = { bar_cree: 'Bar créé', compte_rejoint: 'Un compte a rejoint le bar', statut: 'Statut changé', plan: 'Plan changé', essai: 'Essai prolongé' }
+const ACTION = { bar_cree: 'Bar créé', compte_rejoint: 'Un compte a rejoint le bar', statut: 'Statut changé', plan: 'Plan changé', essai: 'Essai prolongé', supprime: 'Bar supprimé' }
 const ETAT_INVITATION = { en_attente: ['En attente', 'bg-braise/15 text-braise'], utilisee: ['Utilisée', 'bg-argent/15 text-argent'], annulee: ['Annulée', 'bg-white/10 text-white/55'], expiree: ['Expirée', 'bg-white/10 text-white/55'] }
-const MESSAGES = { pas_fondateur: 'Ce compte n’est pas celui du fondateur.', bar_inconnu: 'Ce bar n’existe plus.', statut_invalide: 'Statut inconnu.', plan_invalide: 'Plan inconnu.', jours_invalide: 'Nombre de jours invalide.' }
+const MESSAGES = { pas_fondateur: 'Ce compte n’est pas celui du fondateur.', bar_inconnu: 'Ce bar n’existe plus.', statut_invalide: 'Statut inconnu.', plan_invalide: 'Plan inconnu.', jours_invalide: 'Nombre de jours invalide.', bar_non_suspendu: 'Ce bar n’est pas suspendu : suspends-le d’abord.' }
 const messageErreur = (e) => { const m = String(e?.message || e); return MESSAGES[m] || (/fetch|network|failed/i.test(m) ? 'Pas de connexion à internet.' : 'Ça n’a pas marché. Réessaie.') }
+
+const Corbeille = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6" /></svg>
+)
 
 const Pastille = ({ className = '', children }) => <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-sm font-bold ${className}`}>{children}</span>
 
@@ -85,6 +89,29 @@ function Confirmation({ bar, vers, onFermer, onValider, occupe }) {
   )
 }
 
+// Supprimer pour de bon : on doit écrire SUPPRIMER pour que le bouton s'active
+function ConfirmationSuppression({ bars, onFermer, onValider, occupe }) {
+  const [mot, setMot] = useState('')
+  const un = bars.length === 1
+  return (
+    <Fenetre titre={un ? `Supprimer « ${bars[0].nom} » ?` : `Supprimer ${bars.length} bars ?`} onFermer={onFermer}>
+      <p className="mb-2 text-lg font-semibold text-alerte">Cette action est définitive. Elle ne peut pas être annulée.</p>
+      <p className="mb-3 text-lg text-white/70">
+        {un ? 'Le bar disparaît' : 'Les bars disparaissent'} avec tous leurs gestes (ventes, stock, caisse), leurs comptes liés, leurs invitations et leurs notifications.
+        Les personnes gardent leur compte et pourront créer un autre bar. Une ligne reste dans le journal.
+      </p>
+      {!un && <ul className="mb-3 max-h-32 list-disc overflow-y-auto pl-5 text-lg text-white/80">{bars.map((b) => <li key={b.id}>{b.nom}</li>)}</ul>}
+      <label htmlFor="adm-suppr" className="mb-1 block text-lg font-semibold text-white/70">Pour confirmer, écris SUPPRIMER</label>
+      <input id="adm-suppr" value={mot} autoComplete="off" autoCapitalize="characters" onChange={(e) => setMot(e.target.value)} placeholder="SUPPRIMER"
+        className="mb-4 h-11 w-full rounded-2xl border-2 border-white/15 bg-white/5 px-4 text-xl font-bold text-white placeholder:text-white/35" />
+      <div className="flex gap-2">
+        <Bouton variante="neutre" onClick={onFermer} disabled={occupe}>Annuler</Bouton>
+        <Bouton variante="alerte" disabled={occupe || mot.trim().toUpperCase() !== 'SUPPRIMER'} onClick={onValider}>{occupe ? '…' : 'Supprimer définitivement'}</Bouton>
+      </div>
+    </Fenetre>
+  )
+}
+
 function Detail({ bar, maintenant, onFermer, agir, occupe, onStatut }) {
   const raisons = raisonsDeSurveillance(bar, maintenant)
   const j = joursDEssai(bar, maintenant)
@@ -133,6 +160,8 @@ export default function Administration() {
   const [recherche, setRecherche] = useState('')
   const [ouvert, setOuvert] = useState(null) // id du bar dont la fiche est ouverte
   const [decision, setDecision] = useState(null) // { bar, vers }
+  const [aSupprimer, setASupprimer] = useState(null) // liste de bars en cours de confirmation de suppression
+  const [selection, setSelection] = useState(null) // null : mode normal ; Set d'identifiants : mode « Sélectionner »
   const [maintenant, setMaintenant] = useState(() => Date.now())
 
   const charger = useCallback(async () => {
@@ -154,6 +183,20 @@ export default function Administration() {
     await agir(() => changerStatut(bar.id, vers, motif), vers === 'suspendu' ? `« ${bar.nom} » est suspendu.` : vers === 'resilie' ? `« ${bar.nom} » est résilié.` : `« ${bar.nom} » est de nouveau actif.`)
     setDecision(null)
   }
+  const choisis = selection ? liste.filter((b) => selection.has(b.id) && peutSupprimer(b)) : []
+  const supprimables = liste.filter(peutSupprimer)
+  const cocher = (b) => { if (!peutSupprimer(b)) return; setSelection((s) => { const n = new Set(s); n.has(b.id) ? n.delete(b.id) : n.add(b.id); return n }) }
+  const toutCocher = () => setSelection((s) => (supprimables.length > 0 && supprimables.every((b) => s.has(b.id)) ? new Set() : new Set(supprimables.map((b) => b.id))))
+  const supprimer = async () => {
+    const cibles = aSupprimer
+    setOccupe(true); setInfo(null); setErreur(null)
+    let faits = 0, echec = null
+    for (const b of cibles) { try { await supprimerBar(b.id); faits++ } catch (e) { echec = `« ${b.nom} » : ${messageErreur(e)}`; break } }
+    try { await charger() } catch { /* l'erreur de lecture s'affiche d'elle-même */ }
+    setOccupe(false); setASupprimer(null); setOuvert(null)
+    if (faits) { setSelection(null); setInfo(faits === 1 ? 'Un bar supprimé.' : `${faits} bars supprimés.`) }
+    if (echec) setErreur(`${echec}${faits ? ` (${faits} déjà supprimé${faits > 1 ? 's' : ''}).` : ''}`)
+  }
   const basculer = (b) => setDecision({ bar: b, vers: b.statut === 'suspendu' ? 'actif' : 'suspendu' })
   const sortir = async () => { marquerSortie(); await deconnecter() }
   const exporter = () => proposerFichier(`barpoint-bars-${new Date().toISOString().slice(0, 10)}.csv`, bonsEnCsv(liste), 'text/csv;charset=utf-8').catch(() => setErreur('Le fichier n’a pas pu être créé.'))
@@ -170,15 +213,19 @@ export default function Administration() {
 
   return (
     <div className="fixed inset-0 overflow-y-auto bg-fond text-white">
-      <div className="mx-auto w-full max-w-5xl px-4 pb-16 pt-5">
-        <header className="mb-5 flex flex-wrap items-center gap-3">
-          <Logo taille={36} />
-          <div className="min-w-0 flex-1">
-            <h1 className="text-3xl font-bold leading-tight">Administration</h1>
-            <p className="text-lg text-white/55">Console plateforme · {new Date(maintenant).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p>
+      <div className={`mx-auto w-full max-w-5xl px-4 pt-5 ${selection ? 'pb-28' : 'pb-16'}`}>
+        <header className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center">
+          <div className="flex min-w-0 flex-1 items-center gap-3">
+            <Logo taille={36} />
+            <div className="min-w-0 flex-1">
+              <h1 className="truncate text-3xl font-bold leading-tight">Administration</h1>
+              <p className="truncate whitespace-nowrap text-lg text-white/55" data-testid="sous-titre">Console plateforme · {new Date(maintenant).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p>
+            </div>
           </div>
-          <button type="button" onClick={charger} className="min-h-10 rounded-xl bg-white/8 px-3 text-lg font-semibold text-white/80">Actualiser</button>
-          <button type="button" onClick={sortir} className="min-h-10 rounded-xl border border-white/20 px-3 text-lg font-semibold text-white/80">Se déconnecter</button>
+          <div className="flex shrink-0 gap-2">
+            <button type="button" onClick={charger} className="min-h-10 rounded-xl bg-white/8 px-3 text-lg font-semibold text-white/80">Actualiser</button>
+            <button type="button" onClick={sortir} className="min-h-10 rounded-xl border border-white/20 px-3 text-lg font-semibold text-white/80">Se déconnecter</button>
+          </div>
         </header>
 
         {erreur && <div role="alert" className="mb-4 rounded-2xl bg-alerte/15 p-3 text-lg font-semibold text-alerte">{erreur}</div>}
@@ -223,14 +270,21 @@ export default function Administration() {
                   </select>
                   <button type="button" onClick={exporter} disabled={!liste.length} className="min-h-11 rounded-2xl bg-white/8 px-4 text-lg font-semibold text-white/80 disabled:opacity-40">Exporter CSV</button>
                 </div>
-                <p className="mb-2 text-lg text-white/55">{liste.length} bar{liste.length > 1 ? 's' : ''}</p>
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <p className="text-lg text-white/55">{liste.length} bar{liste.length > 1 ? 's' : ''}</p>
+                  {!selection && <button type="button" onClick={() => setSelection(new Set())} disabled={!liste.length} className="min-h-10 rounded-full border border-braise/50 px-4 text-lg font-bold uppercase tracking-wider text-braise disabled:opacity-40">Sélectionner</button>}
+                </div>
                 <ul className="space-y-2">
                   {liste.map((b) => {
                     const raisons = raisonsDeSurveillance(b, maintenant)
                     return (
                       <li key={b.id}>
-                        <Carte className="flex items-center gap-3 !p-3" data-bar={b.nom}>
-                          <button type="button" onClick={() => setOuvert(b.id)} aria-label={`Ouvrir ${b.nom}`} className="flex min-w-0 flex-1 items-center gap-3 text-left">
+                        <Carte className={`flex items-center gap-3 !p-3 ${selection && !peutSupprimer(b) ? 'opacity-60' : ''}`} data-bar={b.nom}>
+                          {selection && (
+                            <input type="checkbox" aria-label={`Sélectionner ${b.nom}`} checked={selection.has(b.id) && peutSupprimer(b)} disabled={!peutSupprimer(b)} onChange={() => cocher(b)}
+                              className="h-6 w-6 shrink-0 accent-[#ff7a00] disabled:opacity-40" />
+                          )}
+                          <button type="button" onClick={() => (selection ? cocher(b) : setOuvert(b.id))} aria-label={selection ? undefined : `Ouvrir ${b.nom}`} className="flex min-w-0 flex-1 items-center gap-3 text-left">
                             <div className="min-w-0 flex-1">
                               <p className="truncate text-xl font-bold">{b.nom}</p>
                               <p className="truncate text-lg text-white/55">{b.promoteur_email || '—'} · {b.nb_comptes} compte{b.nb_comptes > 1 ? 's' : ''} · actif {ilYa(b.derniere_activite, maintenant)}</p>
@@ -240,9 +294,15 @@ export default function Administration() {
                                 {raisons.map((r) => <Pastille key={r} className="bg-alerte/15 text-alerte">{NOM_RAISON[r]}</Pastille>)}
                               </div>
                             </div>
-                            <span aria-hidden="true" className="text-2xl text-white/40">›</span>
+                            {!selection && <span aria-hidden="true" className="text-2xl text-white/40">›</span>}
                           </button>
-                          <Interrupteur actif={b.statut === 'actif' || b.statut === 'essai'} desactive={occupe || b.statut === 'resilie'} label={b.statut === 'suspendu' ? `Réactiver ${b.nom}` : `Suspendre ${b.nom}`} onClick={() => basculer(b)} />
+                          {!selection && (
+                            <>
+                              <button type="button" aria-label={`Supprimer ${b.nom}`} title={peutSupprimer(b) ? 'Supprimer ce bar' : 'Suspends le bar pour pouvoir le supprimer'} disabled={occupe || !peutSupprimer(b)} onClick={() => setASupprimer([b])}
+                                className={`flex min-h-9 shrink-0 items-center gap-1 rounded-full px-2.5 text-sm font-bold transition ${peutSupprimer(b) ? 'bg-alerte/15 text-alerte active:scale-95' : 'bg-white/5 text-white/25'}`}><Corbeille />Supprimer</button>
+                              <Interrupteur actif={b.statut === 'actif' || b.statut === 'essai'} desactive={occupe || b.statut === 'resilie'} label={b.statut === 'suspendu' ? `Réactiver ${b.nom}` : `Suspendre ${b.nom}`} onClick={() => basculer(b)} />
+                            </>
+                          )}
                         </Carte>
                       </li>
                     )
@@ -289,6 +349,17 @@ export default function Administration() {
         )}
       </div>
 
+      {selection && onglet === 'bars' && (
+        <div className="fixed inset-x-0 bottom-0 z-30 flex justify-center px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]" data-testid="barre-selection">
+          <div className="verre flex w-full max-w-xl items-center gap-2 rounded-full border border-white/15 bg-[#1c1c1f]/95 p-2 shadow-[0_10px_40px_-5px_rgba(0,0,0,0.8)]" style={{ backdropFilter: 'blur(14px)' }}>
+            <button type="button" onClick={() => setSelection(null)} className="min-h-10 rounded-full border border-braise/50 px-4 text-lg font-bold uppercase tracking-wider text-braise">Annuler</button>
+            <button type="button" onClick={toutCocher} disabled={!supprimables.length} className="min-h-10 rounded-full border border-braise/50 px-4 text-lg font-bold uppercase tracking-wider text-braise disabled:opacity-40">Tout</button>
+            <span className="min-w-6 text-center text-2xl font-bold text-braise" aria-live="polite" data-testid="nb-selection">{choisis.length}</span>
+            <button type="button" onClick={() => setASupprimer(choisis)} disabled={!choisis.length || occupe} className="ml-auto flex min-h-10 items-center gap-1.5 rounded-full px-4 text-lg font-bold uppercase tracking-wider text-alerte disabled:opacity-35"><Corbeille />Supprimer</button>
+          </div>
+        </div>
+      )}
+      {aSupprimer && <ConfirmationSuppression bars={aSupprimer} occupe={occupe} onFermer={() => setASupprimer(null)} onValider={supprimer} />}
       {barOuvert && !decision && <Detail bar={barOuvert} maintenant={maintenant} occupe={occupe} agir={agir} onFermer={() => setOuvert(null)} onStatut={(b, s) => setDecision({ bar: b, vers: s })} />}
       {decision && <Confirmation bar={decision.bar} vers={decision.vers} occupe={occupe} onFermer={() => setDecision(null)} onValider={valider} />}
     </div>

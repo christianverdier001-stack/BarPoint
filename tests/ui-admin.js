@@ -21,7 +21,7 @@ function baseSimulee({ fondateur }) {
       { id: 'i2', bar_id: 'b2', bar: 'Le Palmier', nom: 'Koffi', libelle: 'Caissier', cree_le: il(4), expire_le: dans(3), etat: 'utilisee' },
     ],
     journal: [{ le: il(0), action: 'bar_cree', nom_bar: 'Le Palmier', detail: '' }],
-    appels: [], estFondateurAppels: 0, coupure: false,
+    appels: [], estFondateurAppels: 0, coupure: false, refuserSuppression: false,
   }
   const reponse = (route, corps, status = 200) => route.fulfill({ status, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(corps) })
   const installer = async (ctx) => {
@@ -46,6 +46,13 @@ function baseSimulee({ fondateur }) {
           if (nom === 'admin_journal') return reponse(route, etat.journal)
           const b = etat.bars.find((x) => x.id === corps.p_bar)
           if (nom === 'admin_changer_statut' && b) { etat.journal.unshift({ le: new Date().toISOString(), action: 'statut', nom_bar: b.nom, detail: `${b.statut} → ${corps.p_statut}${corps.p_motif ? ' : ' + corps.p_motif : ''}` }); b.statut = corps.p_statut }
+          if (nom === 'admin_supprimer_bar') {
+            if (etat.refuserSuppression) return reponse(route, { message: 'bar_non_suspendu', code: 'P0001' }, 400)
+            if (!b) return reponse(route, { message: 'bar_inconnu', code: 'P0001' }, 400)
+            if (b.statut !== 'suspendu') return reponse(route, { message: 'bar_non_suspendu', code: 'P0001' }, 400)
+            etat.journal.unshift({ le: new Date().toISOString(), action: 'supprime', nom_bar: b.nom, detail: '0 gestes, 1 comptes' })
+            etat.bars.splice(etat.bars.indexOf(b), 1)
+          }
           if (nom === 'admin_changer_plan' && b) b.plan = corps.p_plan
           if (nom === 'admin_prolonger_essai' && b) b.essai_fin = new Date(Math.max(Date.now(), new Date(b.essai_fin || 0).getTime()) + corps.p_jours * J).toISOString()
           return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*' } })
@@ -142,6 +149,63 @@ function baseSimulee({ fondateur }) {
   T('A22 Onglet Journal : la suspension et la réactivation y sont, avec le motif', /Statut changé · Le Palmier/.test(await txt(p)) && /abonnement non payé/.test(await txt(p)))
   await p.getByRole('tab', { name: 'Bars' }).click()
 
+  // ---------- supprimer : seulement un bar suspendu ----------
+  const grise = async (nom) => p.getByRole('button', { name: `Supprimer ${nom}` }).isDisabled()
+  T('D1 Tant qu’un bar n’est pas suspendu (actif, essai, résilié), son bouton « Supprimer » est grisé', (await grise('Le Palmier')) && (await grise('Étoile du Nord')) && (await grise('Chez Maman Adèle')) && (await grise('Vieux Port')))
+  const suspendre = async (nom) => { await p.getByRole('switch', { name: `Suspendre ${nom}` }).click(); await p.getByRole('dialog').getByRole('button', { name: 'Suspendre' }).click(); await p.waitForTimeout(400) }
+  await suspendre('Le Palmier'); await suspendre('Étoile du Nord'); await suspendre('Chez Maman Adèle')
+  T('D2 Dès qu’un bar est suspendu, son « Supprimer » s’active ; les autres restent grisés', !(await grise('Le Palmier')) && !(await grise('Étoile du Nord')) && !(await grise('Chez Maman Adèle')) && (await grise('Vieux Port')))
+  await p.screenshot({ path: (process.env.CAPTURE || 'admin-console.png').replace('console', 'suppression') })
+
+  // un seul bar, par son bouton
+  await p.getByRole('button', { name: 'Supprimer Le Palmier' }).click()
+  const dlg = p.getByRole('dialog', { name: /Supprimer « Le Palmier »/ })
+  const confirmer = dlg.getByRole('button', { name: 'Supprimer définitivement' })
+  T('D3 La suppression demande de taper SUPPRIMER : le bouton reste inactif sinon', await dlg.count() === 1 && await confirmer.isDisabled())
+  await p.locator('#adm-suppr').fill('supprim'); const incomplet = await confirmer.isDisabled()
+  F.base.etat.appels.length = 0
+  await p.locator('#adm-suppr').fill('supprimer'); const pret = await confirmer.isEnabled()
+  T('D4 Mot incomplet : refusé ; « supprimer » complet : accepté (casse sans importance)', incomplet && pret)
+  T('D5 Rien n’est envoyé avant la confirmation finale', F.base.etat.appels.filter((a) => a.nom === 'admin_supprimer_bar').length === 0)
+  await confirmer.click(); await p.waitForTimeout(600)
+  const sup = F.base.etat.appels.filter((a) => a.nom === 'admin_supprimer_bar')
+  T('D6 La suppression part pour le bon bar, il disparaît de la liste, un message le dit', sup.length === 1 && sup[0].corps.p_bar === 'b2' && await p.locator('[data-bar="Le Palmier"]').count() === 0 && /Un bar supprimé/.test(await txt(p)))
+
+  // le mode Sélectionner
+  await p.getByRole('button', { name: 'Sélectionner' }).click()
+  const barre = p.getByTestId('barre-selection')
+  T('D7 « Sélectionner » fait apparaître des cases à cocher et une barre flottante : Annuler, Tout, compteur, Supprimer (pas de Favoris)',
+    await barre.count() === 1 && await barre.getByRole('button', { name: 'Annuler' }).count() === 1 && await barre.getByRole('button', { name: 'Tout' }).count() === 1 && await barre.getByRole('button', { name: 'Supprimer' }).count() === 1 && !/Favoris/i.test(await barre.innerText()) && (await p.getByRole('checkbox').count()) === 3)
+  T('D8 En mode sélection les lignes perdent interrupteur et bouton Supprimer ; la case d’un bar non suspendu est grisée', await p.getByRole('switch').count() === 0 && await p.getByRole('checkbox', { name: 'Sélectionner Vieux Port' }).isDisabled() && await p.getByRole('checkbox', { name: 'Sélectionner Étoile du Nord' }).isEnabled())
+  await p.screenshot({ path: (process.env.CAPTURE || 'admin-console.png').replace('console', 'selection') })
+  const nb = async () => (await p.getByTestId('nb-selection').innerText()).trim()
+  T('D9 Supprimer est inactif tant que rien n’est coché (compteur à 0)', (await nb()) === '0' && await barre.getByRole('button', { name: 'Supprimer' }).isDisabled())
+  await barre.getByRole('button', { name: 'Tout' }).click()
+  T('D10 « Tout » coche seulement les bars suspendus (2), jamais les autres', (await nb()) === '2' && !(await p.getByRole('checkbox', { name: 'Sélectionner Vieux Port' }).isChecked()))
+  await barre.getByRole('button', { name: 'Tout' }).click()
+  T('D11 « Tout » une deuxième fois décoche tout', (await nb()) === '0')
+  await p.getByRole('checkbox', { name: 'Sélectionner Étoile du Nord' }).check()
+  T('D12 Cocher un bar : le compteur passe à 1', (await nb()) === '1')
+  await p.locator('[data-bar="Chez Maman Adèle"]').getByRole('button').first().click()
+  T('D13 Toucher la ligne coche aussi (compteur 2)', (await nb()) === '2')
+  // une panne côté base : rien ne disparaît, l'erreur est dite
+  F.base.etat.refuserSuppression = true
+  await barre.getByRole('button', { name: 'Supprimer' }).click()
+  T('D14 La confirmation de plusieurs bars liste leurs noms', await p.getByRole('dialog', { name: 'Supprimer 2 bars ?' }).count() === 1 && /Étoile du Nord/.test(await p.getByRole('dialog').innerText()) && /Chez Maman Adèle/.test(await p.getByRole('dialog').innerText()))
+  await p.locator('#adm-suppr').fill('SUPPRIMER'); await p.getByRole('dialog').getByRole('button', { name: 'Supprimer définitivement' }).click(); await p.waitForTimeout(600)
+  T('D15 Si la base refuse, le message est clair et les bars sont toujours là', /pas suspendu/.test(await txt(p)) && await p.locator('[data-bar="Étoile du Nord"]').count() === 1 && await p.locator('[data-bar="Chez Maman Adèle"]').count() === 1)
+  F.base.etat.refuserSuppression = false
+  await barre.getByRole('button', { name: 'Supprimer' }).click()
+  await p.locator('#adm-suppr').fill('SUPPRIMER'); await p.getByRole('dialog').getByRole('button', { name: 'Supprimer définitivement' }).click(); await p.waitForTimeout(800)
+  T('D16 Suppression groupée : les 2 bars partent, on sort du mode sélection, message « 2 bars supprimés »', await p.locator('[data-bar="Étoile du Nord"]').count() === 0 && await p.locator('[data-bar="Chez Maman Adèle"]').count() === 0 && await p.getByTestId('barre-selection').count() === 0 && /2 bars supprimés/.test(await txt(p)))
+  T('D17 Il reste le bar résilié, jamais supprimé par accident', await p.locator('[data-bar]').count() === 1 && await p.locator('[data-bar="Vieux Port"]').count() === 1)
+  await p.getByRole('button', { name: 'Sélectionner' }).click()
+  await p.getByTestId('barre-selection').getByRole('button', { name: 'Annuler' }).click()
+  T('D18 « Annuler » quitte le mode sélection', await p.getByTestId('barre-selection').count() === 0 && await p.getByRole('checkbox').count() === 0)
+  await p.getByRole('tab', { name: 'Journal d’activité' }).click()
+  T('D19 Les suppressions apparaissent dans le journal', /Bar supprimé · Étoile du Nord/.test(await txt(p)))
+  await p.getByRole('tab', { name: 'Bars' }).click()
+
   // rechargement : on reste sur la console, sans écran de bar
   await p.reload(); await p.waitForTimeout(1200)
   T('A23 Après rechargement, la console s’ouvre directement', await p.getByRole('heading', { name: 'Administration' }).count() === 1 && !/Créer mon bar/.test(await txt(p)))
@@ -155,6 +219,28 @@ function baseSimulee({ fondateur }) {
   await p.reload(); await p.waitForTimeout(1200)
   T('A26 Après déconnexion et rechargement, la console ne revient pas', await p.getByRole('heading', { name: 'Administration' }).count() === 0)
   await F.ctx.close()
+
+  // ---------- La console sur un téléphone ----------
+  {
+    const M = await nouvelle(true, { width: 390, height: 844 }); const t = M.p
+    await seConnecter(t)
+    await t.getByRole('heading', { name: 'Administration' }).waitFor({ timeout: 8000 }).catch(() => {})
+    const boite = async (loc) => loc.boundingBox()
+    const titre = await boite(t.getByRole('heading', { name: 'Administration' })), sous = t.getByTestId('sous-titre')
+    const sb = await boite(sous), bAct = await boite(t.getByRole('button', { name: 'Actualiser' })), bSor = await boite(t.getByRole('button', { name: 'Se déconnecter' }))
+    const lignes = await sous.evaluate((e) => Math.round(e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight)))
+    const coupe = await sous.evaluate((e) => e.scrollWidth > e.clientWidth)
+    T('E1 Téléphone : « Console plateforme · date » tient sur UNE ligne, sans être coupé', lignes === 1 && !coupe, `lignes=${lignes} coupé=${coupe} : ${(await sous.innerText()).trim()}`)
+    T('E2 Téléphone : Actualiser et Se déconnecter sont sur la ligne du dessous, côte à côte', bAct.y > sb.y + sb.height - 1 && Math.abs(bAct.y - bSor.y) < 2 && bSor.x > bAct.x && titre.y < sb.y)
+    const debord = await t.evaluate(() => { const r = document.querySelector('.fixed.inset-0'); return r.scrollWidth - r.clientWidth })
+    T('E3 Téléphone : rien ne dépasse sur les côtés (liste, boutons Supprimer et interrupteurs compris)', debord <= 0, `débordement=${debord}px`)
+    await t.screenshot({ path: process.env.CAPTURE_TEL || 'admin-telephone.png' })
+    await t.getByRole('button', { name: 'Sélectionner' }).click()
+    const debord2 = await t.evaluate(() => { const r = document.querySelector('.fixed.inset-0'); return r.scrollWidth - r.clientWidth })
+    T('E4 Téléphone : le mode sélection et sa barre flottante ne débordent pas non plus', debord2 <= 0 && await t.getByTestId('barre-selection').isVisible())
+    await t.screenshot({ path: (process.env.CAPTURE_TEL || 'admin-telephone.png').replace('.png', '-selection.png') })
+    await M.ctx.close()
+  }
 
   // ---------- Un promoteur de bar ----------
   const N = await nouvelle(false, { width: 414, height: 896 }); const q = N.p

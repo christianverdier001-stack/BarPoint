@@ -23,12 +23,19 @@ Les codes d'invitation ne sont pas renvoyés non plus : c'est le code qui donne 
 | Suspendre un bar | Le bar reste lisible, mais la base refuse tout nouveau geste (code `55000`, message `bar_suspendu`). |
 | Réactiver | Le bar reprend. Ce qu'il avait tapé pendant la suspension est gardé sur son téléphone et part tout seul, dans l'ordre. |
 | Résilier | Même blocage que la suspension, pour un bar qui n'est plus client. Réversible. |
+| Supprimer un bar | Définitif. Seulement si le bar est **suspendu** (le bouton « Supprimer » est grisé sinon, et la base refuse aussi). Il faut écrire SUPPRIMER pour confirmer. Le bar part avec ses gestes, ses liens de comptes, ses invitations et ses notifications. Les personnes gardent leur compte. Une ligne reste dans le journal (nom du bar, nombre de gestes et de comptes). |
 | Changer le plan | Essentiel ou Premium. |
 | Prolonger l'essai | + 7, + 14 ou + 30 jours. |
 
 Statuts : `essai` (30 jours pour un bar créé après la migration), `actif`, `suspendu`, `resilie`. Les bars qui existaient avant la console sont `actif`, sans date de fin d'essai.
 
 Les plans ne limitent encore rien : ce sont des étiquettes pour le suivi commercial. Il faudra décider quoi retirer à l'Essentiel avant de les faire respecter.
+
+### Sélectionner plusieurs bars
+
+Le bouton « Sélectionner », au-dessus de la liste, fait apparaître des cases à cocher et une barre flottante : Annuler, Tout, le nombre de bars cochés, Supprimer. Seuls les bars suspendus peuvent être cochés. « Tout » coche les bars suspendus de la liste affichée (filtres compris), jamais les autres. La suppression groupée demande aussi d'écrire SUPPRIMER, et s'arrête au premier refus de la base en le disant.
+
+Pendant quelques instants de la suppression, les autres bars attendent leur tour pour enregistrer : la base lève le verrou du journal le temps d'une transaction (même méthode que le nettoyage des comptes de test).
 
 ## Ce que voit un bar suspendu
 
@@ -60,7 +67,7 @@ Le mot de passe du fondateur ne doit jamais être écrit dans le dépôt, un fic
 
 ## Tests
 
-- `tests/base-admin.mjs` : droits, aucune donnée d'argent, suspension, réactivation, journal immuable (PostgreSQL local).
+- `tests/base-admin.mjs` : droits, aucune donnée d'argent, suspension, réactivation, suppression (suspendu seulement, tout part, les autres bars intacts, verrous remis), journal immuable (PostgreSQL local).
 - `tests/base-synchro.mjs` S15 : les gestes d'un bar suspendu restent dans le téléphone.
 - `tests/base-adapter.mjs` A5 : le statut est lu avec le journal, et son absence n'empêche pas d'ouvrir le bar.
 - `tests/tests.mjs` AP1 à AP11 : classement, filtres, compteurs, CSV.
