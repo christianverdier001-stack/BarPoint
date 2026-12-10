@@ -53,6 +53,8 @@ select public.nettoyer_donnees_de_test();
 
 Elle ne supprime que les comptes dont l'adresse commence par `test-barpoint-` et qui finit par `@gmail.com`, et les bars dont **tous** les membres sont de tels comptes. Un vrai bar n'est jamais touché. (Elle a déjà tourné une fois automatiquement.)
 
+**Nettoyage automatique des tests réels.** `tests/lancer-ui-nuage.sh` supprime lui-même les bars et comptes de test à la fin de chaque suite, par la fonction `admin_nettoyer_tests()` (fondateur seulement, elle couvre aussi les invitations, les appareils de notification et les adresses `@example.com`). Elle a besoin du mot de passe du compte fondateur dans l'environnement de la commande (`FOND_MDP='…' bash tests/lancer-ui-nuage.sh …`). Il n'est jamais écrit dans un fichier. Sans lui, le script le dit (« NETTOYAGE NON FAIT ») et les bars de test restent.
+
 ## 4. Recette sur un vrai téléphone Android (30 minutes, à faire avant le premier bar)
 
 Aucun de mes tests n'a tourné sur un vrai téléphone. Fais cette liste sur le téléphone du gérant, avec **Chrome**, en ouvrant l'adresse Vercel (jamais un fichier reçu sur WhatsApp).
