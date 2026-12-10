@@ -326,4 +326,30 @@ let lignes
   T('AD57', 'Seul le fondateur active un abonnement ; un bar inconnu est refusé', 'promoteur, caissier, inconnu, anonyme refusés ; bar_inconnu', `${non.join(' | ') || 'refusés'} ; ${anon.error ? 'anon refusé' : 'anon accepté'} ; ${code(inconnu)}`, non.length === 0 && !!anon.error && inconnu.error?.message === 'bar_inconnu')
 }
 
+// ---------- Nettoyage des bars de test par le fondateur ----------
+{
+  const t1 = await creerUtilisateur('test-barpoint-n1'), vrai = await creerUtilisateur('vrai-client')
+  // les adresses de test ont une forme précise : on les fabrique à la main
+  const compte = async (email) => { const id = randomUUID(); await admin('insert into auth.users (id, email) values ($1, $2)', [id, email]); return id }
+  const a = await compte(`test-barpoint-nett-${randomUUID().slice(0, 6)}@gmail.com`), b = await compte(`test-barpoint-nett-${randomUUID().slice(0, 6)}@example.com`)
+  const m = await compte(`test-barpoint-nett-${randomUUID().slice(0, 6)}@gmail.com`), v = await compte(`vrai.client.${randomUUID().slice(0, 6)}@gmail.com`)
+  const bA = await creerBar(a, 'Test A nettoyage'), bB = await creerBar(b, 'Test B nettoyage'), bV = await creerBar(v, 'Vrai bar nettoyage'), bM = await creerBar(m, 'Test avec un vrai membre')
+  await ajouterMembre(v, bM, 'utilisateur') // un vrai compte est membre : ce bar ne doit pas partir
+  await envoyer(a, bA, 'CAISSE_FOND', { montant: 1000 })
+  await req(a, "select public.inviter($1, 'Koffi', 'Caissier', array['caisse'], '', '')", [bA])
+  const refus = []
+  for (const uid of [a, v]) { const r = await rpc(uid, 'admin_nettoyer_tests'); if (r.error?.message !== 'pas_fondateur') refus.push(code(r)) }
+  const an = await req(null, 'select * from public.admin_nettoyer_tests()'); if (!an.error) refus.push('anon')
+  T('AD58', 'Seul le fondateur nettoie : un promoteur, un compte de test et un anonyme sont refusés', 'pas_fondateur ×2 + anon refusé', refus.join(' | ') || 'refusés', refus.length === 0)
+  const avantJ = Number((await admin("select count(*) n from public.journal_plateforme")).rows[0].n)
+  const r = await rpc(F, 'admin_nettoyer_tests')
+  const reste = (await admin('select nom from public.etablissement where id = any($1) order by nom', [[bA, bB, bV, bM]])).rows.map((x) => x.nom).join(', ')
+  T('AD59', 'Les bars 100 % test partent (même avec une invitation et des gestes) ; un vrai bar et un bar de test qui a un vrai membre restent', 'Test avec un vrai membre, Vrai bar nettoyage', reste, !r.error && reste === 'Test avec un vrai membre, Vrai bar nettoyage')
+  const cp = (await admin('select email from auth.users where id = any($1)', [[a, b, m, v]])).rows.map((x) => x.email.replace(/-[0-9a-f]{6}@/, '@').replace(/\.[0-9a-f]{6}@/, '@')).sort().join(', ')
+  T('AD60', 'Les comptes de test sans bar partent ; le compte de test lié à un bar gardé et le vrai compte restent', 'test-barpoint-nett@gmail.com, vrai.client@gmail.com', cp, cp === 'test-barpoint-nett@gmail.com, vrai.client@gmail.com')
+  const verrous = (await admin("select count(*) n from pg_trigger where tgname in ('operation_immuable','etablissement_sans_suppression','adhesion_sans_suppression') and tgenabled = 'O'")).rows[0].n
+  const apresJ = Number((await admin("select count(*) n from public.journal_plateforme")).rows[0].n)
+  T('AD61', 'Les verrous du journal sont remis ; le journal de la plateforme garde toutes ses lignes ; rejouer ne supprime plus rien', '3 verrous ; journal intact ; 0', `${verrous} ; ${apresJ === avantJ ? 'intact' : 'modifié'} ; ${(await rpc(F, 'admin_nettoyer_tests')).rows?.[0]?.bars_supprimes}`, verrous === '3' && apresJ === avantJ && (await rpc(F, 'admin_nettoyer_tests')).rows?.[0]?.bars_supprimes === 0)
+}
+
 const ok = bilan('base-admin'); await pool.end(); process.exit(ok ? 0 : 1)
