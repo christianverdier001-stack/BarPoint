@@ -95,3 +95,6 @@ Dans la console : une pastille orange par ressemblance, sur la ligne du bar et d
 - Les anciens bars sont retenus par leur e-mail nettoyé et leur nom (pas d'appareil ni de réseau : on ne les a jamais vus). Les doublons déjà présents apparaissent donc dans la console dès la mise en ligne.
 - Le sel qui sert à hacher les adresses est créé dans la base à la migration. Il n'est écrit nulle part dans le dépôt.
 - Tests : `tests/base-doublons.mjs` (D1 à D31), `tests/tests.mjs` AD1c à AD4c, `tests/ui-admin.js` F1 à F6.
+
+## Les prix affichés
+Un seul abonnement, toutes les fonctions. Le mur de fin de période montre les prix au promoteur (pas aux caissiers) : 1 mois 5 000, 3 mois 14 000, 6 mois 27 000, 12 mois 50 000 FCFA, avec l'économie par rapport à 1 mois. Ils sont définis à un seul endroit : `TARIFS` dans `src/config.js`. Pour les changer, modifier ce tableau et pousser. L'application ne débite rien : le promoteur paie par WhatsApp ou par téléphone, puis tu actives son accès dans la console (clic sur « Actif »).

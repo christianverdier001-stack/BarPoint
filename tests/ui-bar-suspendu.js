@@ -78,6 +78,8 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url')
     const { ctx, p, sim } = await ouvrir('essai', { essaiFin: dans(-3600000) })
     const m = mur(p)
     T('P1 Période gratuite finie : un écran plein s’affiche avec le message et le numéro à contacter', await m.count() === 1 && /Ta période gratuite est terminée/.test(await m.innerText()) && /Pour renouveler ton accès, contacte le \+229 01 96 15 99 94\./.test(await m.innerText()))
+    const tarifs = m.getByTestId('mur-tarifs'), tt = (await tarifs.innerText().catch(() => '')).replace(/[\u00a0\u202f]/g, ' ')
+    T('P1b Le mur montre les prix : 1 mois 5 000, 3 mois 14 000, 6 mois 27 000, 12 mois 50 000 FCFA, avec l’économie', await tarifs.count() === 1 && /1 mois[\s\S]*5\s000 FCFA/.test(tt) && /3 mois[\s\S]*14\s000 FCFA/.test(tt) && /6 mois[\s\S]*27\s000 FCFA/.test(tt) && /12 mois[\s\S]*50\s000 FCFA/.test(tt) && /10\s000 FCFA d’économie/.test(tt) && /Toutes les fonctions/.test(tt), tt.replace(/\n+/g, ' | '))
     const href = (await m.getByRole('link', { name: 'Écrire sur WhatsApp' }).getAttribute('href')) || '', tel = (await m.getByRole('link', { name: /Appeler/ }).getAttribute('href')) || ''
     T('P2 Boutons : WhatsApp prérempli (renouveler + nom du bar) et appel direct', /^https:\/\/wa\.me\/2290196159994\?text=/.test(href) && /renouveler/.test(decodeURIComponent(href)) && decodeURIComponent(href).includes('Le Palmier') && tel === 'tel:+2290196159994', `${href.slice(0, 50)} ${tel}`)
     T('P3 L’écran recouvre tout : l’app derrière n’est pas touchable', await p.evaluate(() => [[200, 450], [200, 880], [200, 20]].every(([x, y]) => !!document.elementFromPoint(x, y)?.closest('[data-testid="mur-fin-essai"]'))))
@@ -97,7 +99,7 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url')
   }
   { // un compte qui n'est pas le promoteur
     const { ctx, p } = await ouvrir('essai', { essaiFin: dans(-3600000), staff: true })
-    T('P7 Un caissier voit l’écran, avec « Dis au promoteur de contacter… »', await mur(p).count() === 1 && /Dis au promoteur du bar de contacter le \+229 01 96 15 99 94/.test(await mur(p).innerText()))
+    T('P7 Un caissier voit l’écran, avec « Dis au promoteur de contacter… »', await mur(p).count() === 1 && /Dis au promoteur du bar de contacter le \+229 01 96 15 99 94/.test(await mur(p).innerText()) && await mur(p).getByTestId('mur-tarifs').count() === 0)
     await ctx.close()
   }
   { // abonné, essai loin, suspendu : pas de mur
