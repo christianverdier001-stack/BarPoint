@@ -21,7 +21,7 @@ La lecture reste possible, pour que l'écran puisse s'afficher.
 
 Dans la console fondateur, sur le bar :
 - « Prolonger l'essai » ajoute des jours.
-- Pour un client qui paie : section « Abonnement payé » (voir plus bas).
+- Pour un client qui paie : clic sur « Actif » dans la fiche du bar (voir plus bas).
 
 ## Bars existants
 
@@ -36,7 +36,7 @@ La migration `20261225000100_essai_bars_existants.sql` passe les bars « actif �
 
 ### Comment activer un bar qui a payé
 
-Console fondateur, ouvrir le bar, section « Abonnement payé » : un des boutons **1 mois, 3 mois, 6 mois, 12 mois**. Une fenêtre montre la date de fin et demande une note (montant, mode de paiement : elle va dans le journal). On confirme, c'est fait. Ne passe pas le bar à « Actif » à la main : ce statut seul veut dire « accès sans fin » et il ne serait jamais relancé.
+Console fondateur, ouvrir le bar, puis cliquer sur **« Actif »** dans la ligne Statut. Une petite fenêtre s'ouvre, avec **1 mois, 3 mois, 6 mois, 12 mois** et **Offrir sans fin** (rien n'est choisi d'avance). Elle montre la date de fin et demande une note (montant, mode de paiement : elle va dans le journal). On confirme, c'est fait. Il n'y a plus de façon de passer un bar à « Actif » sans choisir une durée (ou « Offrir sans fin »), donc plus de bar actif oublié sans date de fin.
 
 - Le bar passe « actif » avec une **date de fin d'abonnement**.
 - Les mois commencent à la **fin de l'accès en cours** s'il n'est pas fini : un bar qui paie à 5 jours de la fin de son essai ne perd pas ces 5 jours. Si l'accès est déjà fini (ou le bar suspendu), les mois commencent maintenant.

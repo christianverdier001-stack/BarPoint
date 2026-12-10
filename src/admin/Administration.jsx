@@ -90,24 +90,35 @@ function Confirmation({ bar, vers, onFermer, onValider, occupe }) {
   )
 }
 
-// Activer ou renouveler un abonnement payé (1, 3, 6 ou 12 mois), ou offrir l'accès sans fin (0). La note (montant, mode de paiement) va dans le journal.
-function ConfirmationAbonnement({ bar, mois, maintenant, onFermer, onValider, occupe }) {
+// Ouverte quand on clique sur « Actif » dans la fiche d'un bar : on choisit 1, 3, 6 ou 12 mois payés, ou on offre l'accès sans fin (0).
+// La date de fin est montrée avant d'envoyer. La note (montant, mode de paiement) va dans le journal.
+function ConfirmationAbonnement({ bar, maintenant, onFermer, onValider, occupe }) {
+  const [mois, setMois] = useState(null)
   const [note, setNote] = useState('')
-  const fin = finAbonnementPrevue(bar, mois, maintenant)
-  const titre = mois === 0 ? `Offrir l’accès à « ${bar.nom} » sans fin ?` : `Activer ${mois} mois pour « ${bar.nom} » ?`
+  const fin = mois ? finAbonnementPrevue(bar, mois, maintenant) : null
+  const choix = (n, label) => (
+    <button key={n} type="button" disabled={occupe} aria-pressed={mois === n} onClick={() => setMois(n)}
+      className={`min-h-10 rounded-xl px-3 text-lg font-semibold transition ${mois === n ? 'btn-braise' : 'bg-white/8 text-white/70'}`}>{label}</button>
+  )
   return (
-    <Fenetre titre={titre} onFermer={onFermer}>
-      <p className="mb-3 text-lg text-white/70">
-        {mois === 0
-          ? 'Le bar passe « actif », sans date de fin : il ne sera plus jamais relancé. À réserver aux bars que tu offres.'
-          : <>Le bar passe « actif ». L’abonnement ira jusqu’au <strong className="text-white">{jour(fin)}</strong>{bar.statut === 'essai' && fin && new Date(bar.essai_fin) > new Date(maintenant) ? ' (les jours d’essai qui restent ne sont pas perdus)' : ''}. Il sera prévenu 7 jours puis 3 jours avant la fin.</>}
+    <Fenetre titre={`Activer « ${bar.nom} »`} onFermer={onFermer}>
+      <div className="mb-3 flex flex-wrap gap-2">
+        {DUREES_ABONNEMENT.map((n) => choix(n, `${n} mois`))}
+        {choix(0, 'Offrir sans fin')}
+      </div>
+      <p className="mb-3 text-lg text-white/70" aria-live="polite">
+        {mois === null
+          ? 'Choisis la durée payée. Le bar passe « actif ». Les mois commencent à la fin de son accès en cours, s’il n’est pas fini.'
+          : mois === 0
+            ? 'Le bar passe « actif », sans date de fin : il ne sera plus jamais relancé. À réserver aux bars que tu offres.'
+            : <>Le bar passe « actif ». L’abonnement ira jusqu’au <strong className="text-white">{jour(fin)}</strong>{bar.statut === 'essai' && fin && new Date(bar.essai_fin) > new Date(maintenant) ? ' (les jours d’essai qui restent ne sont pas perdus)' : ''}. Il sera prévenu 7 jours puis 3 jours avant la fin.</>}
       </p>
       <label htmlFor="adm-note" className="mb-1 block text-lg font-semibold text-white/70">Note (gardée dans le journal)</label>
       <input id="adm-note" value={note} maxLength={120} onChange={(e) => setNote(e.target.value)} placeholder="Ex : 15 000 FCFA, MoMo"
         className="mb-4 h-11 w-full rounded-2xl border-2 border-white/15 bg-white/5 px-4 text-xl font-bold text-white placeholder:text-white/35" />
       <div className="flex gap-2">
         <Bouton variante="neutre" onClick={onFermer} disabled={occupe}>Annuler</Bouton>
-        <Bouton variante="argent" disabled={occupe} onClick={() => onValider(mois, note)}>{occupe ? '…' : mois === 0 ? 'Offrir' : 'Activer'}</Bouton>
+        <Bouton variante="argent" disabled={occupe || mois === null} onClick={() => onValider(mois, note)}>{occupe ? '…' : 'Activer'}</Bouton>
       </div>
     </Fenetre>
   )
@@ -158,7 +169,7 @@ function Detail({ bar, maintenant, onFermer, agir, occupe, onStatut }) {
   const raisons = raisonsDeSurveillance(bar, maintenant)
   const j = joursDEssai(bar, maintenant)
   const ja = joursAbonnement(bar, maintenant)
-  const [mois, setMois] = useState(null)
+  const [choixDuree, setChoixDuree] = useState(false)
   const ligne = (a, b) => <div className="flex justify-between gap-3 border-b border-white/8 py-2 text-lg"><span className="text-white/55">{a}</span><span className="text-right font-semibold">{b}</span></div>
   return (
     <Fenetre titre={bar.nom} onFermer={onFermer}>
@@ -178,18 +189,10 @@ function Detail({ bar, maintenant, onFermer, agir, occupe, onStatut }) {
         {bar.essai_fin && bar.statut !== 'actif' && ligne('Fin d’essai', `${jour(bar.essai_fin)}${j !== null ? (j >= 0 ? ` (${j} j)` : ` (dépassé de ${-j} j)`) : ''}`)}
         {bar.statut === 'actif' && ligne('Abonnement', bar.abonnement_fin ? `jusqu’au ${jour(bar.abonnement_fin)}${ja >= 0 ? ` (${ja} j)` : ` (fini depuis ${-ja} j)`}` : 'sans date de fin')}
       </div>
-      <h3 className="mb-2 text-lg font-bold text-white/70">Abonnement payé</h3>
-      <div className="mb-1 flex flex-wrap gap-2">
-        {DUREES_ABONNEMENT.map((n) => (
-          <button key={n} type="button" disabled={occupe} onClick={() => setMois(n)} className="min-h-10 rounded-xl btn-braise px-3 text-lg font-semibold">{n} mois</button>
-        ))}
-        <button type="button" disabled={occupe} onClick={() => setMois(0)} className="min-h-10 rounded-xl bg-white/8 px-3 text-lg font-semibold text-white/70">Offrir sans fin</button>
-      </div>
-      <p className="mb-4 text-base text-white/45">Le bar passe « actif ». Les mois commencent à la fin de son accès en cours, s’il n’est pas fini.</p>
-      {mois !== null && <ConfirmationAbonnement bar={bar} mois={mois} maintenant={maintenant} occupe={occupe} onFermer={() => setMois(null)}
-        onValider={async (m, note) => { await agir(() => activerAbonnement(bar.id, m, note), m === 0 ? 'Accès offert, sans fin.' : `Abonnement de ${m} mois activé.`); setMois(null) }} />}
+      {choixDuree && <ConfirmationAbonnement bar={bar} maintenant={maintenant} occupe={occupe} onFermer={() => setChoixDuree(false)}
+        onValider={async (m, note) => { await agir(() => activerAbonnement(bar.id, m, note), m === 0 ? 'Accès offert, sans fin.' : `Abonnement de ${m} mois activé.`); setChoixDuree(false) }} />}
       <h3 className="mb-2 text-lg font-bold text-white/70">Statut</h3>
-      <div className="mb-4"><Choix options={STATUTS.map((s) => [s, NOM_STATUT[s]])} valeur={bar.statut} desactive={occupe} onChoisir={(s) => s !== bar.statut && onStatut(bar, s)} /></div>
+      <div className="mb-4"><Choix options={STATUTS.map((s) => [s, NOM_STATUT[s]])} valeur={bar.statut} desactive={occupe} onChoisir={(s) => (s === 'actif' ? setChoixDuree(true) : s !== bar.statut && onStatut(bar, s))} /></div>
       <h3 className="mb-2 text-lg font-bold text-white/70">Prolonger l’essai</h3>
       <div className="mb-2 flex gap-2">
         {[7, 14, 30].map((n) => (
