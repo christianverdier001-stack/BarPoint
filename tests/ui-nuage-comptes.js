@@ -139,7 +139,7 @@ const attendre = async (f, ms = 20000, pas = 250) => { const t0 = Date.now(); fo
     await m.click(); await p.waitForTimeout(300)
     const ouvert = /Tout BarPoint/i.test(await txt(p)) || (await m.getAttribute('aria-expanded')) === 'true'
     await m.click(); await p.waitForTimeout(300)
-    T('K7 Le bouton menu ouvre le menu, puis le referme au deuxième toucher (retour accueil)', ouvert && (await m.getAttribute('aria-expanded')) === 'false' && /Bonjour|Bonsoir/.test(await txt(p))) }
+    T('K7 Le bouton menu ouvre le menu, puis le referme au deuxième toucher (retour accueil)', ouvert && (await m.getAttribute('aria-expanded')) === 'false' && /Bon(jour|soir| après-midi| vendredi| week-end)/.test(await txt(p))) }
 
   // ---------- Bouton « Se déconnecter » à gauche du bouton menu ----------
   await p.reload(); await p.waitForTimeout(1500)

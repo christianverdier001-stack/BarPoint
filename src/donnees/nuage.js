@@ -69,8 +69,8 @@ export function creerNuage({ client, etablissementId, nom, stockage, surChangeme
       suivi = sync.file()
       recalage = (async () => {
         try {
-          const { etat, nbOperations, acces } = await depot.charger()
-          return { ok: true, etat: rejouerFile(etat, suivi), nbOperations, acces }
+          const { etat, nbOperations, acces, statutBar } = await depot.charger()
+          return { ok: true, etat: rejouerFile(etat, suivi), nbOperations, acces, statutBar }
         } catch (e) {
           return { ok: false, erreur: String(e?.message || e) }
         } finally { suivi = null; recalage = null }

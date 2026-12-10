@@ -121,6 +121,21 @@ T('A1b', 'La base contient exactement ces opérations', '6 lignes', `${brut} lig
   T('F8m', 'Après le refus, recharger depuis la base remet le téléphone 2 d’accord (la dépense refusée disparaît)', 'état clôturé, sans la dépense', `clôturée=${maj.etat.cloture} dépenses=${maj.etat.depenses.length} identique au tél. 1=${memeEtat(a, maj.etat)}`, maj.etat.cloture === true && memeEtat(a, maj.etat) && !maj.etat.depenses.some((d) => d.label === 'Trop tard'))
 }
 
+// ---------- Le statut du bar décidé par BarPoint (essai, actif, suspendu, résilié) ----------
+{
+  const lire = async (client) => M.creerDepotSupabase({ client, etablissementId: barId }).charger()
+  const neuf = await lire(clientSimule(A))
+  await admin("update public.etablissement set statut = 'suspendu' where id = $1", [barId])
+  const susp = await lire(clientSimule(A))
+  await admin("update public.etablissement set statut = 'actif' where id = $1", [barId])
+  const actif = await lire(clientSimule(A))
+  // une base pas encore à jour (colonne absente) ou en erreur : le bar s'ouvre quand même, statut inconnu
+  const c2 = clientSimule(A); const from = c2.from.bind(c2)
+  c2.from = (t) => { const b = from(t); if (t === 'etablissement') { const sel = b.select.bind(b); b.select = (cols) => { if (cols === 'statut') throw new Error('colonne absente'); return sel(cols) } } return b }
+  const sans = await lire(c2)
+  T('A5', 'Le statut du bar est lu avec le journal, et son absence n’empêche jamais d’ouvrir le bar', 'essai ; suspendu ; actif ; inconnu (null) avec le journal intact', `${neuf.statutBar} ; ${susp.statutBar} ; ${actif.statutBar} ; ${sans.statutBar}/${sans.nbOperations} opérations`, neuf.statutBar === 'essai' && susp.statutBar === 'suspendu' && actif.statutBar === 'actif' && sans.statutBar === null && sans.nbOperations === neuf.nbOperations && susp.nbOperations === neuf.nbOperations)
+}
+
 // ---------- Un long journal : plus de 1000 lignes (limite de Supabase) ----------
 {
   const A = await creerUtilisateur('gros')   // un compte = un bar : le gros bar a son propre compte

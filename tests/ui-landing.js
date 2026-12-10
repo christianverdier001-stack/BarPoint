@@ -23,7 +23,7 @@ const T = (nom, ok, info = '') => { res.push(ok); console.log(`${ok ? 'OK   ' : 
     T(`${nom} : les blocs du bas sont lisibles (3 étapes, J'ai déjà un compte)`, /Prêt en 3 étapes/.test(fin) && (await p.getByRole('button', { name: "J'ai déjà un compte" }).isVisible()))
     // démo
     await p.getByRole('button', { name: /^Essayer la démo$/ }).last().click(); await p.waitForTimeout(500)
-    T(`${nom} : « Essayer la démo » ouvre la démo`, !(await land.count()) && /Bonsoir|Bonjour|Encaiss|Aujourd/.test(await p.locator('body').innerText()))
+    T(`${nom} : « Essayer la démo » ouvre la démo`, !(await land.count()) && /Bon(jour|soir| après-midi| vendredi| week-end)|Encaiss|Aujourd/.test(await p.locator('body').innerText()))
     T(`${nom} : aucune erreur JavaScript`, er.length === 0, er.join('|'))
     await ctx.close()
     // se connecter

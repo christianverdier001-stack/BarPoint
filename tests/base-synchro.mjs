@@ -192,4 +192,17 @@ const cinqOps = () => { let e = M.etatVide('Synchro'); const ops = []; for (cons
   T('S14', 'Refus « permission denied for table operation » : message clair (action à refaire) ; un vrai refus garde son message ; un inconnu reste lisible', 'clair / droit / générique', `${m.slice(0, 40)}… / ${v.slice(0, 25)}… / ${a}`, /Refais-la/.test(m) && !/permission denied/.test(m) && /pas le droit/.test(v) && a === 'La base a refusé : truc_inconnu')
 }
 
+// ---------- S15 : bar suspendu par BarPoint : les gestes restent dans le téléphone, puis partent à la réactivation ----------
+{
+  const bar = await creerBar('S15'); const f = nouvelleFile(bar); const [o1, o2, o3] = cinqOps()
+  await admin("update public.etablissement set statut = 'suspendu' where id = $1", [bar])
+  f.sync.ajouter(o1); f.sync.ajouter(o2); f.sync.ajouter(o3); await calme(f.sync)
+  const pendant = f.sync.etat(); const nbPendant = await compte(bar)
+  const gardees = JSON.parse(f.stockage.getItem(f.cle)).file.map((x) => x.id)
+  await admin("update public.etablissement set statut = 'actif' where id = $1", [bar])
+  await f.hor.passer(); await calme(f.sync)
+  const apres = f.sync.etat()
+  T('S15', 'Bar suspendu : 3 gestes tapés restent en attente sur le téléphone (aucun jeté, aucun refus affiché), puis partent dans l’ordre dès la réactivation', 'pendant : 3 en attente, 0 refus, 0 en base, 3 gardées ; après : 0 en attente, 3 en base, même ordre', `pendant : ${pendant.nbEnAttente} en attente, ${pendant.refus.length} refus, ${nbPendant} en base, ${gardees.length} gardées ; après : ${apres.nbEnAttente} en attente, ${await compte(bar)} en base, ordre ok=${(await ordre(bar)).join() === [o1, o2, o3].map((o) => o.id).join()}`, pendant.nbEnAttente === 3 && pendant.refus.length === 0 && nbPendant === 0 && gardees.length === 3 && apres.nbEnAttente === 0 && (await compte(bar)) === 3 && (await ordre(bar)).join() === [o1, o2, o3].map((o) => o.id).join())
+}
+
 process.exit(bilan('base-synchro') ? 0 : 1)

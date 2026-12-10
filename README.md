@@ -51,4 +51,6 @@ bash tests/lancer-base.sh     # la base, sur un PostgreSQL 16 local jetable (dem
 bash tests/sabotage-base.sh   # prouve que les tests de la base savent échouer
 SUPABASE_KEY=<clé publique> bash tests/lancer-reel.sh   # test RÉEL contre le vrai projet Supabase (crée des comptes et des bars de TEST)
 ```
+**Console du fondateur** (voir tous les bars, suspendre, réactiver) : `docs/console-fondateur.md`.
+
 Les tests de la base lancent leur propre PostgreSQL local : rien n'est envoyé à Supabase. Le test `lancer-reel.sh` est le seul à toucher un vrai projet : 13 contrôles passés le 4 décembre 2026 (voir `docs/reprise.md`).

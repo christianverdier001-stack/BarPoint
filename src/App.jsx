@@ -31,6 +31,7 @@ import Notifications from './screens/Notifications.jsx'
 import ChoixBar from './screens/ChoixBar.jsx'
 import InstallerApp from './components/InstallerApp.jsx'
 import MiseAJour from './components/MiseAJour.jsx'
+import BandeauBarSuspendu from './components/BandeauBarSuspendu.jsx'
 import Offre from './screens/Offre.jsx'
 import Compte, { Pastille } from './screens/Compte.jsx'
 import { IconeAccueil, IconeCaisse, IconeServeurs, IconeStock, IconeSoir, IconeMenu, IconeSortie, BoutonMenu, LogoHorizontal, Feuille, Bouton } from './components/ui.jsx'
@@ -187,6 +188,7 @@ export default function App() {
             <span className="shrink-0">Terminer ›</span>
           </button>
         )}
+        {!sorti && <BandeauBarSuspendu />}
         <main key={ecran} className="contenu-large page-entre flex min-h-0 flex-1 flex-col">
           {ecran === 'accueil' && <Accueil allerA={allerA} />}
           {ecran === 'caisse' && <Caisse key={nav.id || 'prise'} initial={nav.id} allerA={allerA} />}

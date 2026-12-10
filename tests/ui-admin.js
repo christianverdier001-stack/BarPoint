@@ -80,7 +80,7 @@ function baseSimulee({ fondateur }) {
   await seConnecter(p)
   await p.getByRole('heading', { name: 'Administration' }).waitFor({ timeout: 8000 }).catch(() => {})
   T('A1 Le fondateur se connecte et tombe directement sur la console', await p.getByRole('heading', { name: 'Administration' }).count() === 1)
-  T('A2 Aucun écran de bar (choix, création, accueil) n’est affiché', !/Créer mon bar|Choisis ton bar|Bonjour|Bonsoir/.test(await txt(p)))
+  T('A2 Aucun écran de bar (choix, création, accueil) n’est affiché', !/Créer mon bar|Choisis ton bar|Bon(jour|soir| après-midi)/.test(await txt(p)))
   const kpi = async (nom) => (await p.locator(`[data-kpi="${nom}"]`).innerText()).trim()
   T('A3 Les chiffres du haut : 3 bars en service, 7 comptes, 1 essai, 2 à surveiller',
     (await kpi('Bars en service')) === '3' && (await kpi('Comptes')) === '7' && (await kpi('En essai')) === '1' && (await kpi('À surveiller')) === '2', `${await kpi('Bars en service')}/${await kpi('Comptes')}/${await kpi('En essai')}/${await kpi('À surveiller')}`)
