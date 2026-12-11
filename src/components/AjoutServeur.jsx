@@ -32,10 +32,12 @@ export default function AjoutServeur({ onFermer, titre = 'Ajouter un serveur', t
         className="mb-3 h-11 w-full rounded-2xl border-2 border-white/15 bg-white/5 px-4 font-bold text-white placeholder:text-white/35"
       />
       {tous && <div className="mb-1 text-lg font-semibold text-white/70">Son poste</div>}
-      <div className={`mb-4 grid gap-2 ${tous ? 'grid-cols-2' : 'grid-cols-2'}`}>
-        {(tous ? POSTES : POSTES.slice(0, 2)).map(([id, label]) => (
+      {/* Les deux postes qui prennent des commandes sont en gros boutons ; tous les autres postes sont dans un menu déroulant */}
+      <div className={`grid grid-cols-2 gap-2 ${tous ? 'mb-2' : 'mb-4'}`}>
+        {POSTES.slice(0, 2).map(([id, label]) => (
           <button
             key={id}
+            type="button"
             onClick={() => setRole(id)}
             aria-pressed={role === id}
             className={`min-h-11 rounded-2xl border-2 px-1 text-xl font-bold transition active:scale-95 ${role === id ? 'border-braise bg-braise/15' : 'border-white/10 bg-white/5'}`}
@@ -44,6 +46,17 @@ export default function AjoutServeur({ onFermer, titre = 'Ajouter un serveur', t
           </button>
         ))}
       </div>
+      {tous && (
+        <select
+          aria-label="Autre poste"
+          value={POSTES.slice(2).some(([id]) => id === role) ? role : ''}
+          onChange={(e) => e.target.value && setRole(e.target.value)}
+          className={`mb-4 h-12 w-full rounded-2xl border-2 px-3 text-xl font-bold text-white ${POSTES.slice(2).some(([id]) => id === role) ? 'border-braise bg-braise/15' : 'border-white/10 bg-[#1e1e1e]'}`}
+        >
+          <option value="">Un autre poste (caissier, vigile, cuisinier…)</option>
+          {POSTES.slice(2).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+        </select>
+      )}
       {role === 'autre' && (
         <>
           <label htmlFor="poste-libre" className="mb-1 block text-lg font-semibold text-white/70">Son poste (écris-le)</label>
