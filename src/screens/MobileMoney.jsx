@@ -50,7 +50,7 @@ export default function MobileMoney({ allerA, retour }) {
                 <span className="text-lg text-white/60">Déclaré : <b className="chiffres text-white">{fcfa(o.declare)}</b></span>
               </div>
               <div className="mt-2 flex items-center gap-2">
-                <div className="flex min-w-0 flex-1 items-center rounded-xl border-2 border-white/15 bg-white/5 pr-3 focus-within:border-braise">
+                <div className="flex min-w-0 flex-1 items-center rounded-xl border-2 border-white/15 bg-white/5 pr-3 champ-cadre">
                   <input id={`momo-ctl-${op}`} aria-label={`Total reçu sur ${nomOp(op)}`} inputMode="numeric" autoComplete="off" value={o.controle == null ? '' : nombre(o.controle)} onChange={(e) => dispatch({ type: 'MOMO_CONTROLE', operateur: op, montant: e.target.value.replace(/\D/g, '') === '' ? null : num(e.target.value) })} placeholder="Reçu sur ton compte" className="h-12 min-w-0 flex-1 bg-transparent px-3 text-xl font-bold text-white placeholder:text-base placeholder:font-normal placeholder:text-white/35 focus:outline-none" />
                   <span className="text-lg text-white/55">FCFA</span>
                 </div>

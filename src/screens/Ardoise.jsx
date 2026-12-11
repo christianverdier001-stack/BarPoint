@@ -11,7 +11,7 @@ function Montant({ id, label, valeur, set, autoFocus, suffixe = 'FCFA' }) {
   return (
     <div>
       <label htmlFor={id} className="mb-1 block text-lg font-semibold text-white/75">{label}</label>
-      <div className="flex items-center gap-2 rounded-xl border-2 border-white/15 bg-white/5 pr-4 focus-within:border-braise">
+      <div className="flex items-center gap-2 rounded-xl border-2 border-white/15 bg-white/5 pr-4 champ-cadre">
         <input id={id} autoFocus={autoFocus} inputMode="numeric" autoComplete="off" value={num(valeur) ? nombre(num(valeur)) : ''} onChange={(e) => set(e.target.value)} placeholder="0" className="h-12 min-w-0 flex-1 bg-transparent px-3 text-[22px] font-bold text-white placeholder:text-white/30 focus:outline-none" />
         <span className="text-lg font-bold text-white/60">{suffixe}</span>
       </div>

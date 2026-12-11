@@ -48,6 +48,11 @@ button:disabled { cursor: default; }
 input, textarea { font-family: inherit; font-size: 16px; }
 input, select, textarea { min-width: 0; max-width: 100%; box-sizing: border-box; }
 :focus-visible { outline: 3px solid #ff7a00; outline-offset: 2px; }
+/* Un champ dans un cadre arrondi (montant + « FCFA », note...) : c'est le CADRE qui s'allume, de la même façon que le champ e-mail.
+   Sans cela, ce style global (hors couches Tailwind) l'emporte sur « focus:outline-none » et un rectangle apparaît dans le cadre. */
+.champ-cadre:focus-within { outline: 3px solid #ff7a00; outline-offset: 2px; }
+:is(input, textarea, select)[class*="focus:outline-none"]:focus-visible,
+.champ-cadre :is(input, textarea, select):focus-visible { outline: none; }
 
 @keyframes secoue {
   0%, 100% { transform: translateX(0); }

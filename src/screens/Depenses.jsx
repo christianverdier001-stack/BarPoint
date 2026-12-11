@@ -70,10 +70,10 @@ export default function Depenses({ allerA, retour }) {
         onFocus={() => setType('autre')}
         placeholder="Ex : Réparation frigo, Transport, Sachets"
         autoComplete="off"
-        className="h-11 w-full rounded-2xl border-2 border-white/15 bg-white/5 px-4 text-xl font-bold text-white placeholder:text-white/40 focus:border-braise"
+        className="h-11 w-full rounded-2xl border-2 border-white/15 bg-white/5 px-4 text-xl font-bold text-white placeholder:text-white/40"
       />
 
-      <div className="mt-3 flex items-center gap-2 rounded-2xl border-2 border-white/15 bg-white/5 pr-4 focus-within:border-braise">
+      <div className="mt-3 flex items-center gap-2 rounded-2xl border-2 border-white/15 bg-white/5 pr-4 champ-cadre">
         <input
           id="montant-depense"
           inputMode="numeric"

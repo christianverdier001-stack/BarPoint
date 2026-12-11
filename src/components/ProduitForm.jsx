@@ -73,7 +73,7 @@ export default function ProduitForm({ produit, onFermer }) {
       {categorie === '__autre' && <input id="p-cat" aria-label="Nom de la nouvelle catégorie" value={autreCat} onChange={(e) => setAutreCat(e.target.value)} placeholder="Ex : Alcools forts, Desserts" autoComplete="off" className="mt-2 h-12 w-full rounded-xl border-2 border-white/15 bg-white/5 px-3 text-xl font-bold text-white placeholder:text-white/30" />}
 
       <label htmlFor="p-prix" className="mb-1 mt-3 block text-lg font-semibold text-white/70">Prix</label>
-      <div className="flex items-center gap-2 rounded-xl border-2 border-white/15 bg-white/5 pr-4 focus-within:border-braise">
+      <div className="flex items-center gap-2 rounded-xl border-2 border-white/15 bg-white/5 pr-4 champ-cadre">
         <input id="p-prix" inputMode="numeric" value={num(prix) ? nombre(num(prix)) : ''} onChange={(e) => setPrix(e.target.value)} placeholder="0" className="h-12 min-w-0 flex-1 bg-transparent px-3 text-[22px] font-bold text-white placeholder:text-white/30 focus:outline-none" />
         <span className="text-lg font-bold text-white/60">FCFA</span>
       </div>
@@ -108,14 +108,14 @@ export default function ProduitForm({ produit, onFermer }) {
         onChange={(e) => setFournisseurNom(e.target.value)}
         placeholder="Ex : Dépôt du Calavi, Mama Rose"
         autoComplete="off"
-        className="h-12 w-full rounded-xl border-2 border-white/15 bg-white/5 px-3 text-xl font-bold text-white placeholder:text-white/35 focus:border-braise"
+        className="h-12 w-full rounded-xl border-2 border-white/15 bg-white/5 px-3 text-xl font-bold text-white placeholder:text-white/35"
       />
       {fournisseurNom.trim() && <p className="mt-1 text-base text-white/55">Il sera ajouté à ta liste de fournisseurs (Menu, Fournisseurs).</p>}
       <div className="mt-4 rounded-2xl border border-white/10 bg-white/[0.03] p-3">
         <label htmlFor="p-achat" className="block text-xl font-bold">
           {suivi && taille > 1 ? 'Prix d\u2019un casier chez ton fournisseur' : suivi ? 'Prix d\u2019achat d\u2019une unité' : 'Ce que te coûte une portion (facultatif)'}
         </label>
-        <div className="mt-2 flex items-center gap-2 rounded-xl border-2 border-white/15 bg-white/5 pr-4 focus-within:border-braise">
+        <div className="mt-2 flex items-center gap-2 rounded-xl border-2 border-white/15 bg-white/5 pr-4 champ-cadre">
           <input id="p-achat" inputMode="numeric" value={num(achatTxt) ? nombre(num(achatTxt)) : ''} onChange={(e) => setAchatTxt(e.target.value)} placeholder="0" className="h-12 min-w-0 flex-1 bg-transparent px-3 text-[22px] font-bold text-white placeholder:text-white/30 focus:outline-none" />
           <span className="text-lg font-bold text-white/60">FCFA</span>
         </div>

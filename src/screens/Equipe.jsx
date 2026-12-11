@@ -33,7 +33,7 @@ export default function Equipe({ allerA }) {
       </div>
 
       {calc.lignesVente.length > 5 && (
-        <div className="mb-3 flex items-center gap-2 rounded-xl border-2 border-white/10 bg-white/5 pl-3 focus-within:border-braise">
+        <div className="mb-3 flex items-center gap-2 rounded-xl border-2 border-white/10 bg-white/5 pl-3 champ-cadre">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="shrink-0 text-white/50" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
           <input id="recherche-equipe" aria-label="Chercher un serveur" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Chercher un serveur" autoComplete="off" className="h-11 min-w-0 flex-1 bg-transparent pr-3 text-xl text-white placeholder:text-white/35 focus:outline-none" />
         </div>

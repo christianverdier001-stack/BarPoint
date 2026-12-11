@@ -62,7 +62,7 @@ export default function Caisse({ initial, allerA }) {
         <div className="carte mt-3 !rounded-2xl p-3 lg:mt-4">
           <div className="flex items-center gap-2.5"><span aria-hidden="true" className="badge-etape">2</span><label htmlFor="table-prise" className="block text-xl font-bold">Pour quelle table ?</label></div>
           <p className="mb-1.5 text-base text-white/55">Facultatif : une table ou le nom du client, pour le retrouver quand il paie.</p>
-          <div className="flex items-center rounded-xl border-2 border-white/15 bg-white/5 pr-2 focus-within:border-braise">
+          <div className="flex items-center rounded-xl border-2 border-white/15 bg-white/5 pr-2 champ-cadre">
             <input id="table-prise" value={etat.table} onChange={(e) => dispatch({ type: 'SET_TABLE', table: e.target.value })} placeholder="Ex : Table 4, Monsieur Koffi" autoComplete="off" className="h-12 min-w-0 flex-1 bg-transparent px-3 text-xl font-bold text-white placeholder:text-white/30 focus:outline-none" />
             {etat.table && <button type="button" aria-label="Effacer la table" onClick={() => dispatch({ type: 'SET_TABLE', table: '' })} className="h-9 w-9 rounded-lg text-xl text-white/60">✕</button>}
           </div>

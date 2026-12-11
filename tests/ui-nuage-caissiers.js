@@ -110,10 +110,15 @@ const attendre = async (f, ms = 20000, pas = 250) => { const t0 = Date.now(); fo
   // un nouveau serveur : le choix du caissier est demandé
   await clic(p, '+ Ajouter un serveur'); await p.locator('#nom-serveur').fill('Zita')
   await photo(p, 'ajout-serveur')
+  T('M10a Attribuer à un caissier est facultatif : une case, décochée, et pas de liste tant qu\'elle n\'est pas cochée', (await p.getByRole('switch', { name: 'Attribuer à un caissier' }).count()) === 1 && !(await p.getByRole('switch', { name: 'Attribuer à un caissier' }).isChecked()) && (await p.locator('#caissier-serveur').count()) === 0)
+  await p.getByRole('switch', { name: 'Attribuer à un caissier' }).check(); await p.waitForTimeout(200)
+  T('M10b Cochée : la liste des caissiers se déploie', (await p.locator('#caissier-serveur').count()) === 1)
   await clic(p, 'Ajouter', { exact: true }); await p.waitForTimeout(300)
-  T('M10 Sans caissier choisi, le nouveau serveur n\'est pas ajouté', /Choisis son caissier/.test(await txt(p)) && !(await p.locator('select[aria-label="Caissier de Zita"]').count()))
-  await p.locator('#caissier-serveur').selectOption({ label: 'Caissier 1 · Awa' }); await clic(p, 'Ajouter', { exact: true }); await p.waitForTimeout(700)
+  T('M10 Case cochée mais aucun caissier choisi : le nouveau serveur n\'est pas ajouté', /Choisis son caissier/.test(await txt(p)) && !(await p.locator('select[aria-label="Caissier de Zita"]').count()))
+  await p.getByRole('switch', { name: 'Attribuer à un caissier' }).check(); await p.locator('#caissier-serveur').selectOption({ label: 'Caissier 1 · Awa' }); await clic(p, 'Ajouter', { exact: true }); await p.waitForTimeout(700)
   T('M11 Avec Caissier 1 choisi, Zita est ajoutée à sa caisse', await p.locator('select[aria-label="Caissier de Zita"]').inputValue().then((v) => v.length > 10).catch(() => false))
+  await clic(p, '+ Ajouter un serveur'); await p.locator('#nom-serveur').fill('Libre'); await clic(p, 'Ajouter', { exact: true }); await p.waitForTimeout(700)
+  T('M11b Sans cocher la case, un serveur s\'ajoute sans caissier (il remet son argent au gérant)', await p.locator('select[aria-label="Caissier de Libre"]').inputValue().then((v) => v === '').catch(() => false))
 
   // ---------- De l'argent côté serveurs : 5 casiers en stock, Fatou 3 bières payées en espèces (Awa), Moussa 2 bières en MoMo (Kofi) + 1 prise ouverte ----------
   const op = async (type, charge) => { const r = await verifP.from('operation').insert({ id: crypto.randomUUID(), etablissement_id: barId, type, charge: { heure: '21:00', ...charge }, saisi_le: new Date().toISOString() }); if (r.error) throw new Error(type + ' : ' + r.error.message) }

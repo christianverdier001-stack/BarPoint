@@ -35,7 +35,7 @@ export default function Remise({ serveurId, onFermer }) {
       </div>
 
       <label htmlFor="somme-recue" className="mb-1 block text-lg font-semibold text-white/70">Somme comptée</label>
-      <div className="flex items-center gap-2 rounded-xl border-2 border-white/15 bg-white/5 pr-4 focus-within:border-braise">
+      <div className="flex items-center gap-2 rounded-xl border-2 border-white/15 bg-white/5 pr-4 champ-cadre">
         <input
           id="somme-recue"
           inputMode="numeric"

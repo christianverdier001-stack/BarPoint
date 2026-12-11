@@ -37,7 +37,7 @@ function Champ({ id, label, valeur, set, suffixe, placeholder = '0', max = 4 }) 
   return (
     <div>
       <label htmlFor={id} className="mb-1 block text-lg font-semibold text-white/75">{label}</label>
-      <div className="flex items-center rounded-xl border-2 border-white/15 bg-white/5 pr-3 focus-within:border-braise">
+      <div className="flex items-center rounded-xl border-2 border-white/15 bg-white/5 pr-3 champ-cadre">
         <input id={id} inputMode="numeric" autoComplete="off" value={valeur} onChange={(e) => set(chiffres(e.target.value, max))} placeholder={placeholder} className="h-12 min-w-0 flex-1 bg-transparent px-3 text-[22px] font-bold text-white placeholder:text-white/30 focus:outline-none" />
         {suffixe && <span className="text-lg text-white/55">{suffixe}</span>}
       </div>

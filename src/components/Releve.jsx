@@ -26,7 +26,7 @@ export function ReleveSheet({ onFermer }) {
         <div className="flex justify-between gap-2"><span className="text-white/70">Dans le tiroir normalement</span><span className="chiffres font-semibold">{fcfa(attendu)}</span></div>
       </div>
       <label htmlFor="releve-compte" className="mb-1 block text-lg font-semibold text-white/75">Combien tu comptes dans le tiroir ?</label>
-      <div className="flex items-center gap-2 rounded-xl border-2 border-white/15 bg-white/5 pr-4 focus-within:border-braise">
+      <div className="flex items-center gap-2 rounded-xl border-2 border-white/15 bg-white/5 pr-4 champ-cadre">
         <input id="releve-compte" autoFocus inputMode="numeric" autoComplete="off" value={num(v) ? nombre(num(v)) : ''} onChange={(e) => setV(e.target.value)} placeholder="0" className="h-12 min-w-0 flex-1 bg-transparent px-3 text-xl font-bold text-white placeholder:text-white/30 focus:outline-none" />
         <span className="text-lg font-bold text-white/60">FCFA</span>
       </div>

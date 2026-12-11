@@ -2,31 +2,12 @@ import { useState } from 'react'
 import Motif from '../components/Motif.jsx'
 import { useStore } from '../store.jsx'
 import AjoutServeur from '../components/AjoutServeur.jsx'
+import { Montant, Choix, entierDe } from '../components/ChampMontant.jsx'
 import { Retour, Bouton, Feuille, Puce, Fleche } from '../components/ui.jsx'
 import { fcfa, nombre, heureMaintenant } from '../utils'
 import { libellePoste } from '../domaine/index.js'
 
-const num = (t) => parseInt(String(t).replace(/\D/g, ''), 10) || 0
-
-function Montant({ id, label, valeur, set, autoFocus, suffixe = 'FCFA' }) {
-  return (
-    <div>
-      <label htmlFor={id} className="mb-1 block text-lg font-semibold text-white/75">{label}</label>
-      <div className="flex items-center gap-2 rounded-xl border-2 border-white/15 bg-white/5 pr-4 focus-within:border-braise">
-        <input id={id} autoFocus={autoFocus} inputMode="numeric" autoComplete="off" value={num(valeur) ? nombre(num(valeur)) : ''} onChange={(e) => set(e.target.value)} placeholder="0" className="h-12 min-w-0 flex-1 bg-transparent px-3 text-[22px] font-bold text-white placeholder:text-white/30 focus:outline-none" />
-        <span className="text-lg font-bold text-white/60">{suffixe}</span>
-      </div>
-    </div>
-  )
-}
-
-const Choix = ({ options, valeur, set }) => (
-  <div className="flex flex-wrap gap-2">
-    {options.map(([id, l]) => (
-      <button key={id} type="button" onClick={() => set(id)} aria-pressed={valeur === id} className={`min-h-10 rounded-full border px-4 text-lg font-semibold ${valeur === id ? 'border-braise bg-braise/15 text-braise' : 'border-white/10 bg-white/5 text-white/70'}`}>{l}</button>
-    ))}
-  </div>
-)
+const num = entierDe
 
 // ---- Fixer le salaire ----
 function SalaireSheet({ s, pe, onFermer }) {
@@ -97,7 +78,7 @@ function MouvementSheet({ s, pe, mvt, onFermer }) {
   )
 }
 
-const ligneSalaire = (sal) => (sal ? `${fcfa(sal.montant)} ${sal.periode === 'soir' ? 'par jour' : 'par mois'}` : 'Salaire pas encore noté')
+const ligneSalaire = (sal) => (sal ? `${fcfa(sal.montant)} ${sal.periode === 'soir' ? 'par jour' : 'par mois'}` : 'Salaire pas encore fixé')
 
 // ================= La fiche =================
 function Fiche({ id, allerA }) {
@@ -118,7 +99,7 @@ function Fiche({ id, allerA }) {
             <h1 className="truncate text-[22px] font-bold leading-tight">{s.nom}</h1>
             <div className="text-lg text-white/70">{ligneSalaire(sal)}</div>
           </div>
-          <button onClick={() => setFeuille({ type: 'salaire' })} className="btn-verre min-h-10 shrink-0 rounded-xl px-3 text-lg font-semibold active:scale-95">{sal ? 'Modifier' : 'Noter'}</button>
+          <button onClick={() => setFeuille({ type: 'salaire' })} className="btn-verre min-h-10 shrink-0 rounded-xl px-3 text-lg font-semibold active:scale-95">{sal ? 'Modifier' : 'Fixer le salaire'}</button>
         </div>
         <div className="mt-3 flex items-center justify-between gap-2 rounded-xl bg-black/25 p-3">
           <div>
@@ -143,7 +124,7 @@ function Fiche({ id, allerA }) {
           <b className={`chiffres text-[24px] ${pe.reste < 0 ? 'text-[#ff7b7b]' : pe.reste > 0 ? 'text-braise' : 'text-argent'}`}>{fcfa(Math.abs(pe.reste))}</b>
         </div>
       </div>
-      {!sal && <p className="mt-2 text-lg text-white/60">Note son salaire pour que le compte se calcule.</p>}
+      {!sal && <p className="mt-2 text-lg text-white/60">Fixe son salaire pour que le compte se calcule.</p>}
 
       {pe.ecartSoir > 0 && (
         <div className="mt-4 rounded-2xl border border-alerte/50 bg-alerte/10 p-3">
@@ -251,7 +232,7 @@ function Liste({ allerA }) {
                   <div className="truncate text-xl font-bold">{l.nom}</div>
                   <div className="text-base text-white/60">{libellePoste(l.role, l.poste)} · {ligneSalaire(pe.salaire)}{pe.present ? ' · présent' : ''}</div>
                 </div>
-                {!pe.salaire ? <Puce ton="neutre">À noter</Puce> : pe.reste > 0 ? <Puce ton="braise">{fcfa(pe.reste)}</Puce> : pe.reste < 0 ? <Puce ton="alerte">Doit {fcfa(-pe.reste)}</Puce> : <Puce ton="argent">À jour</Puce>}
+                {!pe.salaire ? <Puce ton="neutre">Salaire à fixer</Puce> : pe.reste > 0 ? <Puce ton="braise">{fcfa(pe.reste)}</Puce> : pe.reste < 0 ? <Puce ton="alerte">Doit {fcfa(-pe.reste)}</Puce> : <Puce ton="argent">À jour</Puce>}
                 <Fleche />
               </div>
             </button>
