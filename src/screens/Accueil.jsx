@@ -95,7 +95,8 @@ export default function Accueil({ allerA }) {
           <span aria-hidden="true">🔥</span><b className="text-braise">Promo en cours :</b> <span className="min-w-0 flex-1 truncate">{calc.promosEnCours.map((p) => p.nom).join(', ')}</span> <Fleche />
         </button>
       )}
-      {etat.reel && !(calc.lignesVente.length > 0 && Object.values(etat.stock).some((s) => s.recu > 0)) && (
+      {/* Mettre le bar en route (serveurs, prix, stock, tiroir) : c'est le travail du promoteur. Un gérant ou un caissier ne voit pas ce bloc. */}
+      {promoteur && etat.reel && !(calc.lignesVente.length > 0 && Object.values(etat.stock).some((s) => s.recu > 0)) && (
         <div className="mb-3 rounded-2xl border border-braise/40 bg-gradient-to-br from-braise/15 to-braise/[0.04] p-3.5">
           <div className="text-xl font-bold text-braise">Pour bien démarrer</div>
           {[
