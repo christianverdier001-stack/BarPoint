@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { useStore } from '../store.jsx'
 import { client } from '../donnees/clientSupabase.js'
 import { raisonLisible } from '../donnees/depotSupabase.js'
-import { DROITS, ROLES_UTILISATEUR } from '../domaine/droits.js'
+import { DROITS, ROLES_UTILISATEUR, aTousLesAcces, avecTousLesAcces } from '../domaine/droits.js'
 import { prochainIntitule } from '../domaine/outils.js'
 import { Retour, Bouton, Feuille } from '../components/ui.jsx'
 
@@ -21,8 +21,11 @@ const erreurLisible = (e) => raisonLisible(String(e?.message || e || ''))
 function ListeDroits({ valeur, onChange }) {
   // « Sa propre caisse » demande aussi le droit du tiroir : il compte et clôture sa caisse
   const basculer = (cle) => onChange(valeur.includes(cle) ? valeur.filter((c) => c !== cle) : cle === 'sa_caisse' && !valeur.includes('tiroir') ? [...valeur, cle, 'tiroir'] : [...valeur, cle])
+  const tout = aTousLesAcces(valeur)
   return (
     <div className="flex flex-col gap-1" data-testid="liste-droits">
+      <button type="button" data-testid="droits-tout" onClick={() => onChange(tout ? [] : avecTousLesAcces(valeur))}
+        className="mb-1 min-h-10 self-start rounded-xl bg-white/8 px-3 text-lg font-semibold text-white/85 active:bg-white/15">{tout ? 'Tout désélectionner' : 'Tout sélectionner'}</button>
       {DROITS.map((d) => (
         <label key={d.cle} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl px-2 py-1 active:bg-white/5">
           <input type="checkbox" checked={valeur.includes(d.cle)} onChange={() => basculer(d.cle)} className="h-6 w-6 shrink-0 accent-[#ff7a00]" />

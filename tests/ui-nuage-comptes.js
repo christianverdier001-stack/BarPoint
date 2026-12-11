@@ -68,6 +68,17 @@ const attendre = async (f, ms = 20000, pas = 250) => { const t0 = Date.now(); fo
   await clic(p, '+ Nouveau compte')
   T('K2f Le deuxième caissier se voit proposer « Caissier 2 »', (await p.locator('#cu-intitule').inputValue()) === 'Caissier 2', await p.locator('#cu-intitule').inputValue())
   if (process.env.CAPTURE_CAISSIER) await p.screenshot({ path: process.env.CAPTURE_CAISSIER })
+  // « Tout sélectionner » dans les droits personnalisés (et le rôle Gérant ne reçoit pas le droit qui restreint)
+  await p.locator('#cu-role').selectOption('Gérant')
+  await p.getByRole('switch', { name: "Personnaliser les droits d'accès" }).check(); await p.waitForTimeout(300)
+  const droitsL = p.getByTestId('liste-droits'), cochees = () => droitsL.locator('input[type=checkbox]:checked').count()
+  const saCaisse = () => droitsL.getByRole('checkbox', { name: /Ne voit que ses serveurs/ }).isChecked()
+  T('K2g Rôle Gérant : 10 droits d’accès, et PAS « Ne voit que ses serveurs » (un gérant voit tout le bar)', (await cochees()) === 10 && !(await saCaisse()), String(await cochees()))
+  await p.getByTestId('droits-tout').click(); await p.waitForTimeout(200)
+  T('K2h « Tout sélectionner » coche les 13 droits d’accès, jamais « Ne voit que ses serveurs » ; le bouton devient « Tout désélectionner »', (await cochees()) === 13 && !(await saCaisse()) && /Tout désélectionner/.test(await p.getByTestId('droits-tout').innerText()), String(await cochees()))
+  if (process.env.CAPTURE_DROITS) await p.screenshot({ path: process.env.CAPTURE_DROITS })
+  await p.getByTestId('droits-tout').click(); await p.waitForTimeout(200)
+  T('K2i « Tout désélectionner » vide la liste, et « Créer l’invitation » est alors grisé', (await cochees()) === 0 && /Tout sélectionner/.test(await p.getByTestId('droits-tout').innerText()) && await p.getByRole('button', { name: "Créer l'invitation" }).isDisabled())
   await p.keyboard.press('Escape'); await p.waitForTimeout(300)
 
   // ---------- La personne invitée rejoint avec le code ----------

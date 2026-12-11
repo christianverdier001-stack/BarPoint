@@ -79,11 +79,15 @@ export const DROITS = [
   { cle: 'sa_caisse', nom: 'Ne voit que ses serveurs et sa propre caisse', secret: false },
 ]
 export const CLES_DROITS = DROITS.map((d) => d.cle)
+// Les droits qui DONNENT un accès. « sa_caisse » n'en fait pas partie : il restreint, donc « tout sélectionner » ne le coche jamais.
+export const CLES_ACCES = CLES_DROITS.filter((c) => c !== 'sa_caisse')
+export const aTousLesAcces = (valeur = []) => CLES_ACCES.every((c) => valeur.includes(c))
+export const avecTousLesAcces = (valeur = []) => [...new Set([...valeur, ...CLES_ACCES])] // garde « sa_caisse » tel que le promoteur l'a mis
 export const DROITS_SECRETS = DROITS.filter((d) => d.secret).map((d) => d.cle)
 
 // Les rôles proposés : un point de départ, que le promoteur peut ajuster case par case.
 export const ROLES_UTILISATEUR = [
-  { libelle: 'Gérant', droits: CLES_DROITS.filter((c) => c !== 'parametres' && c !== 'personnel' && c !== 'charges') },
+  { libelle: 'Gérant', droits: CLES_ACCES.filter((c) => c !== 'parametres' && c !== 'personnel' && c !== 'charges') }, // jamais « sa_caisse » : un gérant voit tout le bar
   { libelle: 'Caissier', droits: ['caisse', 'ardoise', 'momo', 'point'] },
   { libelle: 'Autre', droits: ['caisse'] },
 ]
