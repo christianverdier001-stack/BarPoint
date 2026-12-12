@@ -333,6 +333,13 @@ let lignes
   const mauvais = await admin('update public.etablissement set abonnement_mois = 7 where id = $1', [b]).then(() => 'accepté', () => 'refusé')
   T('AD64', 'La base refuse une durée inventée (7 mois)', 'refusé', mauvais, mauvais === 'refusé')
 
+  // le nom du bar : renommer dans les paramètres (geste NOM_BAR) met aussi à jour le nom gardé dans la base (console, invitations)
+  const avantNom = (await admin('select nom from public.etablissement where id = $1', [b])).rows[0].nom
+  const rn = await envoyer(PA, b, 'NOM_BAR', { nom: '  Chez Tata Carine  ' })
+  const apresNom = (await admin('select nom from public.etablissement where id = $1', [b])).rows[0].nom
+  const consoleNom = (await rpc(F, 'admin_bars')).rows.find((x) => x.id === b)?.nom
+  T('AD65', 'Renommer le bar dans les paramètres met à jour son nom dans la base : la console voit le nouveau nom', 'ancien nom changé ; « Chez Tata Carine » partout', `${avantNom} -> ${apresNom} ; console ${consoleNom} ; ${code(rn)}`, apresNom === 'Chez Tata Carine' && consoleNom === 'Chez Tata Carine' && avantNom !== apresNom)
+
   T('AD57', 'Seul le fondateur active un abonnement ; un bar inconnu est refusé', 'promoteur, caissier, inconnu, anonyme refusés ; bar_inconnu', `${non.join(' | ') || 'refusés'} ; ${anon.error ? 'anon refusé' : 'anon accepté'} ; ${code(inconnu)}`, non.length === 0 && !!anon.error && inconnu.error?.message === 'bar_inconnu')
 }
 
