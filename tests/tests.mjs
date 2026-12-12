@@ -971,6 +971,14 @@ const payer = (e, who, lignes, pay = 'especes', extra = {}) => { e = prise(e, wh
     const vA = vueCaisse(q, A)
     const noms = (e) => calculer(e).produits.map((x) => `${x.id}:${x.categorie}`).join(',')
     const vend = (e) => e.produits.map((x) => `${x.id}=${vendable(e, x)}`).join(',')
+    // le point d'un caissier, vu par le promoteur
+    let w = bar()
+    w = prise(w, 'Jean', { beninoise: 3 }, 'T1', { caisse: A, caisseNom: 'Caissier 1 · Awa' })
+    w = run(w, { type: 'ENCAISSER_COMMANDE', id: w.journal[0].id, paiementId: 'especes', tiroir: true, caisse: A, caisseNom: 'Caissier 1 · Awa' })
+    w = prise(w, 'Mariam', { beninoise: 2 }, 'T2', { caisse: A, caisseNom: 'Caissier 1 · Awa' })
+    const w2 = prise(w, 'Jean', { beninoise: 1 }, 'T3', { caisse: B, caisseNom: 'Caissier 2 · Kofi' })
+    const bA = M.bilanDuCaissier(w2, A), bB = M.bilanDuCaissier(w2, B)
+    T('MB12', 'Le point d’un caissier : ce qu’il a encaissé et ce qui lui reste à encaisser, sans rien de l’autre', 'Awa : encaissé 2100 (1 payée, 1 ouverte 1400) ; Kofi : encaissé 0, à encaisser 700', `Awa ${bA.encaisse}/${bA.payees.length}/${bA.ouvertes.length}/${bA.aEncaisser} ; Kofi ${bB.encaisse}/${bB.aEncaisser}`, bA.encaisse === 2100 && bA.especes === 2100 && bA.payees.length === 1 && bA.ouvertes.length === 1 && bA.aEncaisser === 1400 && bB.encaisse === 0 && bB.aEncaisser === 700)
     T('MB9', 'La carte entière (boissons, plats, toutes les catégories) est visible par un caissier restreint, comme par le promoteur', noms(q), noms(vA), noms(q) === noms(vA) && calculer(vA).produits.length > 0)
     T('MB10', 'Ce qu’il reste à vendre de chaque produit est le même pour lui que pour le bar (le stock sorti par les autres est compté)', vend(q), vend(vA), vend(q) === vend(vA))
   }

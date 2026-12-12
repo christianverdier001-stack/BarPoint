@@ -164,7 +164,26 @@ const attendre = async (f, ms = 20000, pas = 250) => { const t0 = Date.now(); fo
   T('B11a Awa (caissier, sans le droit « carte ») voit la carte : boissons et plats avec leurs prix', /La carte et les prix/.test(carteA) && /Béninoise/.test(carteA) && /Poisson/i.test(carteA) && /700/.test(carteA), carteA.replace(/\n+/g, ' | ').slice(0, 260))
   T('B11b … mais ne peut rien modifier : pas de « Ajouter un produit », pas de gain, rien à toucher', !/Ajouter un produit/.test(carteA) && !/Tu gagnes|Vendu à perte|Prix d.achat/.test(carteA) && (await a.getByRole('button', { name: /Béninoise/ }).first().isDisabled().catch(() => false)))
   await photo(a, 'carte-awa')
-  T('B12 Aucune erreur de script (promoteur, Awa, Kofi)', p.erreurs.length === 0 && a.erreurs.length === 0 && k.erreurs.length === 0, p.erreurs.concat(a.erreurs, k.erreurs).join(' | '))
+  // ---------- Le promoteur choisit, dans Caisse, le caissier dont il veut voir le point ----------
+  await p.reload(); await p.waitForTimeout(2500)
+  await onglet(p, 'Caisse')
+  const choix = await p.locator('#voir-caissier option').allInnerTexts()
+  T('B13 Dans Caisse, le promoteur a un menu déroulant : Les prises du bar, Tous les caissiers (total), Caissier 1, Caissier 2', choix.length === 4 && /prises du bar/.test(choix[0]) && /Tous les caissiers/.test(choix[1]) && choix.some((c) => /Caissier 1 · Awa/.test(c)) && choix.some((c) => /Caissier 2 · Kofi/.test(c)), choix.join(' | '))
+  await photo(p, 'caisse-menu-caissiers')
+  await p.locator('#voir-caissier').selectOption({ label: 'Caissier 1 · Awa' }); await p.waitForTimeout(500)
+  const ptA = nbs(await p.getByTestId('point-un-caissier').innerText().catch(() => ''))
+  T('B14 Point d\'Awa : 2 100 encaissés, son encaissement de Fatou, rien de la prise de Kofi (1 400)', /2 100/.test(ptA) && /Fatou/.test(ptA) && !/1 400/.test(ptA), ptA.replace(/\n+/g, ' | ').slice(0, 240))
+  await photo(p, 'point-awa-promoteur')
+  await p.locator('#voir-caissier').selectOption({ label: 'Caissier 2 · Kofi' }); await p.waitForTimeout(500)
+  const ptK = nbs(await p.getByTestId('point-un-caissier').innerText().catch(() => ''))
+  T('B15 Point de Kofi : rien encaissé, 1 400 à encaisser, rien d\'Awa', /1 400/.test(ptK) && !/2 100/.test(ptK), ptK.replace(/\n+/g, ' | ').slice(0, 240))
+  await p.locator('#voir-caissier').selectOption('tous'); await p.waitForTimeout(500)
+  const tous = nbs(await p.getByTestId('point-tous-caissiers').innerText().catch(() => ''))
+  T('B16 Tous les caissiers : total encaissé 2 100, avec une ligne par caissier', /2 100/.test(nbs(await p.getByTestId('total-caissiers').innerText().catch(() => ''))) && /Awa/.test(tous) && /Kofi/.test(tous), tous.replace(/\n+/g, ' | ').slice(0, 240))
+  await p.locator('#voir-caissier').selectOption('bar'); await p.waitForTimeout(400)
+  T('B17 « Les prises du bar » : on retrouve l\'écran normal (Nouvelle prise / À encaisser)', /Nouvelle prise/.test(await txt(p)) && (await p.getByTestId('point-un-caissier').count()) === 0)
+
+  T('B18 Aucune erreur de script (promoteur, Awa, Kofi)', p.erreurs.length === 0 && a.erreurs.length === 0 && k.erreurs.length === 0, p.erreurs.concat(a.erreurs, k.erreurs).join(' | '))
 
   await b.close()
   const ko = res.filter((r) => !r.ok).length

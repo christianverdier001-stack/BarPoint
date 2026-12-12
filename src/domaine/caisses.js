@@ -115,3 +115,15 @@ export function bilanCaissiers(soirees) {
   }
   return [...par.values()].sort((a, b) => a.nom.localeCompare(b.nom))
 }
+
+// ---- Le point d'UN caissier, vu par le promoteur (dans Caisse) ----
+// Ses prises et ses encaissements : celles qu'il a faites ou encaissées (ou, pour les anciennes, celles de ses serveurs attribués).
+// -> { payees (les plus récentes d'abord), ouvertes, especes, momo, ardoise, encaisse (espèces + Mobile Money), aEncaisser }
+export function bilanDuCaissier(etat, cle) {
+  const miennes = (etat.journal || []).filter((j) => proprioDe(etat, j) === cle)
+  const payees = miennes.filter((j) => j.statut === 'payee').sort((a, b) => (b.lePaiement || b.le || 0) - (a.lePaiement || a.le || 0))
+  const ouvertes = miennes.filter((j) => j.statut === 'ouverte')
+  const somme = (l) => l.reduce((t, j) => t + (j.total || 0), 0)
+  const especes = somme(payees.filter((j) => !j.momo && !j.ardoise)), momo = somme(payees.filter((j) => j.momo && !j.ardoise)), ardoise = somme(payees.filter((j) => !!j.ardoise))
+  return { payees, ouvertes, especes, momo, ardoise, encaisse: especes + momo, aEncaisser: somme(ouvertes) }
+}

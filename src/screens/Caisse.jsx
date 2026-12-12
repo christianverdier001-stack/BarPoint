@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { useStore, vendable } from '../store.jsx'
+import { useStore, useDroits, vendable } from '../store.jsx'
+import { plusieursCaisses } from '../domaine/index.js'
+import PointCaissier from '../components/PointCaissier.jsx'
 import { Segment } from '../components/ui.jsx'
 import ParServeur from '../components/ParServeur.jsx'
 import ChoixServeur from '../components/ChoixServeur.jsx'
@@ -9,6 +11,8 @@ import { fcfa, nombre, heureMaintenant } from '../utils'
 
 export default function Caisse({ initial, allerA }) {
   const { etat, calc, dispatch } = useStore()
+  const { promoteur } = useDroits()
+  const [caissier, setCaissier] = useState('bar') // le promoteur choisit la caisse qu'il regarde : 'bar' (les prises du bar), 'tous' ou un caissier
   const [vue, setVue] = useState(initial === 'encaisser' || initial === 'payees' || initial === 'tickets' ? 'encaisser' : 'prise')
   const [cat, setCat] = useState('Tout')
   const refServeur = useRef(null)
@@ -23,6 +27,9 @@ export default function Caisse({ initial, allerA }) {
   }, [etat.attention])
 
   const lignes = Object.entries(etat.panier).map(([id, q]) => ({ ...calc.produits.find((p) => p.id === id), q }))
+  // (le promoteur d'un bar à plusieurs caissiers choisit la caisse qu'il regarde)
+  const listeCaissiers = promoteur && plusieursCaisses(etat) ? calc.caisses.filter((x) => x.cle).map((x) => ({ cle: x.cle, nom: x.nom })) : []
+  const caissierChoisi = listeCaissiers.length > 0 && caissier !== 'bar' && (caissier === 'tous' || listeCaissiers.some((x) => x.cle === caissier))
   const nbArticles = lignes.reduce((s, l) => s + l.q, 0)
   const vide = calc.panierTotal === 0
 
@@ -33,16 +40,27 @@ export default function Caisse({ initial, allerA }) {
   return (
     <>
       <div className="flex-1 overflow-y-auto px-4 pb-4 pt-1 sans-barre">
-        <Segment options={[['prise', 'Nouvelle prise'], ['encaisser', 'À encaisser', calc.nbOuvertes]]} valeur={vue} onChange={setVue} />
+        {promoteur && listeCaissiers.length > 0 && (
+          <div className="mb-3 flex items-center gap-2">
+            <label htmlFor="voir-caissier" className="shrink-0 text-lg font-semibold text-white/70">Voir</label>
+            <select id="voir-caissier" value={caissier} onChange={(e) => setCaissier(e.target.value)} className="h-12 min-w-0 flex-1 rounded-2xl border-2 border-white/15 bg-[#1e1e1e] px-3 text-xl font-bold text-white">
+              <option value="bar">Les prises du bar</option>
+              <option value="tous">Tous les caissiers (total)</option>
+              {listeCaissiers.map((c) => <option key={c.cle} value={c.cle}>{c.nom}</option>)}
+            </select>
+          </div>
+        )}
+        {caissierChoisi && <PointCaissier cle={caissier} caissiers={listeCaissiers} allerA={allerA} />}
+        {!caissierChoisi && <Segment options={[['prise', 'Nouvelle prise'], ['encaisser', 'À encaisser', calc.nbOuvertes]]} valeur={vue} onChange={setVue} />}
 
-        {vue === 'encaisser' && <ParServeur initialTous={initial === 'tickets' || initial === 'payees'} />}
-        {vue === 'prise' && calc.promosEnCours.length > 0 && (
+        {!caissierChoisi && vue === 'encaisser' && <ParServeur initialTous={initial === 'tickets' || initial === 'payees'} />}
+        {!caissierChoisi && vue === 'prise' && calc.promosEnCours.length > 0 && (
           <div className="mt-1 rounded-xl border border-braise/40 bg-braise/10 px-3 py-2 text-lg">
             <b className="text-braise">Promo en cours :</b> {calc.promosEnCours.map((p) => p.nom).join(', ')}{calc.promosEnCours.length === 1 && calc.promosEnCours[0].mode === 'horaire' ? ` (jusqu’à ${calc.promosEnCours[0].fin})` : ''}
           </div>
         )}
 
-        {vue === 'prise' && (<>
+        {!caissierChoisi && vue === 'prise' && (<>
         {etat.cloture && (
           <div className="mt-3 rounded-2xl border border-argent/40 bg-argent/10 p-4 text-lg font-bold text-argent">
             ✓ La journée est clôturée. Va dans Le Point pour en lancer une nouvelle.
@@ -156,7 +174,7 @@ export default function Caisse({ initial, allerA }) {
         </>)}
       </div>
 
-      {vue === 'prise' && (
+      {!caissierChoisi && vue === 'prise' && (
       <div className="px-3 pb-2 pt-2" style={{ background: 'linear-gradient(180deg, transparent, #121212 40%)' }}>
         <button
           onClick={encaisser}
