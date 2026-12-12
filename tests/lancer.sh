@@ -7,7 +7,7 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 W="$(mktemp -d)"
 mkdir -p "$W/src"
 # le domaine seul : pas de store.jsx, pas de React, pas de node_modules (si le domaine en dépendait, la construction échouerait)
-cp -r "$P"/src/domaine "$P"/src/data.js "$P"/src/utils.js "$W/src"/
+cp -r "$P"/src/domaine "$P"/src/data.js "$P"/src/utils.js "$P"/src/droitsEcrans.js "$W/src"/
 cp "$HERE"/*.mjs "$W"/
 cd "$W"
 cat > build.mjs <<JS

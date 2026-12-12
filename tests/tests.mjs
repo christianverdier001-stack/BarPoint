@@ -963,6 +963,24 @@ const payer = (e, who, lignes, pay = 'especes', extra = {}) => { e = prise(e, wh
     T('MB8', 'Le recalcul des chiffres d’un serveur à partir des prises donne exactement ceux du réducteur (retour, annulation, MoMo introuvable)', fa(z.ventes[jeanId]), fa(recalc), fa(recalc) === fa(z.ventes[jeanId]) && Object.keys(tousMiens).length === 2 && !!toutRecalcule)
   }
 
+  // La carte (boissons, plats) et ce qu'on peut vendre sont les mêmes pour un caissier restreint que pour le promoteur
+  {
+    const A = 'compte-awa3', B = 'compte-kofi3'
+    let q = bar()
+    q = prise(q, 'Jean', { beninoise: 3 }, 'x', { caisse: B, caisseNom: 'Caissier 2 · Kofi' }) // Kofi a déjà sorti 3 bières
+    const vA = vueCaisse(q, A)
+    const noms = (e) => calculer(e).produits.map((x) => `${x.id}:${x.categorie}`).join(',')
+    const vend = (e) => e.produits.map((x) => `${x.id}=${vendable(e, x)}`).join(',')
+    T('MB9', 'La carte entière (boissons, plats, toutes les catégories) est visible par un caissier restreint, comme par le promoteur', noms(q), noms(vA), noms(q) === noms(vA) && calculer(vA).produits.length > 0)
+    T('MB10', 'Ce qu’il reste à vendre de chaque produit est le même pour lui que pour le bar (le stock sorti par les autres est compté)', vend(q), vend(vA), vend(q) === vend(vA))
+  }
+
+  {
+    const { ecranAutorise } = await import('./src/droitsEcrans.js')
+    const caissier = (c) => ['caisse', 'ardoise', 'momo', 'point'].includes(c), sansRien = () => false
+    T('MB11', 'La carte (boissons, plats) s’ouvre avec le droit de caisse ; la modifier (promotions) et le stock restent réservés', 'carte oui ; promotions non ; stock non ; sans droit non', `${ecranAutorise('produits', caissier, false)} ${ecranAutorise('promotions', caissier, false)} ${ecranAutorise('stock', caissier, false)} ${ecranAutorise('produits', sansRien, false)}`, ecranAutorise('produits', caissier, false) && !ecranAutorise('promotions', caissier, false) && !ecranAutorise('stock', caissier, false) && !ecranAutorise('produits', sansRien, false))
+  }
+
   const acces = (o) => ({ role: 'utilisateur', actif: true, droits: ['caisse', 'sa_caisse'], ...o })
   T('MC12', 'Seul un compte invité actif avec le droit « sa_caisse » est restreint', 'oui / non (promoteur) / non (sans le droit) / non (suspendu) / non (inconnu)', [estRestreint(acces()), estRestreint({ role: 'gerant', droits: [] }), estRestreint(acces({ droits: ['caisse'] })), estRestreint(acces({ actif: false })), estRestreint(null)].join(' / '), estRestreint(acces()) && !estRestreint({ role: 'gerant', droits: ['sa_caisse'] }) && !estRestreint(acces({ droits: ['caisse'] })) && !estRestreint(acces({ actif: false })) && !estRestreint(null))
   T('MC13', 'Le geste d’attribution demande le droit « équipe » et n’est pas un geste de serveur', 'droit equipe ; pas pour un serveur', `${DROIT_DU_GESTE.AFFECTER_CAISSIER} / ${peutServeur('AFFECTER_CAISSIER')}`, DROIT_DU_GESTE.AFFECTER_CAISSIER === 'equipe' && !peutServeur('AFFECTER_CAISSIER'))

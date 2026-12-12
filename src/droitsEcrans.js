@@ -1,9 +1,9 @@
 // Quel écran demande quel droit (comptes utilisateurs). Le promoteur, la démo et le bar du téléphone ont tous les droits.
-// Une liste = un seul de ces droits suffit. Un écran absent d'ici est ouvert à tous les comptes du bar.
+// Une liste = un seul de ces droits suffit. (« produits » : avec le droit « caisse », la carte se lit, sans pouvoir la modifier.) Un écran absent d'ici est ouvert à tous les comptes du bar.
 export const ECRAN_DROIT = {
   caisse: ['caisse'], equipe: ['caisse', 'equipe'], serveur: ['caisse', 'equipe'], stock: ['stock'], point: ['point'],
   depenses: ['benefice'], rapports: ['benefice'], historique: ['benefice'],
-  produits: ['carte'], promotions: ['carte'], charges: ['charges'], ardoise: ['ardoise'], personnel: ['personnel'],
+  produits: ['carte', 'caisse'], promotions: ['carte'], charges: ['charges'], ardoise: ['ardoise'], personnel: ['personnel'],
   fournisseurs: ['fournisseurs'], momo: ['momo'], caissegerant: ['tiroir'],
 }
 // Réservés au promoteur : les comptes invités n'y vont jamais

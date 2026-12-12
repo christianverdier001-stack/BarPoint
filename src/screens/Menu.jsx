@@ -33,7 +33,8 @@ export default function Menu({ allerA }) {
   // chaque ligne n'apparaît que si le compte a le droit correspondant (le promoteur les a tous)
   const DROIT = { Ardoise: 'ardoise', Personnel: 'personnel', Fournisseurs: 'fournisseurs', 'Mobile Money': 'momo', 'Caisse du gérant': 'tiroir', 'Ma caisse': 'tiroir', 'Les caisses': 'tiroir', 'Dépenses du jour': 'benefice', 'Charges du mois': 'charges', 'Carte, prix et stocks': 'carte', Promotions: 'carte', Rapports: 'benefice', 'Journées passées': 'benefice' }
   // les notifications sont pour le promoteur seulement
-  const visibles = lignes.filter(([titre]) => (titre !== 'Notifications' || promoteur) && (!DROIT[titre] || peut(DROIT[titre])))
+  // la carte (boissons et plats, avec leurs prix) se LIT avec le droit de caisse ; la modifier demande le droit « carte »
+  const visibles = lignes.filter(([titre]) => (titre !== 'Notifications' || promoteur) && (!DROIT[titre] || peut(DROIT[titre]) || (titre === 'Carte, prix et stocks' && peut('caisse'))))
   return (
     <div className="flex-1 overflow-y-auto px-4 pb-6 pt-1 sans-barre">
       <Retour onClick={() => allerA('accueil')} label="Accueil" />

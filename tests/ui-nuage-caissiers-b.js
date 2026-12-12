@@ -157,7 +157,14 @@ const attendre = async (f, ms = 20000, pas = 250) => { const t0 = Date.now(); fo
   const totalP = nbs(await p.getByTestId('caisse-total').innerText().catch(() => ''))
   T('B10 « Toutes les caisses » : le total du bar = 2 100 (l\'argent d\'Awa)', /2 100/.test(totalP), totalP)
   await photo(p, 'caisses-promoteur-b')
-  T('B11 Aucune erreur de script (promoteur, Awa, Kofi)', p.erreurs.length === 0 && a.erreurs.length === 0 && k.erreurs.length === 0, p.erreurs.concat(a.erreurs, k.erreurs).join(' | '))
+  // ---------- La carte (boissons, plats) se lit avec le droit de caisse, sans pouvoir la modifier ----------
+  await a.reload(); await a.waitForTimeout(2500)
+  await versMenu(a, 'Carte, prix et stocks')
+  const carteA = nbs(await txt(a))
+  T('B11a Awa (caissier, sans le droit « carte ») voit la carte : boissons et plats avec leurs prix', /La carte et les prix/.test(carteA) && /Béninoise/.test(carteA) && /Poisson/i.test(carteA) && /700/.test(carteA), carteA.replace(/\n+/g, ' | ').slice(0, 260))
+  T('B11b … mais ne peut rien modifier : pas de « Ajouter un produit », pas de gain, rien à toucher', !/Ajouter un produit/.test(carteA) && !/Tu gagnes|Vendu à perte|Prix d.achat/.test(carteA) && (await a.getByRole('button', { name: /Béninoise/ }).first().isDisabled().catch(() => false)))
+  await photo(a, 'carte-awa')
+  T('B12 Aucune erreur de script (promoteur, Awa, Kofi)', p.erreurs.length === 0 && a.erreurs.length === 0 && k.erreurs.length === 0, p.erreurs.concat(a.erreurs, k.erreurs).join(' | '))
 
   await b.close()
   const ko = res.filter((r) => !r.ok).length
