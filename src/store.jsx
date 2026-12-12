@@ -193,7 +193,7 @@ export function StoreProvider({ children }) {
   // La façade : c'est ici, et nulle part ailleurs, qu'un geste reçoit son identifiant unique et sa date.
   // Un écran qui veut pouvoir réessayer le même geste garde l'objet action et le renvoie tel quel (même opId : une seule opération).
   const dispatchRef = useRef(null)
-  const moi = useRef({ restreint: false, id: '' }) // qui je suis (mis à jour à chaque rendu, lu quand un geste part)
+  const moi = useRef({ restreint: false, id: '', nom: '' }) // qui je suis (mis à jour à chaque rendu, lu quand un geste part)
   const dispatch = useCallback((a) => {
     if (['PRISE', 'ENCAISSER_COMMANDE', 'REMISE', 'CLOTURER'].includes(a.type) && !a.auto) {
       try { navigator.vibrate?.(25) } catch { /* rien */ }
@@ -204,6 +204,8 @@ export function StoreProvider({ children }) {
       if (!moi.current.id) { dispatchRef.current({ type: 'TOAST', texte: 'Reconnecte-toi pour utiliser ta caisse.', ton: 'erreur' }); return false }
       geste = { ...geste, caisse: moi.current.id }
     }
+    // un caissier restreint qui encaisse en espèces un serveur de personne : l'argent entre dans SA caisse
+    if (moi.current.restreint && moi.current.id && (geste.type === 'ENCAISSER_COMMANDE' || geste.type === 'ENCAISSER_TABLE') && typeof geste.caisse !== 'string') geste = { ...geste, caisse: moi.current.id, caisseNom: moi.current.nom }
     let accepte = true // rendu à l'écran : false = le geste n'a pas été fait (il voit alors un message à la place)
     if (N && INTERDITS_NUAGE.has(geste.type)) {
       geste = { type: 'TOAST', texte: 'Ce bar est synchronisé : cette action n’existe pas ici.', ton: 'erreur' }; accepte = false
@@ -252,7 +254,7 @@ export function StoreProvider({ children }) {
   // Sans compte connu, on ne montre aucun serveur plutôt que tous. Les gestes, eux, partent toujours de l'état complet.
   const restreint = !!N && estRestreint(acces)
   const monId = session?.user?.id || ''
-  moi.current = { restreint, id: monId }
+  moi.current = { restreint, id: monId, nom: [acces?.libelle, prenomPropre(session?.user?.user_metadata?.prenom)].filter(Boolean).join(' · ') }
   const etatVu = useMemo(() => (restreint ? vueCaisse(etat, monId || '-') : etat), [etat, restreint, monId])
   const calc = useMemo(() => {
     void tick // les promos horaires se recalculent avec l'heure

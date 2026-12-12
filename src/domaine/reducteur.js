@@ -243,7 +243,7 @@ export function reducteurMetier(etat, a) {
       else ventes[c.serveurId][pay.momo ? 'momo' : 'espece'] += r.total
       const h = indiceCourbe(etat.courbe, a.heure)
       const courbe = surArdoise ? etat.courbe : etat.courbe.map((x, i) => (i === h ? { ...x, v: x.v + r.total } : x))
-      const journal = etat.journal.map((x) => (x.id === c.id ? { ...x, ...suite, lignes: r.lignes, total: r.total, statut: 'payee', paiement: pay.nom, momo: pay.momo, ardoise: cl?.clientId || null, heurePaiement: a.heure, lePaiement: a.le, h, ...auTiroir(a, surArdoise, pay, caissierDe(etat, c.serveurId)) } : x))
+      const journal = etat.journal.map((x) => (x.id === c.id ? { ...x, ...suite, lignes: r.lignes, total: r.total, statut: 'payee', paiement: pay.nom, momo: pay.momo, ardoise: cl?.clientId || null, heurePaiement: a.heure, lePaiement: a.le, h, ...auTiroir(a, surArdoise, pay, caissierDe(etat, c.serveurId) || caisseCle(a)) } : x))
       const ardoise = surArdoise ? [{ id: sid(a, 'a'), clientId: cl.clientId, type: 'dette', montant: r.total, note: c.table || `Prise n°${c.num ?? c.id} de ${c.serveur}`, heure: a.heure, le: a.le, ticketIds: [c.id], ceSoir: true }, ...etat.ardoise] : etat.ardoise
       const retourne = Object.entries(r.rendus).map(([pid, n]) => `${n} ${produit(etat, pid).nom}`).join(', ')
       const momo = pay.momo
@@ -271,7 +271,7 @@ export function reducteurMetier(etat, a) {
       const h = indiceCourbe(etat.courbe, a.heure)
       const courbe = surArdoise ? etat.courbe : etat.courbe.map((x, i) => (i === h ? { ...x, v: x.v + total } : x))
       const ids = new Set(ouvertes.map((c) => c.id))
-      const journal = etat.journal.map((x) => (ids.has(x.id) ? { ...x, statut: 'payee', paiement: pay.nom, momo: pay.momo, ardoise: cl?.clientId || null, heurePaiement: a.heure, lePaiement: a.le, h, ...auTiroir(a, surArdoise, pay, caissierDe(etat, x.serveurId)) } : x))
+      const journal = etat.journal.map((x) => (ids.has(x.id) ? { ...x, statut: 'payee', paiement: pay.nom, momo: pay.momo, ardoise: cl?.clientId || null, heurePaiement: a.heure, lePaiement: a.le, h, ...auTiroir(a, surArdoise, pay, caissierDe(etat, x.serveurId) || caisseCle(a)) } : x))
       const ardoise = surArdoise ? [{ id: sid(a, 'a'), clientId: cl.clientId, type: 'dette', montant: total, note: ouvertes[0].table || 'Table', heure: a.heure, le: a.le, ticketIds: ouvertes.map((c) => c.id), ceSoir: true }, ...etat.ardoise] : etat.ardoise
       const momo = pay.momo
         ? [{ id: sid(a, 'm'), operateur: pay.id, reference: (a.reference || '').trim().slice(0, 30), heure: a.heure, le: a.le, statut: 'attendu', libelle: ouvertes[0].table || 'Table', ticketParts: ouvertes.map((c) => ({ ticketId: c.id, serveurId: c.serveurId, montant: c.total })) }, ...etat.momo]

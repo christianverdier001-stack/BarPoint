@@ -916,6 +916,18 @@ const payer = (e, who, lignes, pay = 'especes', extra = {}) => { e = prise(e, wh
   const sansCaissier = serveursSansCaissier(run(bar(), { type: 'AJOUTER_SERVEUR', nom: 'Fatou', role: 'serveuse', caissier: AWA }))
   T('MC11', 'On repère les serveurs qui n’ont pas encore de caissier', 'Jean et Mariam (pas Fatou)', sansCaissier.map((x) => x.nom).join(' / '), sansCaissier.map((x) => x.nom).join('/') === 'Jean/Mariam')
 
+  // Serveurs de personne = à la disposition de tous les caissiers (un nouveau caissier ne ressaisit rien)
+  {
+    const KOF2 = 'compte-nouveau'
+    let q = aff(bar(), 'Jean', AWA, 'Caissier 1 · Awa') // Mariam n'est à personne
+    const vn = vueCaisse(q, KOF2), va2 = vueCaisse(q, AWA)
+    T('MC14', 'Un nouveau caissier voit les serveurs de personne ; ceux d’un autre caissier restent à cet autre', 'nouveau : Mariam ; Awa : Jean et Mariam', `${vn.serveurs.map((x) => x.nom).join('/')} ; ${va2.serveurs.map((x) => x.nom).sort().join('/')}`, vn.serveurs.map((x) => x.nom).join('/') === 'Mariam' && va2.serveurs.map((x) => x.nom).sort().join('/') === 'Jean/Mariam')
+    let p = prise(q, 'Mariam', { beninoise: 3 }) // 2 100
+    p = run(p, { type: 'ENCAISSER_COMMANDE', id: p.journal[0].id, paiementId: 'especes', tiroir: true, caisse: KOF2 })
+    const cn = calculer(vueCaisse(p, KOF2)), ca2 = calculer(vueCaisse(p, AWA)), cg2 = calculer(p)
+    T('MC15', 'Un caissier qui encaisse en espèces un serveur de personne : l’argent entre dans SA caisse, pas dans celle d’un autre ni du gérant', 'sa caisse 2100 ; Awa 0 ; gérant 0 ; total du bar 2100', `${cn.caisse.attendu} / ${ca2.caisse.attendu} / ${detailCaisse(p, '').attendu} / ${cg2.caisseTotale}`, cn.caisse.attendu === 2100 && ca2.caisse.attendu === 0 && detailCaisse(p, '').attendu === 0 && cg2.caisseTotale === 2100)
+  }
+
   const acces = (o) => ({ role: 'utilisateur', actif: true, droits: ['caisse', 'sa_caisse'], ...o })
   T('MC12', 'Seul un compte invité actif avec le droit « sa_caisse » est restreint', 'oui / non (promoteur) / non (sans le droit) / non (suspendu) / non (inconnu)', [estRestreint(acces()), estRestreint({ role: 'gerant', droits: [] }), estRestreint(acces({ droits: ['caisse'] })), estRestreint(acces({ actif: false })), estRestreint(null)].join(' / '), estRestreint(acces()) && !estRestreint({ role: 'gerant', droits: ['sa_caisse'] }) && !estRestreint(acces({ droits: ['caisse'] })) && !estRestreint(acces({ actif: false })) && !estRestreint(null))
   T('MC13', 'Le geste d’attribution demande le droit « équipe » et n’est pas un geste de serveur', 'droit equipe ; pas pour un serveur', `${DROIT_DU_GESTE.AFFECTER_CAISSIER} / ${peutServeur('AFFECTER_CAISSIER')}`, DROIT_DU_GESTE.AFFECTER_CAISSIER === 'equipe' && !peutServeur('AFFECTER_CAISSIER'))

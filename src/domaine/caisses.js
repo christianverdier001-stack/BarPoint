@@ -18,14 +18,17 @@ export const plusieursCaisses = (etat) => (etat.serveurs || []).some((s) => !!s.
 // Les serveurs d'un caissier
 export const serveursDe = (etat, caissier) => (etat.serveurs || []).filter((s) => s.caissier === caissier)
 
-// Les serveurs qui prennent des commandes mais n'ont pas (encore) de caissier, quand le bar a plusieurs caisses
+// Les serveurs qui prennent des commandes mais n'ont pas de caissier : tous les caissiers les voient et les utilisent
 export const serveursSansCaissier = (etat) => (etat.serveurs || []).filter((s) => (!s.role || s.role === 'serveur' || s.role === 'serveuse') && !s.caissier)
 
 // L'état du bar tel que le voit UN caissier : ses serveurs, leurs prises, leur argent. Rien des autres.
 // Ce qui reste commun à tout le bar (le stock, la carte, les clients à l'ardoise) reste entier, et le stock reste JUSTE :
 // ce que les autres serveurs ont sorti est retiré du « reçu », pour que « reste = reçu - sorti » ne change pas.
 export function vueCaisse(etat, caissier) {
-  const mes = new Set(serveursDe(etat, caissier).map((s) => s.id))
+  // ses serveurs, plus ceux qui ne sont attribués à personne : ils sont à la disposition de tous les caissiers
+  // (sans compte connu, '-' ou vide : aucun serveur, jamais tous)
+  const connu = !!caissier && caissier !== '-'
+  const mes = new Set([...serveursDe(etat, caissier), ...(connu ? serveursSansCaissier(etat) : [])].map((s) => s.id))
   const ventes = Object.fromEntries(Object.entries(etat.ventes || {}).filter(([id]) => mes.has(id)))
   const journal = (etat.journal || []).filter((j) => mes.has(j.serveurId))
   const idsPrises = new Set(journal.map((j) => j.id))

@@ -19,8 +19,8 @@ const nbDe = (t, re) => { const m = t.replace(/\s/g, '').match(re); return m ? N
     const ligne = (n) => p.getByRole('button', { name: new RegExp(`^${n},`) })
 
     // ---- l'accueil de la démo prévient d'une charge qui arrive ----
-    T(`${nom} : l'accueil prévient d'une charge à payer bientôt (Internet)`, /Internet.*à payer (avant le|aujourd)/i.test(await corps()))
-    await p.getByRole('button', { name: /Internet.*à payer/i }).first().click(); await p.waitForTimeout(400)
+    T(`${nom} : l'accueil prévient d'une charge à payer bientôt (Internet)`, /Internet.*à payer (avant le|aujourd)|\d+ charges du mois à payer[\s\S]*Internet/i.test(await corps())) // seule, ou groupée avec l'électricité quand les deux arrivent à échéance (selon le jour du mois)
+    await p.getByRole('button', { name: /Internet.*à payer|charges du mois à payer/i }).first().click(); await p.waitForTimeout(400)
     T(`${nom} : toucher l'alerte ouvre les charges du mois`, /Charges du mois/i.test(await corps()) && (await p.getByTestId('resume-charges').count()) === 1)
 
     // ---- la démo : 4 charges d'exemple ----
