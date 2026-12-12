@@ -76,7 +76,7 @@ export const DROITS = [
   { cle: 'personnel', nom: 'Personnel et salaires', secret: true },
   { cle: 'charges', nom: 'Charges du mois (loyer, électricité...)', secret: true },
   // Un droit « à l'envers » : il RESTREINT. Avec lui, le compte ne voit que les serveurs qui lui sont attribués (et leur argent), pas ceux des autres caissiers.
-  { cle: 'sa_caisse', nom: 'Ne voit que ses serveurs et sa propre caisse', secret: false },
+  { cle: 'sa_caisse', nom: 'Ne voit que ses propres prises et sa propre caisse', secret: false },
 ]
 export const CLES_DROITS = DROITS.map((d) => d.cle)
 // Les droits qui DONNENT un accès. « sa_caisse » n'en fait pas partie : il restreint, donc « tout sélectionner » ne le coche jamais.

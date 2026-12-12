@@ -71,7 +71,7 @@ export function texteNotif(type, objet = '', montant = 0) {
 
 // Le prénom du caissier d'une caisse (« Caissier 1 · Awa » -> « Awa »), pris sur ses serveurs.
 // Écrit ici et non importé de outils.js : ce fichier est aussi chargé par la fonction serveur /api/notifier, qui ne doit rien tirer d'autre que utils.js.
-const prenomCaissier = (etat, k) => String((etat.serveurs || []).find((s) => s.caissier === k && s.caissierNom)?.caissierNom || 'ce caissier').split(' · ').pop()
+const prenomCaissier = (etat, k) => String((etat.serveurs || []).find((s) => s.caissier === k && s.caissierNom)?.caissierNom || (etat.journal || []).find((j) => j.proprio === k && j.proprioNom)?.proprioNom || (etat.journal || []).find((j) => j.caisse === k && j.caisseNom)?.caisseNom || 'ce caissier').split(' · ').pop()
 
 const fait = (type, cle, objet, montant, extra = {}) => ({ type, cle, objet, montant, sensible: TYPES_NOTIF[type].sensible, ...texteNotif(type, objet, montant), ...extra })
 

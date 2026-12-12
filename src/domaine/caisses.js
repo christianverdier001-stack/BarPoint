@@ -1,4 +1,4 @@
-import { tiroirDe, caissesDe, caissierDe } from './outils.js'
+import { tiroirDe, caissesDe, proprioDe, prisePourCaisse } from './outils.js'
 // Plusieurs caissiers : chaque caissier a ses serveurs, et ne voit que leur argent.
 // Pur : pas de React, pas de réseau. Le journal et la base ne changent pas : c'est une VUE de l'état, calculée pour un compte.
 //
@@ -12,8 +12,8 @@ export const estRestreint = (acces) => !!acces && acces.role === 'utilisateur' &
 // « Caissier 1 · Awa » -> « Awa » (le prénom, pour les phrases courtes)
 export const prenomDeCaissier = (nom) => String(nom || '').split(' · ').pop()
 
-// Le bar est-il organisé en plusieurs caisses ? (au moins un serveur est attribué à un caissier)
-export const plusieursCaisses = (etat) => (etat.serveurs || []).some((s) => !!s.caissier)
+// Le bar est-il organisé en plusieurs caisses ? (un caissier a pris ou encaissé des commandes, ou a sa caisse, ou un serveur a encore un caissier attribué)
+export const plusieursCaisses = (etat) => (etat.serveurs || []).some((s) => !!s.caissier) || (etat.journal || []).some((j) => !!j.proprio) || Object.keys(etat.caissesC || {}).length > 0
 
 // Les serveurs d'un caissier
 export const serveursDe = (etat, caissier) => (etat.serveurs || []).filter((s) => s.caissier === caissier)
@@ -21,19 +21,42 @@ export const serveursDe = (etat, caissier) => (etat.serveurs || []).filter((s) =
 // Les serveurs qui prennent des commandes mais n'ont pas de caissier : tous les caissiers les voient et les utilisent
 export const serveursSansCaissier = (etat) => (etat.serveurs || []).filter((s) => (!s.role || s.role === 'serveur' || s.role === 'serveuse') && !s.caissier)
 
-// L'état du bar tel que le voit UN caissier : ses serveurs, leurs prises, leur argent. Rien des autres.
+// L'état du bar tel que le voit UN caissier : tous les serveurs (ils sont à tout le monde), mais seulement ses propres prises et son propre argent.
+// Les prises d'un autre caissier ne sont pas là. Les prises ouvertes de personne (prises sur le téléphone d'un serveur) y sont : n'importe quel caissier peut les encaisser.
+// Pour les serveurs qui ont travaillé avec plusieurs caissiers, leurs chiffres sont recalculés à partir de ses prises seulement.
 // Ce qui reste commun à tout le bar (le stock, la carte, les clients à l'ardoise) reste entier, et le stock reste JUSTE :
-// ce que les autres serveurs ont sorti est retiré du « reçu », pour que « reste = reçu - sorti » ne change pas.
+// ce que les autres ont sorti est retiré du « reçu », pour que « reste = reçu - sorti » ne change pas.
+export function ventesDe(etat, visible) {
+  const introuvables = new Set((etat.momo || []).filter((m) => m.statut === 'introuvable').flatMap((m) => (m.ticketParts || []).map((p) => p.ticketId)))
+  const out = {}
+  for (const s of etat.serveurs || []) {
+    const v = etat.ventes?.[s.id]
+    if (!v) continue
+    const tous = (etat.journal || []).filter((j) => j.serveurId === s.id)
+    if (tous.every(visible)) { out[s.id] = v; continue } // toutes ses prises sont à moi : ses chiffres, tels quels
+    const r = { espece: 0, momo: 0, remis: 0, remises: [], fin: v.fin || null, qte: {}, ardoise: 0 }
+    for (const j of tous.filter(visible)) {
+      if (j.statut !== 'annulee') for (const [pid, q] of Object.entries(j.lignes || {})) r.qte[pid] = (r.qte[pid] || 0) + q
+      if (j.statut === 'payee') {
+        if (j.ardoise) r.ardoise += j.total
+        else if (j.momo && !introuvables.has(j.id)) r.momo += j.total
+        else r.espece += j.total
+      }
+    }
+    out[s.id] = r
+  }
+  return out
+}
+
 export function vueCaisse(etat, caissier) {
-  // ses serveurs, plus ceux qui ne sont attribués à personne : ils sont à la disposition de tous les caissiers
-  // (sans compte connu, '-' ou vide : aucun serveur, jamais tous)
+  // (sans compte connu, '-' ou vide : aucune prise, jamais toutes)
   const connu = !!caissier && caissier !== '-'
-  const mes = new Set([...serveursDe(etat, caissier), ...(connu ? serveursSansCaissier(etat) : [])].map((s) => s.id))
-  const ventes = Object.fromEntries(Object.entries(etat.ventes || {}).filter(([id]) => mes.has(id)))
-  const journal = (etat.journal || []).filter((j) => mes.has(j.serveurId))
+  const visible = (j) => connu && prisePourCaisse(etat, j, caissier)
+  const journal = (etat.journal || []).filter(visible)
   const idsPrises = new Set(journal.map((j) => j.id))
+  const ventes = ventesDe(etat, visible)
   const momo = (etat.momo || [])
-    .map((m) => ({ ...m, ticketParts: (m.ticketParts || []).filter((p) => mes.has(p.serveurId)) }))
+    .map((m) => ({ ...m, ticketParts: (m.ticketParts || []).filter((p) => idsPrises.has(p.ticketId)) }))
     .filter((m) => m.ticketParts.length > 0)
   // le stock : on retire du « reçu » ce que les autres ont sorti, pour que le reste à vendre soit inchangé
   const sorti = (v, pid) => Object.values(v).reduce((s, x) => s + (x?.qte?.[pid] || 0), 0)
@@ -45,7 +68,7 @@ export function vueCaisse(etat, caissier) {
   }
   return {
     ...etat,
-    serveurs: (etat.serveurs || []).filter((s) => mes.has(s.id)),
+    serveurs: connu ? etat.serveurs || [] : [],
     ventes,
     journal,
     momo,
@@ -70,7 +93,7 @@ export function vueCaisse(etat, caissier) {
 export function caissesDuJour(d) {
   if (!d || !plusieursCaisses(d)) return []
   return caissesDe(d).map(({ cle, nom, d: t }) => {
-    const encaisse = (d.journal || []).filter((j) => j.statut === 'payee' && !j.ardoise && caissierDe(d, j.serveurId) === cle).reduce((s, j) => s + (j.total || 0), 0)
+    const encaisse = (d.journal || []).filter((j) => j.statut === 'payee' && !j.ardoise && proprioDe(d, j) === cle).reduce((s, j) => s + (j.total || 0), 0)
     const cl = t.cloture || null
     const compte = cl ? cl.compte : t.comptage ? t.comptage.compte : null
     return { cle, nom, encaisse, attendu: t.attendu, compte, ecart: cl ? cl.ecart : t.comptage ? t.comptage.ecart : null, cloturee: !!cl, heure: cl?.heure || t.comptage?.heure || '' }

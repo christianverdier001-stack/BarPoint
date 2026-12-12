@@ -204,8 +204,8 @@ export function StoreProvider({ children }) {
       if (!moi.current.id) { dispatchRef.current({ type: 'TOAST', texte: 'Reconnecte-toi pour utiliser ta caisse.', ton: 'erreur' }); return false }
       geste = { ...geste, caisse: moi.current.id }
     }
-    // un caissier restreint qui encaisse en espèces un serveur de personne : l'argent entre dans SA caisse
-    if (moi.current.restreint && moi.current.id && (geste.type === 'ENCAISSER_COMMANDE' || geste.type === 'ENCAISSER_TABLE') && typeof geste.caisse !== 'string') geste = { ...geste, caisse: moi.current.id, caisseNom: moi.current.nom }
+    // un caissier restreint : ses prises et ses encaissements sont à lui, et l'argent encaissé en espèces entre dans SA caisse
+    if (moi.current.restreint && moi.current.id && ['PRISE', 'ENCAISSER_COMMANDE', 'ENCAISSER_TABLE'].includes(geste.type) && typeof geste.caisse !== 'string') geste = { ...geste, caisse: moi.current.id, caisseNom: moi.current.nom }
     let accepte = true // rendu à l'écran : false = le geste n'a pas été fait (il voit alors un message à la place)
     if (N && INTERDITS_NUAGE.has(geste.type)) {
       geste = { type: 'TOAST', texte: 'Ce bar est synchronisé : cette action n’existe pas ici.', ton: 'erreur' }; accepte = false

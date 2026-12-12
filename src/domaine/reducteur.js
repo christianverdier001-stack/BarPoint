@@ -1,7 +1,7 @@
 // Les règles du bar : chaque geste (PRISE, ENCAISSER, CLÔTURER...) transforme l’état. Pur : pas de React, pas de réseau, pas de stockage.
 import { copie, etatDepart, etatVide } from './etat.js'
 import { verifierEtat } from './sauvegarde.js'
-import { PLAFOND, auTiroir, avecTiroir, caisseCle, caisseFermeePar, caissierDe, nomCaissier, tiroirDe, directDe, estFeminin, posteValide, ajouterTraces, annulerCaisseLiee, appliquerRetours, avecToast, clientPourArdoise, detailCaisse, duClient, ecartOuvert, entier, indiceCourbe, jourDe, maintenant, marque, marquerArdoise, marquerPersonnel, montantOk, motifOk, prixEffectif, produit, resteDe, resteFacture, serveurDe, sid, suiteRetour, totalPanier, vendable, vivante } from './outils.js'
+import { PLAFOND, auTiroir, proprioDe, prisePourCaisse, nomPose, prendreCaisse, avecTiroir, caisseCle, caisseFermeePar, caissierDe, nomCaissier, tiroirDe, directDe, estFeminin, posteValide, ajouterTraces, annulerCaisseLiee, appliquerRetours, avecToast, clientPourArdoise, detailCaisse, duClient, ecartOuvert, entier, indiceCourbe, jourDe, maintenant, marque, marquerArdoise, marquerPersonnel, montantOk, motifOk, prixEffectif, produit, resteDe, resteFacture, serveurDe, sid, suiteRetour, totalPanier, vendable, vivante } from './outils.js'
 import { calculer } from './calcul.js'
 import { GELEES, toucheLeTiroir } from './droits.js'
 import { cleTable, fcfa, isoJour, libelleJour } from '../utils'
@@ -217,7 +217,7 @@ export function reducteurMetier(etat, a) {
         serveurId: null, // chaque prise demande son serveur
         table: '',
         mouvements: [{ id: sid(a, 'm'), type: 'sortie', ticketId: id, serveurId: serveur.id, lignes: { ...panier }, heure: a.heure, le: a.le }, ...etat.mouvements],
-        journal: [{ id, num: etat.journal.length + 1, le: a.le, table: (tableSaisie || '').trim(), serveurId: serveur.id, serveur: serveur.nom, lignes: { ...panier }, px, promo, total, paiement: null, momo: false, heure: a.heure, h: null, statut: 'ouverte' }, ...etat.journal],
+        journal: [{ id, num: etat.journal.length + 1, le: a.le, table: (tableSaisie || '').trim(), serveurId: serveur.id, serveur: serveur.nom, lignes: { ...panier }, px, promo, total, paiement: null, momo: false, heure: a.heure, h: null, statut: 'ouverte', ...(caisseCle(a) ? { proprio: caisseCle(a), ...(nomPose(a) ? { proprioNom: nomPose(a) } : {}) } : {}) }, ...etat.journal],
       }, `Prise de ${serveur.nom}${(tableSaisie || '').trim() ? ` (${tableSaisie.trim()})` : ''} notée : ${fcfa(total)} à encaisser.`, 'ok')
     }
 
@@ -243,7 +243,7 @@ export function reducteurMetier(etat, a) {
       else ventes[c.serveurId][pay.momo ? 'momo' : 'espece'] += r.total
       const h = indiceCourbe(etat.courbe, a.heure)
       const courbe = surArdoise ? etat.courbe : etat.courbe.map((x, i) => (i === h ? { ...x, v: x.v + r.total } : x))
-      const journal = etat.journal.map((x) => (x.id === c.id ? { ...x, ...suite, lignes: r.lignes, total: r.total, statut: 'payee', paiement: pay.nom, momo: pay.momo, ardoise: cl?.clientId || null, heurePaiement: a.heure, lePaiement: a.le, h, ...auTiroir(a, surArdoise, pay, caissierDe(etat, c.serveurId) || caisseCle(a)) } : x))
+      const journal = etat.journal.map((x) => (x.id === c.id ? { ...x, ...suite, lignes: r.lignes, total: r.total, statut: 'payee', paiement: pay.nom, momo: pay.momo, ardoise: cl?.clientId || null, heurePaiement: a.heure, lePaiement: a.le, h, ...auTiroir(a, surArdoise, pay, caisseCle(a) || caissierDe(etat, c.serveurId)), ...prendreCaisse(a, x) } : x))
       const ardoise = surArdoise ? [{ id: sid(a, 'a'), clientId: cl.clientId, type: 'dette', montant: r.total, note: c.table || `Prise n°${c.num ?? c.id} de ${c.serveur}`, heure: a.heure, le: a.le, ticketIds: [c.id], ceSoir: true }, ...etat.ardoise] : etat.ardoise
       const retourne = Object.entries(r.rendus).map(([pid, n]) => `${n} ${produit(etat, pid).nom}`).join(', ')
       const momo = pay.momo
@@ -254,7 +254,7 @@ export function reducteurMetier(etat, a) {
 
     // Le client de la table paie tout d'un coup : toutes les prises ouvertes de la table sont encaissées
     case 'ENCAISSER_TABLE': {
-      const ouvertes = etat.journal.filter((c) => c.statut === 'ouverte' && (cleTable(c.table) || '_sans') === a.cle)
+      const ouvertes = etat.journal.filter((c) => c.statut === 'ouverte' && (cleTable(c.table) || '_sans') === a.cle && prisePourCaisse(etat, c, caisseCle(a)))
       if (ouvertes.length === 0) return etat
       const surArdoise = a.paiementId === 'ardoise'
       const totalTable = ouvertes.reduce((t, c) => t + c.total, 0)
@@ -271,7 +271,7 @@ export function reducteurMetier(etat, a) {
       const h = indiceCourbe(etat.courbe, a.heure)
       const courbe = surArdoise ? etat.courbe : etat.courbe.map((x, i) => (i === h ? { ...x, v: x.v + total } : x))
       const ids = new Set(ouvertes.map((c) => c.id))
-      const journal = etat.journal.map((x) => (ids.has(x.id) ? { ...x, statut: 'payee', paiement: pay.nom, momo: pay.momo, ardoise: cl?.clientId || null, heurePaiement: a.heure, lePaiement: a.le, h, ...auTiroir(a, surArdoise, pay, caissierDe(etat, x.serveurId) || caisseCle(a)) } : x))
+      const journal = etat.journal.map((x) => (ids.has(x.id) ? { ...x, statut: 'payee', paiement: pay.nom, momo: pay.momo, ardoise: cl?.clientId || null, heurePaiement: a.heure, lePaiement: a.le, h, ...auTiroir(a, surArdoise, pay, caisseCle(a) || caissierDe(etat, x.serveurId)), ...prendreCaisse(a, x) } : x))
       const ardoise = surArdoise ? [{ id: sid(a, 'a'), clientId: cl.clientId, type: 'dette', montant: total, note: ouvertes[0].table || 'Table', heure: a.heure, le: a.le, ticketIds: ouvertes.map((c) => c.id), ceSoir: true }, ...etat.ardoise] : etat.ardoise
       const momo = pay.momo
         ? [{ id: sid(a, 'm'), operateur: pay.id, reference: (a.reference || '').trim().slice(0, 30), heure: a.heure, le: a.le, statut: 'attendu', libelle: ouvertes[0].table || 'Table', ticketParts: ouvertes.map((c) => ({ ticketId: c.id, serveurId: c.serveurId, montant: c.total })) }, ...etat.momo]

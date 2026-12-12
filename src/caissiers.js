@@ -3,7 +3,7 @@ import { useStore, useDroits } from './store.jsx'
 import { client } from './donnees/clientSupabase.js'
 
 // Plusieurs caissiers : la liste des caissiers du bar, pour le promoteur.
-// Un caissier = un compte actif qui a le droit « Ne voit que ses serveurs » (sa_caisse). Sans réseau ou hors promoteur : liste vide.
+// Un caissier = un compte actif qui a le droit « Ne voit que ses propres prises » (sa_caisse). Sans réseau ou hors promoteur : liste vide.
 // Chaque caissier : { id (son compte), etiquette (« Caissier 1 · Awa »), nom }
 export const etiquetteCaissier = (c) => (c.nom ? `${c.libelle} · ${c.nom}` : c.libelle)
 

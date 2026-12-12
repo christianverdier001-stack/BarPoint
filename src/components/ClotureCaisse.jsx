@@ -29,7 +29,7 @@ export function BandeauCloture({ cloture, promoteur = false }) {
       <div className="text-lg text-white/80">Compté : {fcfa(cloture.compte)}</div>
       <div className={`text-lg font-semibold ${tonEcart(cloture)}`}>{texteEcart(cloture)}</div>
       <p className="mt-1 text-base text-white/60">
-        {promoteur ? 'Plus rien ne peut être encaissé sur ses serveurs tant que tu ne la rouvres pas.' : 'Plus rien ne peut être encaissé sur tes serveurs. Pour la rouvrir, demande au promoteur.'}
+        {promoteur ? 'Cette caisse ne peut plus rien encaisser tant que tu ne la rouvres pas.' : 'Ta caisse ne peut plus rien encaisser. Pour la rouvrir, demande au promoteur.'}
       </p>
     </div>
   )

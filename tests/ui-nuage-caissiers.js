@@ -91,34 +91,25 @@ const attendre = async (f, ms = 20000, pas = 250) => { const t0 = Date.now(); fo
   await p.getByText('Paramètres', { exact: true }).first().click(); await p.waitForTimeout(300)
   await p.getByText('Comptes utilisateurs').first().click(); await p.waitForTimeout(1200)
   await p.getByTestId('comptes-liste').getByText('Awa').first().click(); await p.waitForTimeout(500)
-  await p.getByLabel('Ne voit que ses serveurs et sa propre caisse').check(); await clic(p, 'Enregistrer'); await p.waitForTimeout(1500)
+  await p.getByLabel('Ne voit que ses propres prises et sa propre caisse').check(); await clic(p, 'Enregistrer'); await p.waitForTimeout(1500)
   const droitsA = (await verifP.rpc('liste_comptes', { p_etablissement: barId })).data?.find((c) => c.nom === 'Awa')?.droits || []
   T('M7 Le promoteur donne « sa caisse » à Awa depuis sa fiche (le tiroir vient avec)', droitsA.includes('sa_caisse') && droitsA.includes('tiroir'), String(droitsA))
 
-  // ---------- Le promoteur attribue ses serveurs dans Équipe ----------
+  // ---------- Les serveurs sont à tous les caissiers : plus de choix de caissier à l'ajout ----------
   await p.reload(); await p.waitForTimeout(1800)
   await onglet(p, 'Équipe')
-  const selF = p.locator('select[aria-label="Caissier de Fatou"]'), selM = p.locator('select[aria-label="Caissier de Moussa"]')
-  const choixF = await attendre(async () => (await selF.locator('option').allInnerTexts()).join('|'))
-  T('M8 Chaque serveur a son choix de caissier : « À attribuer » puis Caissier 1 · Awa, Caissier 2 · Kofi', /À attribuer/.test(choixF) && /Caissier 1 · Awa/.test(choixF) && /Caissier 2 · Kofi/.test(choixF), choixF)
-  await photo(p, 'equipe-avant')
-  await selF.selectOption({ label: 'Caissier 1 · Awa' }); await p.waitForTimeout(500)
-  await selM.selectOption({ label: 'Caissier 2 · Kofi' }); await p.waitForTimeout(800)
-  await photo(p, 'equipe-apres')
-  const attrib = await attendre(async () => ((await verifP.from('operation').select('charge').eq('etablissement_id', barId).eq('type', 'AFFECTER_CAISSIER')).data || []).length === 2)
-  T('M9 Les deux attributions sont dans la base', !!attrib)
-  // un nouveau serveur : le choix du caissier est demandé
   await clic(p, '+ Ajouter un serveur'); await p.locator('#nom-serveur').fill('Zita')
   await photo(p, 'ajout-serveur')
-  T('M10a Attribuer à un caissier est facultatif : une case, décochée, et pas de liste tant qu\'elle n\'est pas cochée', (await p.getByRole('switch', { name: 'Attribuer à un caissier' }).count()) === 1 && !(await p.getByRole('switch', { name: 'Attribuer à un caissier' }).isChecked()) && (await p.locator('#caissier-serveur').count()) === 0)
-  await p.getByRole('switch', { name: 'Attribuer à un caissier' }).check(); await p.waitForTimeout(200)
-  T('M10b Cochée : la liste des caissiers se déploie', (await p.locator('#caissier-serveur').count()) === 1)
-  await clic(p, 'Ajouter', { exact: true }); await p.waitForTimeout(300)
-  T('M10 Case cochée mais aucun caissier choisi : le nouveau serveur n\'est pas ajouté', /Choisis son caissier/.test(await txt(p)) && !(await p.locator('select[aria-label="Caissier de Zita"]').count()))
-  await p.getByRole('switch', { name: 'Attribuer à un caissier' }).check(); await p.locator('#caissier-serveur').selectOption({ label: 'Caissier 1 · Awa' }); await clic(p, 'Ajouter', { exact: true }); await p.waitForTimeout(700)
-  T('M11 Avec Caissier 1 choisi, Zita est ajoutée à sa caisse', await p.locator('select[aria-label="Caissier de Zita"]').inputValue().then((v) => v.length > 10).catch(() => false))
+  T('M10a Ajouter un serveur ne demande plus de caissier : les serveurs sont à tous les caissiers', (await p.getByRole('switch', { name: 'Attribuer à un caissier' }).count()) === 0 && (await p.locator('#caissier-serveur').count()) === 0)
+  await clic(p, 'Ajouter', { exact: true }); await p.waitForTimeout(700)
   await clic(p, '+ Ajouter un serveur'); await p.locator('#nom-serveur').fill('Libre'); await clic(p, 'Ajouter', { exact: true }); await p.waitForTimeout(700)
-  T('M11b Sans cocher la case, un serveur s\'ajoute sans caissier (il remet son argent au gérant)', await p.locator('select[aria-label="Caissier de Libre"]').inputValue().then((v) => v === '').catch(() => false))
+  T('M11 Zita et Libre sont ajoutés sans caissier, et Équipe n\'a pas de choix de caissier sous eux', /Zita/.test(await txt(p)) && /Libre/.test(await txt(p)) && (await p.locator('select[aria-label="Caissier de Zita"]').count()) === 0 && (await p.locator('select[aria-label="Caissier de Libre"]').count()) === 0)
+  // d'anciennes attributions (Fatou à Awa, Moussa à Kofi) : elles continuent de compter pour les prises déjà faites avant ce changement
+  const idAttr = (await cA.auth.getUser()).data.user.id, idAttrK = (await cK.auth.getUser()).data.user.id
+  const opAttr = async (type, charge) => { const r = await verifP.from('operation').insert({ id: crypto.randomUUID(), etablissement_id: barId, type, charge: { heure: '21:00', ...charge }, saisi_le: new Date().toISOString() }); if (r.error) throw new Error(type + ' : ' + r.error.message) }
+  await opAttr('AFFECTER_CAISSIER', { id: ids.fatou, caissier: idAttr, caissierNom: 'Caissier 1 · Awa' })
+  await opAttr('AFFECTER_CAISSIER', { id: ids.moussa, caissier: idAttrK, caissierNom: 'Caissier 2 · Kofi' })
+  T('M9 Les deux anciennes attributions sont dans la base', !!(await attendre(async () => ((await verifP.from('operation').select('charge').eq('etablissement_id', barId).eq('type', 'AFFECTER_CAISSIER')).data || []).length === 2)))
 
   // ---------- De l'argent côté serveurs : 5 casiers en stock, Fatou 3 bières payées en espèces (Awa), Moussa 2 bières en MoMo (Kofi) + 1 prise ouverte ----------
   const op = async (type, charge) => { const r = await verifP.from('operation').insert({ id: crypto.randomUUID(), etablissement_id: barId, type, charge: { heure: '21:00', ...charge }, saisi_le: new Date().toISOString() }); if (r.error) throw new Error(type + ' : ' + r.error.message) }
@@ -158,17 +149,17 @@ const attendre = async (f, ms = 20000, pas = 250) => { const t0 = Date.now(); fo
   await photo(a, 'accueil-awa')
   await onglet(a, 'Équipe')
   const eqA = await txt(a)
-  T('M15 Équipe d\'Awa : Fatou et Zita, pas Moussa', /Fatou/.test(eqA) && /Zita/.test(eqA) && !/Moussa/.test(eqA), eqA.replace(/\n+/g, ' | ').slice(0, 220))
-  T('M15b Libre (serveur attribué à personne) est à la disposition d\'Awa : un caissier ne ressaisit pas les serveurs du bar', /Libre/.test(eqA), eqA.replace(/\n+/g, ' | ').slice(0, 220))
+  T('M15 Équipe d\'Awa : tous les serveurs du bar (Fatou, Zita, Moussa)', /Fatou/.test(eqA) && /Zita/.test(eqA) && /Moussa/.test(eqA), eqA.replace(/\n+/g, ' | ').slice(0, 220))
+  T('M15b Libre est à la disposition d\'Awa : un caissier ne ressaisit pas les serveurs du bar', /Libre/.test(eqA), eqA.replace(/\n+/g, ' | ').slice(0, 220))
   T('M16 Awa n\'a pas le choix de caissier (réservé au promoteur)', (await a.locator('select[id^="caissier-"]').count()) === 0)
   await photo(a, 'equipe-awa')
   await onglet(a, 'Caisse')
   const caiA = await txt(a)
   T('M17b Dans la caisse d\'Awa, pour une prise : Libre est proposé, comme Fatou et Zita', /Libre/.test(caiA) && /Fatou/.test(caiA), caiA.replace(/\n+/g, ' | ').slice(0, 200))
-  T('M17 Caisse d\'Awa : aucune trace de Moussa ni de Kofi', !/Moussa|Kofi/.test(caiA), caiA.replace(/\n+/g, ' | ').slice(0, 200))
+  T('M17 Caisse d\'Awa : tous les serveurs sont proposés, mais aucune trace de Kofi ni de l\'argent des autres', /Moussa/.test(caiA) && !/Kofi|1[\s  ]?400/.test(caiA), caiA.replace(/\n+/g, ' | ').slice(0, 200))
   await onglet(a, 'Le Point')
   const ptA = await txt(a)
-  T('M18 Le Point d\'Awa : Fatou oui, Moussa non', /Fatou/.test(ptA) && !/Moussa|Kofi/.test(ptA), ptA.replace(/\n+/g, ' | ').slice(0, 260))
+  T('M18 Le Point d\'Awa : l\'argent de Fatou oui, rien de Kofi ni du MoMo de Moussa', /Fatou/.test(ptA) && !/Kofi|1[\s  ]?400/.test(ptA), ptA.replace(/\n+/g, ' | ').slice(0, 260))
   T('M18b Awa n\'a pas le bouton « Clôturer la journée » (c\'est le promoteur qui clôture)', !/CLÔTURER LA JOURNÉE|NOUVELLE JOURNÉE|Changer d’équipe/.test(ptA) && (await a.getByTestId('point-promoteur').count()) === 1)
   await photo(a, 'point-awa')
   // le stock est celui du bar entier : 60 bouteilles reçues, 6 sorties -> 54 (pas 57 !)
@@ -184,7 +175,7 @@ const attendre = async (f, ms = 20000, pas = 250) => { const t0 = Date.now(); fo
   await photo(k, 'accueil-kofi')
   await onglet(k, 'Équipe')
   const eqK = await txt(k)
-  T('M21 Équipe de Kofi : Moussa et Libre (de personne), pas Fatou ni Zita', /Moussa/.test(eqK) && /Libre/.test(eqK) && !/Fatou|Zita/.test(eqK), eqK.replace(/\n+/g, ' | ').slice(0, 220))
+  T('M21 Équipe de Kofi : tous les serveurs aussi', /Moussa/.test(eqK) && /Libre/.test(eqK) && /Fatou/.test(eqK), eqK.replace(/\n+/g, ' | ').slice(0, 220))
   await photo(k, 'equipe-kofi')
   T('M22 Aucune erreur de script côté Kofi', k.erreurs.length === 0, k.erreurs.join(' | '))
 

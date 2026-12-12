@@ -172,7 +172,7 @@ export function servicesDe(etat) {
 // Espèces encaissées directement par le gérant ou le caissier : l'argent va tout de suite dans le tiroir, le serveur ne doit rien remettre.
 // Le geste porte la marque « tiroir » ; les gestes d'avant (sans marque) gardent l'ancien fonctionnement : le serveur remet après (« A payé »).
 // Plusieurs caissiers : le ticket porte aussi la caisse (le compte du caissier du serveur) où l'argent est entré.
-export const auTiroir = (a, surArdoise, pay, caissier = '') => (a.tiroir === true && !surArdoise && !pay.momo ? (caissier ? { tiroir: true, caisse: caissier, ...(typeof a.caisseNom === 'string' && a.caisseNom.trim() && a.caisse === caissier ? { caisseNom: a.caisseNom.trim().slice(0, 60) } : {}) } : { tiroir: true }) : {})
+export const auTiroir = (a, surArdoise, pay, caissier = '') => (a.tiroir === true && !surArdoise && !pay.momo ? (caissier ? { tiroir: true, caisse: caissier, ...(nomPose(a) && a.caisse === caissier ? { caisseNom: nomPose(a) } : {}) } : { tiroir: true }) : {})
 export const directDe = (etat, serveurId) =>
   etat.journal.filter((j) => j.serveurId === serveurId && j.statut === 'payee' && j.tiroir && !j.momo && !j.ardoise).reduce((t, j) => t + j.total, 0)
 
@@ -181,20 +181,33 @@ export const directDe = (etat, serveurId) =>
 // une caisse par caissier (clé = son compte) : etat.caissesC[compte] = { fond, mouvements, comptage, cloture }.
 // L'argent va dans la caisse du caissier du serveur ; un serveur sans caissier va dans la caisse principale.
 export const caissierDe = (etat, serveurId) => serveurDe(etat, serveurId)?.caissier || ''
+// À qui est cette prise ? Au caissier qui l'a prise (ou, à défaut, qui l'a encaissée) ; pour les anciennes prises, au caissier du serveur.
+// '' = à personne (un serveur l'a prise sur son téléphone, ou le promoteur) : tant qu'elle est ouverte, tous les caissiers peuvent l'encaisser.
+export const proprioDe = (etat, j) => j.proprio || caissierDe(etat, j.serveurId) || ''
+export const prisePourCaisse = (etat, j, k) => !k || proprioDe(etat, j) === k || (proprioDe(etat, j) === '' && j.statut === 'ouverte')
+// le nom (court) d'un caissier posé sur ses prises ou ses encaissements
+// un caissier qui encaisse une prise de personne la prend pour lui
+export const prendreCaisse = (a, j) => (caisseCle(a) && !j.proprio ? { proprio: caisseCle(a), ...(nomPose(a) ? { proprioNom: nomPose(a) } : {}) } : {})
+export const nomPose = (a) => (typeof a.caisseNom === 'string' ? a.caisseNom.trim().slice(0, 60) : '')
 export const TIROIR_VIDE = { fond: 0, mouvements: [], comptage: null, cloture: null }
 export const tiroirDe = (etat, k) => (k ? etat.caissesC?.[k] || TIROIR_VIDE : etat.caisse)
 export const avecTiroir = (etat, k, t) => (k ? { ...etat, caissesC: { ...(etat.caissesC || {}), [k]: t } } : { ...etat, caisse: t })
 export const caisseCle = (a) => (typeof a.caisse === 'string' ? a.caisse.slice(0, 64) : '')
 // le nom d'un caissier (gardé sur ses serveurs, sinon son compte)
 // (un caissier dont la caisse ne reçoit que l'argent de serveurs de personne : son nom est gardé sur ses encaissements)
-export const nomCaissier = (etat, k) => etat.serveurs.find((s) => s.caissier === k && s.caissierNom)?.caissierNom || (etat.journal || []).find((j) => j.caisse === k && j.caisseNom)?.caisseNom || 'ce caissier'
+export const nomCaissier = (etat, k) => {
+  const sv = etat.serveurs.find((x) => x.caissier === k && x.caissierNom)
+  if (sv) return sv.caissierNom
+  const t = (etat.journal || []).find((x) => (x.proprio === k && x.proprioNom) || (x.caisse === k && x.caisseNom))
+  return (t && (t.proprio === k && t.proprioNom ? t.proprioNom : t.caisseNom)) || 'ce caissier'
+}
 // Ce geste touche-t-il la caisse d'un caissier qui l'a clôturée ? Alors il est refusé (la caisse est figée). Rend le compte du caissier, sinon ''.
 const SELON_TICKET = new Set(['ENCAISSER_COMMANDE', 'ANNULER_VENTE', 'RETOUR_COMMANDE'])
 export function caisseFermeePar(etat, a) {
   const fermee = (k) => !!k && !!etat.caissesC?.[k]?.cloture
-  if (a.type === 'PRISE') { const k = caissierDe(etat, a.serveurId ?? etat.serveurId); return fermee(k) ? k : '' }
-  if (SELON_TICKET.has(a.type)) { const t = etat.journal.find((j) => j.id === a.id); const k = (t ? caissierDe(etat, t.serveurId) : '') || (a.type === 'ENCAISSER_COMMANDE' ? caisseCle(a) : ''); return fermee(k) ? k : '' }
-  if (a.type === 'ENCAISSER_TABLE') { for (const j of etat.journal) if (j.statut === 'ouverte' && (cleTable(j.table) || '_sans') === a.cle) { const k = caissierDe(etat, j.serveurId); if (fermee(k)) return k } return '' }
+  if (a.type === 'PRISE') { const k = caisseCle(a) || caissierDe(etat, a.serveurId ?? etat.serveurId); return fermee(k) ? k : '' }
+  if (SELON_TICKET.has(a.type)) { const t = etat.journal.find((j) => j.id === a.id); const k = (a.type === 'ENCAISSER_COMMANDE' ? caisseCle(a) : '') || (t ? proprioDe(etat, t) : ''); return fermee(k) ? k : '' }
+  if (a.type === 'ENCAISSER_TABLE') { for (const j of etat.journal) if (j.statut === 'ouverte' && (cleTable(j.table) || '_sans') === a.cle && prisePourCaisse(etat, j, caisseCle(a))) { const k = caisseCle(a) || proprioDe(etat, j); if (fermee(k)) return k } return '' }
   if (a.type === 'REMISE' || a.type === 'ANNULER_REMISE') { const k = caissierDe(etat, a.id); return fermee(k) ? k : '' }
   if (['CAISSE_FOND', 'CAISSE_MOUVEMENT', 'CAISSE_ANNULER', 'CAISSE_COMPTER'].includes(a.type)) { const k = caisseCle(a); return fermee(k) ? k : '' }
   return ''
@@ -217,8 +230,8 @@ export function detailCaisse(etat, k = etat.caisseId || '') {
 }
 // Toutes les caisses du bar, la principale d'abord : [{ cle, nom, d }]. Sans caissier, il n'y a que la principale.
 export function caissesDe(etat) {
-  const cles = [...new Set([...etat.serveurs.map((s) => s.caissier).filter(Boolean), ...Object.keys(etat.caissesC || {}), ...(etat.journal || []).map((j) => j.caisse).filter(Boolean)])]
-  return [{ cle: '', nom: 'Gérant', d: detailCaisse(etat, '') }, ...cles.map((k) => ({ cle: k, nom: nomCaissier(etat, k), d: detailCaisse(etat, k) }))]
+  const cles = [...new Set([...etat.serveurs.map((s) => s.caissier).filter(Boolean), ...Object.keys(etat.caissesC || {}), ...(etat.journal || []).flatMap((j) => [j.caisse, j.proprio]).filter(Boolean)])]
+  return [{ cle: '', nom: 'Gérant', d: detailCaisse(etat, '') }, ...cles.map((k) => ({ cle: k, nom: nomCaissier(etat, k), d: detailCaisse(etat, k) })).sort((x, y) => x.nom.localeCompare(y.nom, 'fr', { numeric: true }))]
 }
 
 // ---- L'ardoise : ce qu'un client doit ----

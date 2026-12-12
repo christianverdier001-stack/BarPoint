@@ -9,13 +9,13 @@ const T = (id, titre, attendu, observe, ok) => { res.push({ id, titre, attendu, 
 const run = (e, ...acts) => acts.reduce((s, a) => { N++; return R(s, { ...H, opId: `op${N}`, le: LE0 + N * 1000, ...a }) }, e)
 const bar = () => { let e = etatVide('Test'); e = run(e, { type: 'AJOUTER_SERVEUR', nom: 'Jean', role: 'serveur' }, { type: 'AJOUTER_SERVEUR', nom: 'Mariam', role: 'serveuse' }); return e }
 const sid = (e, n) => e.serveurs.find((s) => s.nom === n).id
-const prise = (e, who, lignes, table = '') => {
+const prise = (e, who, lignes, table = '', extra = {}) => {
   e = run(e, { type: 'CHOISIR_SERVEUR', id: sid(e, who) })
   // règle « pas de stock, pas de vente » : le bar de test reçoit juste ce qui manque, comme un gérant qui a rentré sa livraison
   for (const [id, q] of Object.entries(lignes)) { const p = e.produits.find((x) => x.id === id); const manque = p?.stockId ? q - resteDe(e, id) : 0; if (manque > 0) e = run(e, { type: 'AJOUTER_CASIERS', id, casiers: Math.ceil(manque / (p.taille || 1)) }) }
   for (const [id, q] of Object.entries(lignes)) e = run(e, { type: 'SET_QTE', id, qte: q })
   if (table) e = run(e, { type: 'SET_TABLE', table })
-  return run(e, { type: 'PRISE' })
+  return run(e, { type: 'PRISE', ...extra })
 }
 const ids = (e) => e.journal.map((j) => j.id)
 const sumPayee = (e, who) => e.journal.filter((j) => j.serveurId === sid(e, who) && j.statut === 'payee').reduce((t, j) => t + j.total, 0)
@@ -897,35 +897,70 @@ const payer = (e, who, lignes, pay = 'especes', extra = {}) => { e = prise(e, wh
   const inconnu = R(e, { ...H, type: 'AFFECTER_CAISSIER', opId: 'inconnu1', le: LE0, id: 'nexiste-pas', caissier: AWA })
   T('MC2', 'Attribuer, changer, retirer un caissier ; un serveur inconnu est refusé sans rien changer', 'Jean retiré : plus de caissier ; inconnu : serveurs inchangés + message', `${JSON.stringify(detache.serveurs.find((x) => x.nom === 'Jean'))} / ${inconnu.toast?.ton}`, !('caissier' in detache.serveurs.find((x) => x.nom === 'Jean')) && !('caissierNom' in detache.serveurs.find((x) => x.nom === 'Jean')) && inconnu.serveurs === e.serveurs && inconnu.toast?.ton === 'erreur' && plusieursCaisses(e) && !plusieursCaisses(bar()))
 
-  T('MC3', 'Awa ne voit que Jean : ses serveurs, ses prises, ses ventes', 'serveurs [Jean], prises 1, ventes {Jean}', `${va.serveurs.map((x) => x.nom)} / ${va.journal.length} / ${Object.keys(va.ventes).length}`, va.serveurs.length === 1 && va.serveurs[0].nom === 'Jean' && va.journal.length === 1 && Object.keys(va.ventes).length === 1 && Object.keys(va.ventes)[0] === sid(e, 'Jean'))
+  T('MC3', 'Awa voit tous les serveurs, mais seulement les prises et les ventes de Jean (les siennes)', 'serveurs [Jean, Mariam], prises 1, ventes de Mariam à 0', `${va.serveurs.map((x) => x.nom)} / ${va.journal.length} / ${JSON.stringify(va.ventes[sid(e, 'Mariam')])}`, va.serveurs.length === 2 && va.journal.length === 1 && va.journal[0].serveur === 'Jean' && va.ventes[sid(e, 'Mariam')].espece === 0 && va.ventes[sid(e, 'Mariam')].momo === 0 && Object.keys(va.ventes[sid(e, 'Mariam')].qte).length === 0)
   T('MC4', 'Les chiffres d’Awa sont ceux de Jean seul, ceux de Kofi ceux de Mariam seule', 'Awa : vendu 2100 espèces 2100 momo 0 ; Kofi : vendu 1400 momo 1400 à encaisser 700', `Awa ${ca.totalVendu}/${calculer(va).lignesVente[0].espece}/${ca.momoRecu} ; Kofi ${ck.totalVendu}/${ck.momoRecu}/${ck.totalAEncaisser}`, ca.totalVendu === 2100 && ca.lignesVente[0].espece === 2100 && ca.momoRecu === 0 && ck.totalVendu === 1400 && ck.momoRecu === 1400 && ck.totalAEncaisser === 700)
   T('MC5', 'Les caisses se partagent le bar sans trou ni doublon : la somme des caissiers = le total du bar', 'vendu 2100 + 1400 = 3500 ; à encaisser 0 + 700', `${ca.totalVendu + ck.totalVendu} = ${cg.totalVendu} ; ${ca.totalAEncaisser + ck.totalAEncaisser} = ${cg.totalAEncaisser}`, ca.totalVendu + ck.totalVendu === cg.totalVendu && ca.totalAEncaisser + ck.totalAEncaisser === cg.totalAEncaisser && ca.momoRecu + ck.momoRecu === cg.momoRecu)
   T('MC6', 'Le stock reste juste pour chaque caissier : même reste, même quantité vendable que dans le bar', `reste ${resteDe(e, 'beninoise')} / vendable ${vendable(e, e.produits.find((x) => x.id === 'beninoise'))}`, `${resteDe(va, 'beninoise')} ${resteDe(vk, 'beninoise')} / ${vendable(va, va.produits.find((x) => x.id === 'beninoise'))}`, resteDe(va, 'beninoise') === resteDe(e, 'beninoise') && resteDe(vk, 'beninoise') === resteDe(e, 'beninoise') && vendable(va, va.produits.find((x) => x.id === 'beninoise')) === vendable(e, e.produits.find((x) => x.id === 'beninoise')))
   const stockAwa = calculer(va).stocks.find((x) => x.id === 'beninoise'), stockBar = cg.stocks.find((x) => x.id === 'beninoise')
   T('MC7', 'L’alerte de stock bas d’un caissier est la même que celle du bar', `reste ${stockBar.reste} niveau ${stockBar.niveau}`, `reste ${stockAwa.reste} niveau ${stockAwa.niveau}`, stockAwa.reste === stockBar.reste && stockAwa.niveau === stockBar.niveau)
 
-  const vue = JSON.stringify([va.serveurs, va.ventes, va.journal, va.momo])
-  T('MC8', 'Rien de Mariam ni de Kofi dans ce qu’Awa reçoit (serveurs, ventes, prises, Mobile Money)', 'aucune trace de Mariam, de Kofi, de 1400', `Mariam:${vue.includes('Mariam')} Kofi:${vue.includes('Kofi')}`, !vue.includes('Mariam') && !vue.includes('Kofi') && va.momo.length === 0 && vk.momo.length === 1)
+  const vue = JSON.stringify([va.journal, va.momo])
+  T('MC8', 'Rien des prises de Mariam ni de Kofi dans ce qu’Awa reçoit (prises, Mobile Money, quantités, argent)', 'aucune prise ni MoMo de Mariam, rien de 1400', `prises:${va.journal.map((x) => x.serveur)} momo:${va.momo.length} Mariam:${JSON.stringify(va.ventes[sid(e, 'Mariam')])}`, !vue.includes('Mariam') && !vue.includes('Kofi') && va.momo.length === 0 && vk.momo.length === 1 && va.ventes[sid(e, 'Mariam')].momo === 0)
   const avant = JSON.stringify(e); vueCaisse(e, AWA)
   T('MC9', 'La vue ne modifie jamais le vrai état du bar', 'état identique avant / après', `${avant === JSON.stringify(e)}`, avant === JSON.stringify(e) && e.serveurs.length === 2 && e.journal.length === 3)
 
   const sans = vueCaisse(e, 'compte-sans-serveur'), inconnuVue = vueCaisse(e, '-')
   const nonAttr = vueCaisse(run(bar()), '-')
-  T('MC10', 'Un caissier sans serveur, ou un compte inconnu, ne voit aucun serveur (pas tous)', '0 serveur, 0 prise ; même quand aucun serveur n’a de caissier', `${sans.serveurs.length}/${sans.journal.length} ${inconnuVue.serveurs.length} ${nonAttr.serveurs.length}`, sans.serveurs.length === 0 && sans.journal.length === 0 && inconnuVue.serveurs.length === 0 && nonAttr.serveurs.length === 0 && calculer(sans).totalVendu === 0)
+  T('MC10', 'Un nouveau caissier voit tous les serveurs mais aucune prise ni aucun chiffre ; un compte inconnu ne voit rien du tout (pas tous)', '2 serveurs, 0 prise, 0 FCFA ; inconnu : 0 serveur', `${sans.serveurs.length}/${sans.journal.length}/${calculer(sans).totalVendu} ${inconnuVue.serveurs.length} ${nonAttr.serveurs.length}`, sans.serveurs.length === 2 && sans.journal.length === 0 && calculer(sans).totalVendu === 0 && inconnuVue.serveurs.length === 0 && inconnuVue.journal.length === 0 && nonAttr.serveurs.length === 0)
 
   const sansCaissier = serveursSansCaissier(run(bar(), { type: 'AJOUTER_SERVEUR', nom: 'Fatou', role: 'serveuse', caissier: AWA }))
   T('MC11', 'On repère les serveurs qui n’ont pas encore de caissier', 'Jean et Mariam (pas Fatou)', sansCaissier.map((x) => x.nom).join(' / '), sansCaissier.map((x) => x.nom).join('/') === 'Jean/Mariam')
 
-  // Serveurs de personne = à la disposition de tous les caissiers (un nouveau caissier ne ressaisit rien)
+  // Serveurs communs : chaque caissier voit tous les serveurs, mais seulement SES prises et SON argent
   {
-    const KOF2 = 'compte-nouveau'
-    let q = aff(bar(), 'Jean', AWA, 'Caissier 1 · Awa') // Mariam n'est à personne
-    const vn = vueCaisse(q, KOF2), va2 = vueCaisse(q, AWA)
-    T('MC14', 'Un nouveau caissier voit les serveurs de personne ; ceux d’un autre caissier restent à cet autre', 'nouveau : Mariam ; Awa : Jean et Mariam', `${vn.serveurs.map((x) => x.nom).join('/')} ; ${va2.serveurs.map((x) => x.nom).sort().join('/')}`, vn.serveurs.map((x) => x.nom).join('/') === 'Mariam' && va2.serveurs.map((x) => x.nom).sort().join('/') === 'Jean/Mariam')
-    let p = prise(q, 'Mariam', { beninoise: 3 }) // 2 100
-    p = run(p, { type: 'ENCAISSER_COMMANDE', id: p.journal[0].id, paiementId: 'especes', tiroir: true, caisse: KOF2 })
-    const cn = calculer(vueCaisse(p, KOF2)), ca2 = calculer(vueCaisse(p, AWA)), cg2 = calculer(p)
-    T('MC15', 'Un caissier qui encaisse en espèces un serveur de personne : l’argent entre dans SA caisse, pas dans celle d’un autre ni du gérant', 'sa caisse 2100 ; Awa 0 ; gérant 0 ; total du bar 2100', `${cn.caisse.attendu} / ${ca2.caisse.attendu} / ${detailCaisse(p, '').attendu} / ${cg2.caisseTotale}`, cn.caisse.attendu === 2100 && ca2.caisse.attendu === 0 && detailCaisse(p, '').attendu === 0 && cg2.caisseTotale === 2100)
+    const A = 'compte-awa2', B = 'compte-kofi2'
+    const pr = (e, who, l, table, c, nom) => prise(e, who, l, table, { caisse: c, caisseNom: nom })
+    const enc = (e, k, id, pai = 'especes') => run(e, { type: 'ENCAISSER_COMMANDE', id, paiementId: pai, tiroir: true, caisse: k, caisseNom: k === A ? 'Caissier 1 · Awa' : 'Caissier 2 · Kofi' })
+    // Awa et Kofi prennent chacun une commande pour LE MÊME serveur (Jean), à la même table
+    let q = bar()
+    q = pr(q, 'Jean', { beninoise: 3 }, 'T4', A, 'Caissier 1 · Awa') // 2 100
+    q = pr(q, 'Jean', { beninoise: 2 }, 'T4', B, 'Caissier 2 · Kofi') // 1 400
+    const vA = vueCaisse(q, A), vB = vueCaisse(q, B)
+    T('MB1', 'Deux caissiers prennent une commande pour le même serveur : chacun ne voit que la sienne', 'Awa : 1 prise (2100) ; Kofi : 1 prise (1400) ; Jean toujours dans les deux listes', `${vA.journal.map((x) => x.total)} / ${vB.journal.map((x) => x.total)} / ${vA.serveurs.length} ${vB.serveurs.length}`, vA.journal.length === 1 && vA.journal[0].total === 2100 && vB.journal.length === 1 && vB.journal[0].total === 1400 && vA.serveurs.some((x) => x.nom === 'Jean') && vB.serveurs.some((x) => x.nom === 'Jean'))
+    const lj = (v) => v.ventes[sid(q, 'Jean')]
+    T('MB2', 'Les quantités de Jean sont séparées : 3 pour Awa, 2 pour Kofi, 5 pour le bar', '3 / 2 / 5', `${lj(vA).qte.beninoise} / ${lj(vB).qte.beninoise} / ${q.ventes[sid(q, 'Jean')].qte.beninoise}`, lj(vA).qte.beninoise === 3 && lj(vB).qte.beninoise === 2 && q.ventes[sid(q, 'Jean')].qte.beninoise === 5)
+    // Awa encaisse sa table : seule SA prise est encaissée (celle de Kofi, même table, reste ouverte)
+    const t = run(q, { type: 'ENCAISSER_TABLE', cle: 't4', paiementId: 'especes', tiroir: true, caisse: A, caisseNom: 'Caissier 1 · Awa' })
+    const ouv = t.journal.filter((x) => x.statut === 'ouverte'), pay = t.journal.filter((x) => x.statut === 'payee')
+    T('MB3', 'Awa encaisse « T4 » : seule sa prise est encaissée ; celle de Kofi, à la même table, reste ouverte', 'payée 2100 ; ouverte 1400', `payée ${pay.map((x) => x.total)} ; ouverte ${ouv.map((x) => x.total)}`, pay.length === 1 && pay[0].total === 2100 && ouv.length === 1 && ouv[0].total === 1400)
+    // l'argent entre dans la caisse de celui qui encaisse
+    const k1 = enc(q, A, q.journal.find((x) => x.total === 2100).id), k2 = enc(k1, B, q.journal.find((x) => x.total === 1400).id)
+    const cA = calculer(vueCaisse(k2, A)), cB = calculer(vueCaisse(k2, B)), cT = calculer(k2)
+    T('MB4', 'Chaque caissier a dans SA caisse l’argent qu’il a encaissé ; le bar a la somme', 'Awa 2100 ; Kofi 1400 ; gérant 0 ; bar 3500', `${cA.caisse.attendu} / ${cB.caisse.attendu} / ${detailCaisse(k2, '').attendu} / ${cT.caisseTotale}`, cA.caisse.attendu === 2100 && cB.caisse.attendu === 1400 && detailCaisse(k2, '').attendu === 0 && cT.caisseTotale === 3500)
+    T('MB5', 'Les chiffres de vente de chacun sont les siens ; ensemble ils font ceux du bar', 'Awa 2100 ; Kofi 1400 ; bar 3500', `${cA.totalVendu} / ${cB.totalVendu} / ${cT.totalVendu}`, cA.totalVendu === 2100 && cB.totalVendu === 1400 && cT.totalVendu === 3500 && cA.totalVendu + cB.totalVendu === cT.totalVendu)
+    // une prise de personne (téléphone d'un serveur, promoteur) : tous les caissiers la voient tant qu'elle est ouverte ; le premier qui l'encaisse la prend
+    let lp = prise(bar(), 'Mariam', { beninoise: 2 })
+    T('MB6', 'Une prise de personne est visible de tous les caissiers tant qu’elle est ouverte', 'Awa 1 ; Kofi 1', `${vueCaisse(lp, A).journal.length} / ${vueCaisse(lp, B).journal.length}`, vueCaisse(lp, A).journal.length === 1 && vueCaisse(lp, B).journal.length === 1)
+    lp = enc(lp, A, lp.journal[0].id)
+    T('MB7', 'Une fois encaissée par Awa, elle est à Awa : Kofi ne la voit plus et ses chiffres ne bougent pas', 'Awa 1 prise, 1400 ; Kofi 0 prise, 0', `${vueCaisse(lp, A).journal.length} ${calculer(vueCaisse(lp, A)).totalVendu} / ${vueCaisse(lp, B).journal.length} ${calculer(vueCaisse(lp, B)).totalVendu}`, vueCaisse(lp, A).journal.length === 1 && calculer(vueCaisse(lp, A)).totalVendu === 1400 && vueCaisse(lp, B).journal.length === 0 && calculer(vueCaisse(lp, B)).totalVendu === 0)
+    // le recalcul à partir des prises donne EXACTEMENT les chiffres du réducteur, même après retour, annulation, MoMo introuvable et ardoise
+    let z = bar()
+    z = pr(z, 'Jean', { beninoise: 4 }, 'a', A, 'Caissier 1 · Awa'); const idA1 = z.journal[0].id
+    z = run(z, { type: 'RETOUR_COMMANDE', id: idA1, retours: { beninoise: 1 } })
+    z = enc(z, A, idA1, 'mtn')
+    z = run(z, { type: 'MOMO_STATUT', id: z.momo[0].id, statut: 'introuvable' })
+    z = pr(z, 'Jean', { beninoise: 2 }, 'b', A, 'Caissier 1 · Awa'); const idA2 = z.journal[0].id
+    z = enc(z, A, idA2)
+    z = run(z, { type: 'ANNULER_VENTE', id: idA2, motif: 'Erreur' })
+    z = pr(z, 'Jean', { beninoise: 1 }, 'c', A, 'Caissier 1 · Awa'); z = enc(z, A, z.journal[0].id)
+    const tousMiens = M.ventesDe(z, () => false) // (aucune visible : tout est recalculé à zéro, sert de témoin)
+    const toutRecalcule = M.ventesDe({ ...z, journal: z.journal.map((x) => ({ ...x, serveurId: x.serveurId })) }, (j) => j.proprio === A)
+    const fa = (o) => `${o.espece}/${o.momo}/${o.ardoise || 0}/${JSON.stringify(o.qte)}`
+    const jeanId = sid(z, 'Jean')
+    // on force le recalcul (en faisant croire qu’une prise d’un autre existe) pour comparer avec le réducteur
+    const forcer = { ...z, journal: [...z.journal, { id: 'x', serveurId: jeanId, proprio: B, statut: 'annulee', lignes: {}, total: 0 }] }
+    const recalc = M.ventesDe(forcer, (j) => j.proprio === A)[jeanId]
+    T('MB8', 'Le recalcul des chiffres d’un serveur à partir des prises donne exactement ceux du réducteur (retour, annulation, MoMo introuvable)', fa(z.ventes[jeanId]), fa(recalc), fa(recalc) === fa(z.ventes[jeanId]) && Object.keys(tousMiens).length === 2 && !!toutRecalcule)
   }
 
   const acces = (o) => ({ role: 'utilisateur', actif: true, droits: ['caisse', 'sa_caisse'], ...o })
