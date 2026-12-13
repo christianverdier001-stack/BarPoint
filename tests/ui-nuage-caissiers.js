@@ -126,6 +126,7 @@ const attendre = async (f, ms = 20000, pas = 250) => { const t0 = Date.now(); fo
   // Le promoteur voit tout : 3 500 vendus (2 100 + 1 400)
   await p.reload(); await p.waitForTimeout(2000)
   await onglet(p, 'Accueil')
+  await attendre(async () => /3[\s\u00a0\u202f]?500/.test(await txt(p)), 15000) // (après un rechargement, le chiffre arrive quand la lecture est finie)
   const accP = await txt(p)
   T('M12 Le promoteur voit le total global : 2 100 + 1 400 = 3 500 FCFA', /3[\s  ]?500/.test(accP), accP.replace(/\n+/g, ' | ').slice(0, 200))
   await photo(p, 'accueil-promoteur')

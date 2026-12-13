@@ -188,6 +188,9 @@ export const prisePourCaisse = (etat, j, k) => !k || proprioDe(etat, j) === k ||
 // le nom (court) d'un caissier posé sur ses prises ou ses encaissements
 // un caissier qui encaisse une prise de personne la prend pour lui
 export const prendreCaisse = (a, j) => (caisseCle(a) && !j.proprio ? { proprio: caisseCle(a), ...(nomPose(a) ? { proprioNom: nomPose(a) } : {}) } : {})
+// Un gérant ou un « autre » (sans caisse à lui) : ses prises et ses encaissements sont signés `par`, pour que le promoteur voie son point. L'argent reste dans la caisse du gérant.
+export const prendreCompte = (a, j) => (typeof a.par === 'string' && a.par && !caisseCle(a) && !j.proprio && !j.par ? { par: a.par.slice(0, 64), ...(nomPose(a) ? { parNom: nomPose(a) } : {}) } : {})
+export const parDe = (etat, j) => proprioDe(etat, j) || j.par || ''
 export const nomPose = (a) => (typeof a.caisseNom === 'string' ? a.caisseNom.trim().slice(0, 60) : '')
 export const TIROIR_VIDE = { fond: 0, mouvements: [], comptage: null, cloture: null }
 export const tiroirDe = (etat, k) => (k ? etat.caissesC?.[k] || TIROIR_VIDE : etat.caisse)

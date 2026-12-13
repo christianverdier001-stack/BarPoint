@@ -45,7 +45,9 @@ export default function PointCaissier({ cle, caissiers, allerA }) {
       </div>
       <div className="mt-3 grid grid-cols-2 gap-2">
         <div className="carte !rounded-2xl !p-3 text-center"><div className="text-base text-white/60">À encaisser</div><div className="chiffres text-xl font-bold text-braise">{fcfa(b.aEncaisser)}</div></div>
-        <div className="carte !rounded-2xl !p-3 text-center"><div className="text-base text-white/60">Dans sa caisse</div><div className="chiffres text-xl font-bold">{fcfa(d.attendu)}</div></div>
+        {c.restreint
+          ? <div className="carte !rounded-2xl !p-3 text-center"><div className="text-base text-white/60">Dans sa caisse</div><div className="chiffres text-xl font-bold">{fcfa(d.attendu)}</div></div>
+          : <div className="carte !rounded-2xl !p-3 text-center"><div className="text-base text-white/60">Son argent</div><div className="text-lg font-semibold">Dans la caisse du gérant</div></div>}
       </div>
       <h2 className="mb-2 mt-5 text-2xl font-bold tracking-tight">Ses encaissements</h2>
       {b.payees.length === 0 ? <p className="text-lg text-white/60">Rien d'encaissé pour le moment.</p> : (
@@ -73,7 +75,7 @@ export default function PointCaissier({ cle, caissiers, allerA }) {
           </ul>
         </>
       )}
-      <button onClick={() => allerA('caissegerant', null, 'menu')} className="btn-verre mt-4 min-h-12 w-full rounded-xl px-3 text-lg font-semibold text-braise active:scale-95">Sa caisse en détail (comptage, clôture) ›</button>
+      {c.restreint && <button onClick={() => allerA('caissegerant', null, 'menu')} className="btn-verre mt-4 min-h-12 w-full rounded-xl px-3 text-lg font-semibold text-braise active:scale-95">Sa caisse en détail (comptage, clôture) ›</button>}
     </div>
   )
 }

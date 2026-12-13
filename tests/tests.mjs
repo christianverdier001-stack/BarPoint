@@ -979,6 +979,14 @@ const payer = (e, who, lignes, pay = 'especes', extra = {}) => { e = prise(e, wh
     const w2 = prise(w, 'Jean', { beninoise: 1 }, 'T3', { caisse: B, caisseNom: 'Caissier 2 · Kofi' })
     const bA = M.bilanDuCaissier(w2, A), bB = M.bilanDuCaissier(w2, B)
     T('MB12', 'Le point d’un caissier : ce qu’il a encaissé et ce qui lui reste à encaisser, sans rien de l’autre', 'Awa : encaissé 2100 (1 payée, 1 ouverte 1400) ; Kofi : encaissé 0, à encaisser 700', `Awa ${bA.encaisse}/${bA.payees.length}/${bA.ouvertes.length}/${bA.aEncaisser} ; Kofi ${bB.encaisse}/${bB.aEncaisser}`, bA.encaisse === 2100 && bA.especes === 2100 && bA.payees.length === 1 && bA.ouvertes.length === 1 && bA.aEncaisser === 1400 && bB.encaisse === 0 && bB.aEncaisser === 700)
+    // un gérant (sans caisse à lui) : ses prises sont signées, son point existe, et son argent reste dans la caisse du gérant
+    const G = 'compte-gerant1'
+    let g = bar()
+    g = prise(g, 'Jean', { beninoise: 3 }, 'T1', { par: G, caisseNom: 'Gérant · Celine' })
+    g = run(g, { type: 'ENCAISSER_COMMANDE', id: g.journal[0].id, paiementId: 'especes', tiroir: true, par: G, caisseNom: 'Gérant · Celine' })
+    g = prise(g, 'Mariam', { beninoise: 2 }, 'T2', { par: G, caisseNom: 'Gérant · Celine' })
+    const bG = M.bilanDuCaissier(g, G), bVide = M.bilanDuCaissier(g, 'compte-sans-activite')
+    T('MB13', 'Un gérant peut faire des prises : son point existe (encaissé, à encaisser), son argent reste dans la caisse du gérant, un compte sans activité a un point à zéro', 'Gérant : encaissé 2100, à encaisser 1400, caisse du gérant 2100 ; compte vide 0/0', `${bG.encaisse}/${bG.aEncaisser}/${M.detailCaisse(g, '').direct}/${bVide.encaisse}/${bVide.aEncaisser}/${bG.payees.length}`, bG.encaisse === 2100 && bG.aEncaisser === 1400 && M.detailCaisse(g, '').direct === 2100 && bVide.encaisse === 0 && bVide.aEncaisser === 0 && g.journal.every((x) => !x.proprio) && !M.plusieursCaisses(g))
     T('MB9', 'La carte entière (boissons, plats, toutes les catégories) est visible par un caissier restreint, comme par le promoteur', noms(q), noms(vA), noms(q) === noms(vA) && calculer(vA).produits.length > 0)
     T('MB10', 'Ce qu’il reste à vendre de chaque produit est le même pour lui que pour le bar (le stock sorti par les autres est compté)', vend(q), vend(vA), vend(q) === vend(vA))
   }

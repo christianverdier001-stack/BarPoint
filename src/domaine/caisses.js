@@ -1,4 +1,4 @@
-import { tiroirDe, caissesDe, proprioDe, prisePourCaisse } from './outils.js'
+import { tiroirDe, caissesDe, proprioDe, parDe, prisePourCaisse } from './outils.js'
 // Plusieurs caissiers : chaque caissier a ses serveurs, et ne voit que leur argent.
 // Pur : pas de React, pas de réseau. Le journal et la base ne changent pas : c'est une VUE de l'état, calculée pour un compte.
 //
@@ -120,7 +120,7 @@ export function bilanCaissiers(soirees) {
 // Ses prises et ses encaissements : celles qu'il a faites ou encaissées (ou, pour les anciennes, celles de ses serveurs attribués).
 // -> { payees (les plus récentes d'abord), ouvertes, especes, momo, ardoise, encaisse (espèces + Mobile Money), aEncaisser }
 export function bilanDuCaissier(etat, cle) {
-  const miennes = (etat.journal || []).filter((j) => proprioDe(etat, j) === cle)
+  const miennes = (etat.journal || []).filter((j) => parDe(etat, j) === cle)
   const payees = miennes.filter((j) => j.statut === 'payee').sort((a, b) => (b.lePaiement || b.le || 0) - (a.lePaiement || a.le || 0))
   const ouvertes = miennes.filter((j) => j.statut === 'ouverte')
   const somme = (l) => l.reduce((t, j) => t + (j.total || 0), 0)

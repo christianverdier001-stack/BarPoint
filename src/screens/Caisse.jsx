@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useStore, useDroits, vendable } from '../store.jsx'
 import { plusieursCaisses } from '../domaine/index.js'
+import { useComptesCaisse } from '../caissiers.js'
 import PointCaissier from '../components/PointCaissier.jsx'
 import { Segment } from '../components/ui.jsx'
 import ParServeur from '../components/ParServeur.jsx'
@@ -12,6 +13,7 @@ import { fcfa, nombre, heureMaintenant } from '../utils'
 export default function Caisse({ initial, allerA }) {
   const { etat, calc, dispatch } = useStore()
   const { promoteur } = useDroits()
+  const comptes = useComptesCaisse() // tous les comptes qui font des prises (gérants, caissiers), même sans activité
   const [caissier, setCaissier] = useState('bar') // le promoteur choisit la caisse qu'il regarde : 'bar' (les prises du bar), 'tous' ou un caissier
   const [vue, setVue] = useState(initial === 'encaisser' || initial === 'payees' || initial === 'tickets' ? 'encaisser' : 'prise')
   const [cat, setCat] = useState('Tout')
@@ -28,7 +30,11 @@ export default function Caisse({ initial, allerA }) {
 
   const lignes = Object.entries(etat.panier).map(([id, q]) => ({ ...calc.produits.find((p) => p.id === id), q }))
   // (le promoteur d'un bar à plusieurs caissiers choisit la caisse qu'il regarde)
-  const listeCaissiers = promoteur && plusieursCaisses(etat) ? calc.caisses.filter((x) => x.cle).map((x) => ({ cle: x.cle, nom: x.nom })) : []
+  // Tous les comptes de la caisse sont dans la liste, même ceux qui n'ont encore rien fait, puis les anciens caissiers connus par leur seul travail
+  const listeCaissiers = !promoteur ? [] : [
+    ...comptes.map((c) => ({ cle: c.id, nom: c.etiquette, restreint: c.restreint })),
+    ...(plusieursCaisses(etat) ? calc.caisses.filter((x) => x.cle && !comptes.some((c) => c.id === x.cle)).map((x) => ({ cle: x.cle, nom: x.nom, restreint: true })) : []),
+  ].sort((x, y) => x.nom.localeCompare(y.nom, 'fr', { numeric: true }))
   const caissierChoisi = listeCaissiers.length > 0 && caissier !== 'bar' && (caissier === 'tous' || listeCaissiers.some((x) => x.cle === caissier))
   const nbArticles = lignes.reduce((s, l) => s + l.q, 0)
   const vide = calc.panierTotal === 0

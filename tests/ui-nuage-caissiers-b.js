@@ -10,7 +10,7 @@ const res = []
 const T = (nom, ok, info = '') => { res.push({ nom, ok }); console.log(`${ok ? 'OK   ' : 'ECHEC'} ${nom}${info ? ' : ' + info : ''}`) }
 const s = Date.now().toString(36)
 const mdp = `Tst-${s}-Zx9`
-const emailP = `test-barpoint-mc-p-${s}@gmail.com`, emailA = `test-barpoint-mc-a-${s}@gmail.com`, emailK = `test-barpoint-mc-k-${s}@gmail.com`
+const emailP = `test-barpoint-mc-p-${s}@gmail.com`, emailA = `test-barpoint-mc-a-${s}@gmail.com`, emailK = `test-barpoint-mc-k-${s}@gmail.com`, emailM = `test-barpoint-mc-m-${s}@gmail.com`
 const nomBar = `Bar caisses ${s}`
 const CAP = process.env.CAPTURES
 const attendre = async (f, ms = 20000, pas = 250) => { const t0 = Date.now(); for (;;) { try { const v = await f(); if (v) return v } catch { /* on réessaie */ } if (Date.now() - t0 > ms) return false; await new Promise((r) => setTimeout(r, pas)) } }
@@ -78,6 +78,8 @@ const attendre = async (f, ms = 20000, pas = 250) => { const t0 = Date.now(); fo
   const cA = await rejoindre(emailA, invA.code, 'Awa')
   const invK = await inviter('Kofi')
   const cK = await rejoindre(emailK, invK.code, 'Kofi')
+  const invM = await inviter('Mariama')
+  const cM = await rejoindre(emailM, invM.code, 'Mariama')
   // Awa aussi a sa propre caisse (Kofi l'a d'office, comme deuxième caissier)
   await p.reload(); await p.waitForTimeout(1500)
   await p.getByRole('button', { name: 'Menu', exact: true }).click(); await p.waitForTimeout(300)
@@ -85,6 +87,11 @@ const attendre = async (f, ms = 20000, pas = 250) => { const t0 = Date.now(); fo
   await p.getByText('Comptes utilisateurs').first().click(); await p.waitForTimeout(1200)
   await p.getByTestId('comptes-liste').getByText('Awa').first().click(); await p.waitForTimeout(500)
   await p.getByLabel('Ne voit que ses propres prises et sa propre caisse').check(); await clic(p, 'Enregistrer'); await p.waitForTimeout(1500)
+  // Mariama : un compte qui fait des prises SANS caisse à lui (comme un gérant) : on décoche « sa propre caisse »
+  await p.getByTestId('comptes-liste').getByText('Mariama').first().click(); await p.waitForTimeout(500)
+  const caseM = p.getByLabel('Ne voit que ses propres prises et sa propre caisse')
+  if (await caseM.isChecked()) await caseM.uncheck()
+  await clic(p, 'Enregistrer'); await p.waitForTimeout(1500)
   const droitsA = (await verifP.rpc('liste_comptes', { p_etablissement: barId })).data?.find((c) => c.nom === 'Awa')?.droits || []
   T('B1 Awa et Kofi ont chacun « sa propre caisse »', droitsA.includes('sa_caisse') && ((await verifP.rpc('liste_comptes', { p_etablissement: barId })).data?.find((c) => c.nom === 'Kofi')?.droits || []).includes('sa_caisse'))
   // du stock : 5 casiers de Béninoise
@@ -168,7 +175,7 @@ const attendre = async (f, ms = 20000, pas = 250) => { const t0 = Date.now(); fo
   await p.reload(); await p.waitForTimeout(2500)
   await onglet(p, 'Caisse')
   const choix = await p.locator('#voir-caissier option').allInnerTexts()
-  T('B13 Dans Caisse, le promoteur a un menu déroulant : Les prises du bar, Tous les caissiers (total), Caissier 1, Caissier 2', choix.length === 4 && /prises du bar/.test(choix[0]) && /Tous les caissiers/.test(choix[1]) && choix.some((c) => /Caissier 1 · Awa/.test(c)) && choix.some((c) => /Caissier 2 · Kofi/.test(c)), choix.join(' | '))
+  T('B13 Dans Caisse, le promoteur a un menu déroulant : Les prises du bar, Tous les caissiers (total), puis TOUS les comptes (Caissier 1, Caissier 2, Mariama sans activité)', choix.length === 5 && choix.some((c) => /Mariama/.test(c)) && /prises du bar/.test(choix[0]) && /Tous les caissiers/.test(choix[1]) && choix.some((c) => /Caissier 1 · Awa/.test(c)) && choix.some((c) => /Caissier 2 · Kofi/.test(c)), choix.join(' | '))
   await photo(p, 'caisse-menu-caissiers')
   await p.locator('#voir-caissier').selectOption({ label: 'Caissier 1 · Awa' }); await p.waitForTimeout(500)
   const ptA = nbs(await p.getByTestId('point-un-caissier').innerText().catch(() => ''))
@@ -183,7 +190,19 @@ const attendre = async (f, ms = 20000, pas = 250) => { const t0 = Date.now(); fo
   await p.locator('#voir-caissier').selectOption('bar'); await p.waitForTimeout(400)
   T('B17 « Les prises du bar » : on retrouve l\'écran normal (Nouvelle prise / À encaisser)', /Nouvelle prise/.test(await txt(p)) && (await p.getByTestId('point-un-caissier').count()) === 0)
 
-  T('B18 Aucune erreur de script (promoteur, Awa, Kofi)', p.erreurs.length === 0 && a.erreurs.length === 0 && k.erreurs.length === 0, p.erreurs.concat(a.erreurs, k.erreurs).join(' | '))
+  // ---------- Mariama (sans caisse à elle) fait une prise : le promoteur voit son point, son argent reste dans la caisse du gérant ----------
+  const XM = await connecter(emailM); const m = XM.page
+  await prise(m, 1)
+  const prisesM = await attendre(async () => { const l = await opsDe('PRISE'); return l.length === 3 ? l : null })
+  const idM = (await cM.auth.getUser()).data.user.id
+  T('B19 La prise de Mariama est signée à son nom (par), sans caisse à elle', !!prisesM && prisesM.some((c) => c.par === idM && !c.caisse), JSON.stringify(prisesM))
+  await p.reload(); await p.waitForTimeout(2500)
+  await onglet(p, 'Caisse')
+  await p.locator('#voir-caissier').selectOption({ label: choix.find((c) => /Mariama/.test(c)) }); await p.waitForTimeout(500)
+  const ptM = nbs(await p.getByTestId('point-un-caissier').innerText().catch(() => ''))
+  T('B20 Point de Mariama : 700 à encaisser, « dans la caisse du gérant », pas de bouton de caisse à elle', /700/.test(ptM) && /caisse du gérant/.test(ptM) && !/Sa caisse en détail/.test(ptM) && !/2 100/.test(ptM), ptM.replace(/\n+/g, ' | ').slice(0, 240))
+  await photo(p, 'point-mariama-promoteur')
+  T('B18 Aucune erreur de script (promoteur, Awa, Kofi)', p.erreurs.length === 0 && a.erreurs.length === 0 && k.erreurs.length === 0 && m.erreurs.length === 0, p.erreurs.concat(a.erreurs, k.erreurs, m.erreurs).join(' | '))
 
   await b.close()
   const ko = res.filter((r) => !r.ok).length
