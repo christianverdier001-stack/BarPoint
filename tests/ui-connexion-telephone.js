@@ -1,0 +1,77 @@
+// Connexion et création de compte : deux onglets, E-mail et Téléphone. Ici on ne teste que l'écran (rien n'est envoyé au serveur).
+const { chromium } = require('playwright')
+const res = []
+const T = (n, ok, i = '') => { res.push(ok); console.log(`${ok ? 'OK   ' : 'ECHEC'} ${n}${i ? ' : ' + i : ''}`) }
+;(async () => {
+  const b = await chromium.launch()
+  const URL = process.env.URL_APP || 'http://localhost:8765/index.html'
+  const ctx = await b.newContext({ viewport: { width: 390, height: 844 } })
+  const p = await ctx.newPage()
+  const err = []; const envoyes = []
+  p.on('pageerror', (e) => err.push(e.message))
+  p.on('request', (r) => { if (/\/auth\/v1\/(signup|token)/.test(r.url())) envoyes.push(r.url()) })
+  await p.goto(URL); await p.waitForTimeout(900)
+  const txt = () => p.locator('body').innerText()
+  await p.getByRole('button', { name: 'Créer mon bar', exact: true }).first().click(); await p.waitForTimeout(500)
+  T('C1 La création propose deux onglets, E-mail (choisi) et Téléphone', (await p.getByTestId('moyen-email').getAttribute('aria-selected')) === 'true' && (await p.getByTestId('moyen-tel').count()) === 1 && (await p.locator('#compte-email').count()) === 1)
+  await p.locator('#creer-nom-bar').fill('Chez Test'); await p.locator('#compte-prenom').fill('Awa'); await p.locator('#compte-mdp').fill('secret12')
+  await p.getByTestId('moyen-tel').click(); await p.waitForTimeout(300)
+  T('C2 L\'onglet Téléphone montre le pays Bénin +229, le champ numéro et le format béninois, sans toucher au formulaire', (await p.locator('#compte-email').count()) === 0 && (await p.locator('#compte-tel').count()) === 1 && /\+229/.test(await p.locator('#compte-pays option:checked').innerText()) && /10 chiffres, toujours précédés de 01/.test(await txt()) && envoyes.length === 0)
+  T('C3 Changer d\'onglet ne vide pas le nom du bar ni le mot de passe', (await p.locator('#creer-nom-bar').inputValue()) === 'Chez Test' && (await p.locator('#compte-mdp').inputValue()) === 'secret12')
+  T('C4 L\'avertissement « ajoute une adresse e-mail plus tard » est dit dès la création', /Plus tard, dans Paramètres, ajoute une adresse e-mail/.test(await txt()))
+  T('C5 Sans numéro le bouton est grisé', await p.getByRole('button', { name: 'Créer mon bar', exact: true }).last().isDisabled())
+  await p.locator('#compte-tel').fill('0612345678')
+  await p.getByRole('button', { name: 'Créer mon bar', exact: true }).last().click(); await p.waitForTimeout(500)
+  T('C6 Un numéro béninois qui ne commence pas par 01 est refusé sans appeler le serveur', /précédés de 01/.test(await p.locator('[role=alert], .text-alerte').allInnerTexts().then((a) => a.join(' '))) && envoyes.length === 0, (await txt()).slice(-200).replace(/\n+/g, ' | '))
+  await p.locator('#compte-tel').fill('0197')
+  await p.getByRole('button', { name: 'Créer mon bar', exact: true }).last().click(); await p.waitForTimeout(400)
+  T('C7 Un numéro trop court est refusé sans appeler le serveur', envoyes.length === 0)
+  await p.locator('#compte-pays').selectOption('228'); await p.locator('#compte-tel').fill('90 12 34 56'); await p.waitForTimeout(200)
+  T('C8 Pour un autre pays, le format béninois n\'est plus montré', (await p.getByText('Format béninois depuis nov. 2024').count()) === 0)
+  await p.getByTestId('moyen-email').click(); await p.waitForTimeout(300)
+  T('C9 Revenir sur E-mail remet le champ e-mail', (await p.locator('#compte-email').count()) === 1 && (await p.locator('#compte-tel').count()) === 0 && envoyes.length === 0)
+  // connexion
+  await p.getByRole('button', { name: 'Se connecter', exact: true }).click(); await p.waitForTimeout(400)
+  await p.getByTestId('moyen-tel').click(); await p.waitForTimeout(300)
+  T('C10 La connexion a aussi les deux onglets et ne répète pas l\'avertissement de création', (await p.locator('#compte-tel').count()) === 1 && !/Plus tard, dans Paramètres/.test(await txt()))
+  await p.locator('#compte-pays').selectOption('229'); await p.locator('#compte-tel').fill('01 97 20 19 09')
+  await p.getByRole('button', { name: /Mot de passe oublié/ }).click(); await p.waitForTimeout(300)
+  const lien = p.getByRole('link', { name: /WhatsApp/ })
+  T('C11 « Mot de passe oublié » par téléphone explique et donne un lien WhatsApp avec le numéro', (await lien.count()) === 1 && /wa\.me/.test((await lien.getAttribute('href')) || '') && /97/.test(decodeURIComponent((await lien.getAttribute('href')) || '')) && envoyes.length === 0)
+  // ---------- mot de passe oublié : un code reçu par e-mail (aucun vrai serveur : les réponses sont simulées) ----------
+  const E = await b.newContext({ viewport: { width: 390, height: 844 } }); const e = await E.newPage(); const errE = []
+  e.on('pageerror', (x) => errE.push(x.message))
+  const recup = []; const verifs = []
+  await e.route(/\/auth\/v1\/recover/, (r) => { recup.push(r.request().postData()); r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }) })
+  let verifBon = false
+  const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url')
+  await e.route(/\/auth\/v1\/verify/, (r) => {
+    verifs.push(JSON.parse(r.request().postData() || '{}'))
+    if (!verifBon) return r.fulfill({ status: 403, contentType: 'application/json', body: JSON.stringify({ code: 403, error_code: 'otp_expired', msg: 'Token has expired or is invalid' }) })
+    const now = Math.floor(Date.now() / 1000)
+    const user = { id: '00000000-0000-4000-8000-000000000001', aud: 'authenticated', role: 'authenticated', email: 'awa@exemple.test', app_metadata: {}, user_metadata: {}, created_at: new Date().toISOString() }
+    r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ access_token: `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: user.id, role: 'authenticated', email: user.email, exp: now + 3600 })}.sig`, token_type: 'bearer', expires_in: 3600, expires_at: now + 3600, refresh_token: 'rt', user }) })
+  })
+  await e.goto(URL); await e.waitForTimeout(900)
+  await e.getByRole('button', { name: 'Se connecter', exact: true }).first().click(); await e.waitForTimeout(400)
+  await e.getByRole('button', { name: /Mot de passe oublié/ }).click(); await e.waitForTimeout(400)
+  T('C13 « Mot de passe oublié » sans adresse demande d\'abord l\'adresse (rien n\'est envoyé)', /Écris d’abord ton adresse e-mail/.test(await e.locator('body').innerText()) && recup.length === 0)
+  await e.locator('#compte-email').fill('awa@exemple.test')
+  await e.getByRole('button', { name: /Mot de passe oublié/ }).click(); await e.waitForTimeout(800)
+  const tE = await e.locator('body').innerText()
+  T('C14 Avec l\'adresse, un code est demandé et l\'écran propose de l\'écrire (pas de lien, pas de champ mot de passe)', recup.length === 1 && (await e.locator('#code-recup').count()) === 1 && (await e.locator('#compte-mdp').count()) === 0 && /Code envoyé à/.test(tE) && /awa@exemple\.test/.test(tE), tE.slice(0, 160).replace(/\n+/g, ' | '))
+  T('C15 Le bouton reste grisé tant que le code a moins de 6 chiffres', await e.getByRole('button', { name: 'Valider le code' }).isDisabled())
+  await e.locator('#code-recup').fill('123 456'); await e.getByRole('button', { name: 'Valider le code' }).click(); await e.waitForTimeout(800)
+  T('C16 Un mauvais code envoie le bon type (recovery, espaces enlevés) et donne un message clair', verifs.length === 1 && verifs[0].type === 'recovery' && verifs[0].token === '123456' && verifs[0].email === 'awa@exemple.test' && /pas bon, ou il n’est plus valable/.test(await e.locator('body').innerText()), JSON.stringify(verifs[0]))
+  await e.getByRole('button', { name: 'Renvoyer le code' }).click(); await e.waitForTimeout(600)
+  T('C17 « Renvoyer le code » redemande un code', recup.length === 2)
+  verifBon = true
+  await e.locator('#code-recup').fill('654321'); await e.getByRole('button', { name: 'Valider le code' }).click(); await e.waitForTimeout(1500)
+  T('C18 Un bon code ouvre l\'écran « Choisis un nouveau mot de passe »', /Choisis un nouveau mot de passe/.test(await e.locator('body').innerText()) && (await e.locator('#compte-mdp').count()) === 1, (await e.locator('body').innerText()).slice(0, 160).replace(/\n+/g, ' | '))
+  T('C19 Aucune erreur de script (écran du code)', errE.length === 0, errE.slice(0, 3).join(' | '))
+  await E.close()
+  T('C12 Aucune erreur de script', err.length === 0, err.slice(0, 3).join(' | '))
+  console.log('RÉSUMÉ CONNEXION TÉLÉPHONE', res.filter(Boolean).length, '/', res.length)
+  await b.close()
+  process.exit(res.every(Boolean) ? 0 : 1)
+})()

@@ -1220,5 +1220,20 @@ const payer = (e, who, lignes, pay = 'especes', extra = {}) => { e = prise(e, wh
   T('AD4c', 'Les noms affichés', 'Même e-mail, Même téléphone, Même réseau, Même nom', Object.values(M.NOM_DOUBLON).join(', '), Object.values(M.NOM_DOUBLON).join(', ') === 'Même e-mail, Même téléphone, Même réseau, Même nom')
 }
 
+// ---------- Compte avec un numéro de téléphone ----------
+{
+  const L = (pays, saisie) => M.lireTelephone(pays, saisie)
+  const c = (pays, saisie) => { const r = L(pays, saisie); return r.ok ? r.complet : r.erreur }
+  const cas = [c('229', '01 97 20 19 09'), c('229', '0197201909'), c('229', '97 20 19 09'), c('229', '+229 01 97 20 19 09'), c('229', '00229 0197201909'), c('229', '0197-20-19-09')]
+  T('TEL1', 'Un numéro béninois s’écrit de plusieurs façons mais donne toujours le même identifiant (un ancien numéro à 8 chiffres reçoit son 01)', '6 fois 2290197201909', cas.join(' | '), cas.every((x) => x === '2290197201909'))
+  const mauvais = [c('229', ''), c('229', '97 20 19'), c('229', '02 97 20 19 09'), c('229', '01 97 20 19 099'), c('229', '+228 90 12 34 56')]
+  T('TEL2', 'Un numéro béninois faux est refusé avec la bonne raison (vide, trop court, sans 01, trop long, autre pays)', 'vide | format_benin x3 | pays', mauvais.join(' | '), mauvais.join(' | ') === 'vide | format_benin | format_benin | format_benin | pays')
+  const autres = [c('228', '90 12 34 56'), c('234', '0803 123 4567'), c('234', '803 123 4567'), c('225', '07 12 34 56 78'), c('33', '06 12 34 56 78')]
+  T('TEL3', 'Autres pays : le 0 du début est enlevé (Nigeria, France), gardé en Côte d’Ivoire où il fait partie du numéro', '22890123456 | 2348031234567 x2 | 225071234567 8 | 33612345678', autres.join(' | '), autres.join(' | ') === '22890123456 | 2348031234567 | 2348031234567 | 2250712345678 | 33612345678')
+  const e = M.emailDeTelephone('2290197201909')
+  T('TEL4', 'L’identifiant interne d’un numéro est reconnu comme tel, jamais une vraie adresse e-mail', 'vrai | faux | faux', `${M.estEmailTelephone(e)} | ${M.estEmailTelephone('jean@gmail.com')} | ${M.estEmailTelephone('2290197201909@gmail.com')}`, e === '2290197201909@tel.barpoint.invalid' && M.estEmailTelephone(e) && !M.estEmailTelephone('jean@gmail.com') && !M.estEmailTelephone('2290197201909@gmail.com'))
+  T('TEL5', 'Un numéro s’affiche lisiblement, une adresse e-mail reste telle quelle', '+229 01 97 20 19 09 | jean@gmail.com | +228 90 12 34 56', `${M.identifiantLisible(e)} | ${M.identifiantLisible('jean@gmail.com')} | ${M.identifiantLisible(M.emailDeTelephone('22890123456'))}`, M.identifiantLisible(e) === '+229 01 97 20 19 09' && M.identifiantLisible('jean@gmail.com') === 'jean@gmail.com' && M.identifiantLisible(M.emailDeTelephone('22890123456')) === '+228 90 12 34 56')
+}
+
 console.log('\nRÉSUMÉ', res.filter((r) => r.ok).length, 'conformes /', res.length)
 import { writeFileSync } from 'node:fs'; writeFileSync('tests-result.json', JSON.stringify(res, null, 1))

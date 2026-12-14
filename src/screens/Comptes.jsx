@@ -1,3 +1,4 @@
+import { identifiantLisible } from '../domaine/index.js'
 import { useCallback, useEffect, useState } from 'react'
 import { useStore } from '../store.jsx'
 import { client } from '../donnees/clientSupabase.js'
@@ -140,8 +141,8 @@ function FicheCompte({ eid, c, onFermer, onChange }) {
     } catch (e) { setErreur(erreurLisible(e)) } finally { setOccupe(false) }
   }
   return (
-    <Feuille titre={c.nom || c.email} onFermer={onFermer}>
-      <p className="mb-3 text-lg text-white/60">{c.email}</p>
+    <Feuille titre={c.nom || identifiantLisible(c.email)} onFermer={onFermer}>
+      <p className="mb-3 text-lg text-white/60">{identifiantLisible(c.email)}</p>
       <Champ id="cu-fiche-libelle" label="Rôle" value={libelle} maxLength={40} onChange={(e) => setLibelle(e.target.value)} />
       <div className="mb-2 text-base font-bold uppercase tracking-wider text-white/55">Ce qu'il peut voir et faire</div>
       <ListeDroits valeur={droits} onChange={setDroits} />
@@ -194,14 +195,14 @@ export default function Comptes({ allerA }) {
         {comptes === null && !erreur && <p className="text-lg text-white/60">Lecture…</p>}
         {(comptes || []).map((c) => c.role === 'gerant' ? (
           <div key={c.utilisateur} className="carte !rounded-2xl !p-3">
-            <div className="flex items-center justify-between gap-2"><span className="min-w-0 truncate text-xl font-bold">{c.email}</span><span className="shrink-0 rounded-full border border-argent/40 bg-argent/15 px-2 text-sm font-bold text-argent">Promoteur</span></div>
+            <div className="flex items-center justify-between gap-2"><span className="min-w-0 truncate text-xl font-bold">{identifiantLisible(c.email)}</span><span className="shrink-0 rounded-full border border-argent/40 bg-argent/15 px-2 text-sm font-bold text-argent">Promoteur</span></div>
             <div className="text-lg text-white/60">Tous les droits, toujours</div>
           </div>
         ) : (
           <button key={c.utilisateur} onClick={() => setFeuille({ fiche: c })} className={`carte cliquable flex w-full items-center justify-between gap-3 !rounded-2xl !p-3 text-left ${c.actif ? '' : 'opacity-60'}`}>
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-xl font-bold">{c.nom || c.email}</span>
-              <span className="block truncate text-lg text-white/60">{c.libelle} · {c.email}</span>
+              <span className="block truncate text-xl font-bold">{c.nom || identifiantLisible(c.email)}</span>
+              <span className="block truncate text-lg text-white/60">{c.libelle} · {identifiantLisible(c.email)}</span>
             </span>
             <span className={`shrink-0 rounded-full border px-2 text-sm font-bold ${c.actif ? 'border-argent/40 bg-argent/15 text-argent' : 'border-alerte/50 bg-alerte/15 text-[#ff7b7b]'}`}>{c.actif ? 'Actif' : 'Suspendu'}</span>
           </button>

@@ -29,7 +29,7 @@ const T = (nom, ok, info = '') => { res.push(ok); console.log(`${ok ? 'OK   ' : 
     // se connecter
     ;({ ctx, p, er } = await neuf())
     await p.getByRole('button', { name: 'Se connecter' }).click(); await p.waitForTimeout(500)
-    T(`${nom} : « Se connecter » ouvre l'écran de connexion (e-mail, mot de passe, mot de passe oublié, pas de téléphone)`, !(await p.getByTestId('landing').count()) && (await p.getByTestId('ecran-connexion').count()) === 1 && (await p.locator('#compte-email').count()) === 1 && /Mot de passe oublié/.test(await p.locator('body').innerText()) && !/Téléphone/.test(await p.locator('body').innerText()))
+    T(`${nom} : « Se connecter » ouvre l'écran de connexion (e-mail, mot de passe, mot de passe oublié, onglets E-mail et Téléphone, E-mail d'abord)`, !(await p.getByTestId('landing').count()) && (await p.getByTestId('ecran-connexion').count()) === 1 && (await p.locator('#compte-email').count()) === 1 && /Mot de passe oublié/.test(await p.locator('body').innerText()) && (await p.getByTestId('moyen-email').getAttribute('aria-selected')) === 'true' && (await p.getByTestId('moyen-tel').count()) === 1)
     await ctx.close()
     // créer mon bar
     ;({ ctx, p, er } = await neuf())

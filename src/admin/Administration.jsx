@@ -1,12 +1,13 @@
 // LA CONSOLE DU FONDATEUR. Une seule personne y entre : le fondateur de BarPoint (la base le vérifie à chaque demande).
 // Elle voit des compteurs par bar (jamais les ventes ni la caisse d'un promoteur) et peut suspendre, réactiver, activer un abonnement, prolonger un essai.
+import { identifiantLisible, estEmailTelephone } from '../domaine/index.js'
 import MiseAJour from '../components/MiseAJour.jsx'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Bouton, Carte, Logo } from '../components/ui.jsx'
 import { NOM_DOUBLON, NOM_RAISON, NOM_STATUT, STATUTS, statutAvecDuree, TRIS, bonsEnCsv, DUREES_ABONNEMENT, compteurs, doublonsDe, filtrerBars, finAbonnementPrevue, joursAbonnement, joursDEssai, peutCocher, peutSupprimer, peutSuspendre, raisonsDeSurveillance, statutDeReactivation } from '../domaine/plateforme.js'
 import { proposerFichier } from '../fichier.js'
 import { marquerSortie } from '../deconnexion.js'
-import { activerAbonnement, changerStatut, chargerTout, deconnecter, prolongerEssai, supprimerBar } from './donnees.js'
+import { activerAbonnement, changerStatut, chargerTout, deconnecter, prolongerEssai, supprimerBar, remettreMotDePasse } from './donnees.js'
 
 const jour = (x) => (x ? new Date(x).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }) : '')
 const heure = (x) => (x ? new Date(x).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '')
@@ -16,9 +17,9 @@ const ilYa = (x, maintenant = Date.now()) => {
   return j <= 0 ? 'aujourd’hui' : j === 1 ? 'hier' : `il y a ${j} jours`
 }
 const COULEUR_STATUT = { actif: 'bg-argent/15 text-argent', essai: 'bg-braise/15 text-braise', suspendu: 'bg-alerte/15 text-alerte', resilie: 'bg-white/10 text-white/55' }
-const ACTION = { bar_cree: 'Bar créé', compte_rejoint: 'Un compte a rejoint le bar', statut: 'Statut changé', plan: 'Plan changé', essai: 'Essai prolongé', supprime: 'Bar supprimé' }
+const ACTION = { bar_cree: 'Bar créé', compte_rejoint: 'Un compte a rejoint le bar', statut: 'Statut changé', plan: 'Plan changé', essai: 'Essai prolongé', supprime: 'Bar supprimé', mot_de_passe: 'Mot de passe remis' }
 const ETAT_INVITATION = { en_attente: ['En attente', 'bg-braise/15 text-braise'], utilisee: ['Utilisée', 'bg-argent/15 text-argent'], annulee: ['Annulée', 'bg-white/10 text-white/55'], expiree: ['Expirée', 'bg-white/10 text-white/55'] }
-const MESSAGES = { pas_fondateur: 'Ce compte n’est pas celui du fondateur.', bar_inconnu: 'Ce bar n’existe plus.', statut_invalide: 'Statut inconnu.', plan_invalide: 'Plan inconnu.', jours_invalide: 'Nombre de jours invalide.', bar_non_suspendu: 'Ce bar n’est pas suspendu : suspends-le d’abord.' }
+const MESSAGES = { pas_fondateur: 'Ce compte n’est pas celui du fondateur.', bar_inconnu: 'Ce bar n’existe plus.', statut_invalide: 'Statut inconnu.', plan_invalide: 'Plan inconnu.', jours_invalide: 'Nombre de jours invalide.', bar_non_suspendu: 'Ce bar n’est pas suspendu : suspends-le d’abord.', bar_introuvable: 'Ce bar n’existe plus.', mot_de_passe_invalide: 'Le mot de passe doit avoir au moins 6 caractères.' }
 const messageErreur = (e) => { const m = String(e?.message || e); return MESSAGES[m] || (/fetch|network|failed/i.test(m) ? 'Pas de connexion à internet.' : 'Ça n’a pas marché. Réessaie.') }
 
 const Corbeille = () => (
@@ -170,6 +171,7 @@ function Detail({ bar, maintenant, onFermer, agir, occupe, onStatut }) {
   const j = joursDEssai(bar, maintenant)
   const ja = joursAbonnement(bar, maintenant)
   const [choixDuree, setChoixDuree] = useState(false)
+  const [mdp, setMdp] = useState('')
   const ligne = (a, b) => <div className="flex justify-between gap-3 border-b border-white/8 py-2 text-lg"><span className="text-white/55">{a}</span><span className="text-right font-semibold">{b}</span></div>
   return (
     <Fenetre titre={bar.nom} onFermer={onFermer}>
@@ -179,7 +181,7 @@ function Detail({ bar, maintenant, onFermer, agir, occupe, onStatut }) {
         {doublonsDe(bar).map((r) => <Pastille key={r} className="bg-orange-400/15 text-orange-300" data-doublon={r}>{NOM_DOUBLON[r]}</Pastille>)}
       </div>
       <div className="mb-4">
-        {ligne('Promoteur', bar.promoteur_email || '—')}
+        {ligne('Promoteur', identifiantLisible(bar.promoteur_email) || '—')}
         {ligne('Type', bar.type)}
         {ligne('Créé le', jour(bar.cree_le))}
         {ligne('Comptes', bar.nb_comptes)}
@@ -199,6 +201,18 @@ function Detail({ bar, maintenant, onFermer, agir, occupe, onStatut }) {
           <button key={n} type="button" disabled={occupe} onClick={() => agir(() => prolongerEssai(bar.id, n), `Essai prolongé de ${n} jours.`)} className="min-h-10 rounded-xl bg-white/8 px-3 text-lg font-semibold text-white/80">+ {n} jours</button>
         ))}
       </div>
+      {estEmailTelephone(bar.promoteur_email) && (
+        <div className="mb-3" data-testid="remise-mdp">
+          <h3 className="mb-2 text-lg font-bold text-white/70">Mot de passe perdu (compte par téléphone)</h3>
+          <p className="mb-2 text-base text-white/55">Ce promoteur n’a pas d’adresse e-mail. Tu lui donnes un mot de passe provisoire, il le change ensuite dans Paramètres.</p>
+          <div className="flex gap-2">
+            <input id="adm-mdp" aria-label="Mot de passe provisoire" value={mdp} maxLength={72} onChange={(e) => setMdp(e.target.value)} placeholder="6 caractères minimum"
+              className="h-11 min-w-0 flex-1 rounded-2xl border-2 border-white/15 bg-white/5 px-4 text-xl font-bold text-white placeholder:text-white/35" />
+            <button type="button" disabled={occupe || mdp.length < 6} onClick={async () => { await agir(() => remettreMotDePasse(bar.id, mdp), 'Mot de passe remis. Donne-le au promoteur.'); setMdp('') }}
+              className="min-h-11 rounded-xl bg-white/8 px-3 text-lg font-semibold text-white/80 disabled:opacity-40">Remettre</button>
+          </div>
+        </div>
+      )}
       <p className="text-base text-white/45">Les chiffres d’argent d’un bar (ventes, caisse) ne sont jamais visibles ici.</p>
     </Fenetre>
   )
@@ -363,7 +377,7 @@ export default function Administration() {
                           <button type="button" onClick={() => (selection ? cocher(b) : setOuvert(b.id))} aria-label={selection ? undefined : `Ouvrir ${b.nom}`} className="flex min-w-0 flex-1 items-center gap-3 text-left">
                             <div className="min-w-0 flex-1">
                               <p className="truncate text-xl font-bold">{b.nom}</p>
-                              <p className="truncate text-lg text-white/55">{b.promoteur_email || '—'} · {b.nb_comptes} compte{b.nb_comptes > 1 ? 's' : ''} · actif {ilYa(b.derniere_activite, maintenant)}</p>
+                              <p className="truncate text-lg text-white/55">{identifiantLisible(b.promoteur_email) || '—'} · {b.nb_comptes} compte{b.nb_comptes > 1 ? 's' : ''} · actif {ilYa(b.derniere_activite, maintenant)}</p>
                               <div className="mt-1.5 flex flex-wrap gap-1.5">
                                 <Pastille className={COULEUR_STATUT[b.statut]}>{statutAvecDuree(b)}</Pastille>
                                 {raisons.map((r) => <Pastille key={r} className="bg-alerte/15 text-alerte">{NOM_RAISON[r]}</Pastille>)}

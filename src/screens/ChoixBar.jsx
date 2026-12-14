@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { identifiantLisible } from '../domaine/index.js'
 import { client } from '../donnees/clientSupabase.js'
 import { useStore } from '../store.jsx'
 import { Bouton, LogoHorizontal } from '../components/ui.jsx'
@@ -35,7 +36,7 @@ export default function ChoixBar() {
         <div className="flex justify-center"><LogoHorizontal hauteur={52} /></div>
         <div className="carte mt-8 !p-5">
           <div className="mb-1 text-xl font-bold">Ce bar n’est pas à ce compte</div>
-          <p className="mb-1 text-lg text-white/65">Connecté : <b>{nuage.session?.user?.email}</b></p>
+          <p className="mb-1 text-lg text-white/65">Connecté : <b>{identifiantLisible(nuage.session?.user?.email)}</b></p>
           <p className="mb-3 text-lg text-white/65">Le bar resté sur ce téléphone appartient à un autre compte.</p>
           {bars.length > 0 ? (
             <>

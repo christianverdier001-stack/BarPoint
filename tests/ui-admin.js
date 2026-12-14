@@ -228,6 +228,24 @@ function baseSimulee({ fondateur }) {
   await p.getByRole('tab', { name: 'Journal d’activité' }).click()
   T('D24 Les suspensions et suppressions apparaissent dans le journal', /Bar supprimé · Étoile du Nord/.test(await txt(p)))
   await p.getByRole('tab', { name: 'Bars' }).click()
+  // promoteur qui s'est inscrit avec un numéro de téléphone : numéro lisible, et « Mot de passe perdu » pour lui remettre un mot de passe provisoire
+  F.base.etat.bars.push({ id: 'b7', nom: 'Bar du Port', type: 'Bar', cree_le: il(2), statut: 'essai', plan: 'essentiel', essai_fin: dans(20), statut_le: il(2), promoteur_email: '2290197201909@tel.barpoint.invalid', nb_comptes: 1, nb_invitations: 0, derniere_activite: il(0), gestes_7j: 3 })
+  await p.getByRole('button', { name: 'Actualiser' }).click(); await p.waitForTimeout(500)
+  await p.locator('[data-bar="Vieux Port"]').click(); await p.waitForTimeout(300)
+  T('D25 Un bar créé avec une adresse e-mail n\'a pas la case « Mot de passe perdu »', (await p.getByTestId('remise-mdp').count()) === 0)
+  await p.keyboard.press('Escape'); await p.waitForTimeout(300)
+  await p.locator('[data-bar="Bar du Port"]').click(); await p.waitForTimeout(300)
+  const dt = await p.locator('body').innerText()
+  const rm = p.getByTestId('remise-mdp'); const bouton = rm.getByRole('button', { name: 'Remettre' })
+  T('D26 Un bar créé avec un numéro montre le numéro lisible (+229 01 97 20 19 09) et « Mot de passe perdu »', /\+229 01 97 20 19 09/.test(dt) && !/tel\.barpoint\.invalid/.test(dt) && (await rm.count()) === 1)
+  await rm.locator('#adm-mdp').fill('abc'); const court = await bouton.isDisabled()
+  F.base.etat.appels.length = 0
+  await rm.locator('#adm-mdp').fill('Provisoire-2026'); const pretMdp = await bouton.isEnabled()
+  T('D27 Moins de 6 caractères : bouton grisé ; 6 ou plus : actif, et rien n\'est envoyé avant le clic', court && pretMdp && F.base.etat.appels.filter((a) => a.nom === 'admin_remettre_mot_de_passe').length === 0)
+  await bouton.click(); await p.waitForTimeout(700)
+  const rr = F.base.etat.appels.filter((a) => a.nom === 'admin_remettre_mot_de_passe')
+  T('D28 Le mot de passe part pour le bon bar, un message dit de le donner au promoteur, le champ se vide', rr.length === 1 && rr[0].corps.p_bar === 'b7' && rr[0].corps.p_mdp === 'Provisoire-2026' && /Donne-le au promoteur/.test(await txt(p)) && (await p.locator('#adm-mdp').inputValue()) === '', JSON.stringify(rr[0]?.corps))
+  await p.keyboard.press('Escape'); await p.waitForTimeout(200)
 
   // rechargement : on reste sur la console, sans écran de bar
   await p.reload(); await p.waitForTimeout(1200)

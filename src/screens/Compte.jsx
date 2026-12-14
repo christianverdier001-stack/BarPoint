@@ -7,7 +7,7 @@ import { messageAuth } from '../auth.js'
 import { Retour, Bouton } from '../components/ui.jsx'
 import { marquerSortie } from '../deconnexion.js'
 import { depotLocal } from '../donnees/depotLocal.js'
-import { prenomPropre, resumeBarLocal } from '../domaine/index.js'
+import { prenomPropre, resumeBarLocal, identifiantLisible } from '../domaine/index.js'
 
 const heure = (t) => (t ? new Date(t).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '')
 
@@ -172,7 +172,7 @@ export default function Compte({ allerA, onConnexion }) {
         <div className="mb-2 text-xl font-bold">Compte</div>
         {connecte ? (
           <>
-            <p className="mb-1 text-lg text-white/75">Connecté : <b data-testid="email-connecte">{session.user?.email}</b></p>
+            <p className="mb-1 text-lg text-white/75">Connecté : <b data-testid="email-connecte">{identifiantLisible(session.user?.email)}</b></p>
             {titre && <p className="mb-3 text-lg text-white/75">Ton titre : <b data-testid="titre-compte">{titre}</b></p>}
             {!titre && <div className="mb-2" />}
             <PrenomCompte />

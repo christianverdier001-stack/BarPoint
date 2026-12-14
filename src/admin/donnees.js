@@ -17,5 +17,6 @@ export const chargerTout = async () => {
 export const changerStatut = (bar, statut, motif = '') => appeler('admin_changer_statut', { p_bar: bar, p_statut: statut, p_motif: motif })
 export const prolongerEssai = (bar, jours) => appeler('admin_prolonger_essai', { p_bar: bar, p_jours: jours })
 export const activerAbonnement = (bar, mois, note = '') => appeler('admin_activer_abonnement', { p_bar: bar, p_mois: mois, p_note: note })
+export const remettreMotDePasse = (bar, mdp) => appeler('admin_remettre_mot_de_passe', { p_bar: bar, p_mdp: mdp })
 export const supprimerBar = (bar) => appeler('admin_supprimer_bar', { p_bar: bar })
 export const deconnecter = async () => { try { await client.auth.signOut({ scope: 'local' }) } catch { /* la marque est effacée à l'événement de sortie */ } }

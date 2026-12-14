@@ -4,6 +4,8 @@ import { useEcranPC } from '../ecranLarge.js'
 import { PAIEMENTS } from '../data'
 import { Retour, Bouton, Fleche } from '../components/ui.jsx'
 import EffacerDemo from '../components/EffacerDemo.jsx'
+import SecuriteCompte from '../components/SecuriteCompte.jsx'
+import { identifiantLisible } from '../domaine/index.js'
 import { resume } from './Compte.jsx'
 import { lienQuestion } from './Offre.jsx'
 import { preparerLogo } from '../logoBar.js'
@@ -114,10 +116,12 @@ export default function Reglages({ allerA }) {
       )}
 
       <div className="mb-3 flex flex-col gap-2">
-        {nuage.disponible && <Lien emoji="☁️" titre="Compte et synchronisation" sous={nuage.actif ? `${resume(nuage)?.texte || ''} · ${nuage.bar.nom}` : nuage.session ? `Connecté : ${nuage.session.user?.email}` : 'Garder ton bar en ligne'} onClick={() => allerA('compte')} />}
+        {nuage.disponible && <Lien emoji="☁️" titre="Compte et synchronisation" sous={nuage.actif ? `${resume(nuage)?.texte || ''} · ${nuage.bar.nom}` : nuage.session ? `Connecté : ${identifiantLisible(nuage.session.user?.email)}` : 'Garder ton bar en ligne'} onClick={() => allerA('compte')} />}
         {nuage.actif && promoteur && <Lien emoji="👥" titre="Comptes utilisateurs" sous="Inviter un gérant ou un caissier, régler ce qu'il voit" onClick={() => allerA('comptes')} />}
         {promoteur && <Lien emoji="💾" titre="Sauvegarde et copies" sous={etat.reel ? (sauvegarde.ok ? 'Gardé sur ce téléphone' : '⚠ Impossible de garder') : 'Démo : rien n’est gardé'} onClick={() => allerA('sauvegarde')} />}
       </div>
+
+      {nuage.session && <SecuriteCompte />}
 
       {modifier && <div className="carte mb-3 divide-y divide-white/10 px-4 py-2">
         <Rangee titre="Alerte stock bas (par défaut)" sous="Pour les nouveaux produits. Chaque produit a son propre seuil.">
