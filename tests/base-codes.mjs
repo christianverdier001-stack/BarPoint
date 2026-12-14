@@ -66,6 +66,7 @@ const c1 = await creerCode('Awa, Chez Maman')
   T('CO17', 'Créer, lister, annuler : réservé au fondateur', 'refus ×3', nonF.map((x) => msg(x).slice(0, 18)).join(' | '), nonF.every((x) => !!x.error))
   const lu = await req(U, 'select * from public.code_ouverture')
   T('CO18', 'La table des codes n’est lisible par personne', 'refus', msg(lu).slice(0, 40), !!lu.error)
+  await creerCode('encore libre')
   const liste = await req(F, 'select * from public.admin_codes_ouverture()')
   const par = Object.fromEntries(liste.rows.map((x) => [x.code, x]))
   T('CO19', 'La liste du fondateur dit l’état de chaque code, la note, qui l’a pris et le nom du bar', 'bar_cree / utilise / annule / expire / libre', [par[c1]?.etat, liste.rows.map((x) => x.etat).join(',')].join(' | '),
