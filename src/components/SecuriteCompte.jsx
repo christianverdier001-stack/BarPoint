@@ -102,7 +102,7 @@ export default function SecuriteCompte() {
       {aVerifier && (
         <form onSubmit={verifier} className="carte !border-braise/50 !p-4" data-testid="verif-email">
           <div className="text-xl font-bold">Vérifie ton adresse e-mail</div>
-          <p className="mt-1 text-lg text-white/75">Un code de 6 chiffres est envoyé à <b>{adresse}</b>. Écris-le ici : on saura que l’adresse est bonne.</p>
+          <p className="mt-1 text-lg text-white/75">Un code est envoyé à <b>{adresse}</b>. Écris-le ici : on saura que l’adresse est bonne.</p>
           <label htmlFor="verif-code" className="mb-1 mt-3 block text-base font-bold uppercase tracking-wider text-white/55">Code reçu par e-mail</label>
           <input id="verif-code" inputMode="numeric" autoComplete="one-time-code" maxLength={12} placeholder="123456" value={code} onChange={(e) => setCode(e.target.value)} className={champ} />
           <Bouton type="submit" brille className="mt-3" disabled={occupe || code.replace(/\s/g, '').length < 6}>Vérifier mon adresse</Bouton>

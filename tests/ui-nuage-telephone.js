@@ -89,7 +89,7 @@ const attendre = async (f, ms = 20000, pas = 250) => { const t0 = Date.now(); fo
   await p.locator('#ajout-email-2').fill(emailReel)
   await clic(p, 'Ajouter mon adresse e-mail'); await p.waitForTimeout(2500)
   T('T13 L\'adresse est ajoutée (message de réussite, la carte disparaît)', !!(await attendre(async () => (await p.getByTestId('securite-ok').count()) > 0, 8000)) && (await p.getByTestId('ajout-email').count()) === 0, (await txt(p)).slice(0, 200).replace(/\n+/g, ' | '))
-  T('T13b Un code est demandé pour l\'adresse ajoutée, et la carte « Vérifie ton adresse e-mail » apparaît', p.mails === 1 && (await p.getByTestId('verif-email').count()) === 1 && /Un code de 6 chiffres est envoyé à/.test(await p.getByTestId('verif-email').innerText()), `mails=${p.mails}`)
+  T('T13b Un code est demandé pour l\'adresse ajoutée, et la carte « Vérifie ton adresse e-mail » apparaît', p.mails === 1 && (await p.getByTestId('verif-email').count()) === 1 && /Un code est envoyé à/.test(await p.getByTestId('verif-email').innerText()), `mails=${p.mails}`)
   await p.locator('#verif-code').fill('123456'); await clic(p, 'Vérifier mon adresse'); await p.waitForTimeout(1500)
   T('T13c Un faux code est refusé avec un message clair, et la carte reste', /pas bon, ou il n’est plus valable/.test(await txt(p)) && (await p.getByTestId('verif-email').count()) === 1, (await txt(p)).slice(-200).replace(/\n+/g, ' | '))
   await clic(p, 'Renvoyer le code'); await p.waitForTimeout(600)
