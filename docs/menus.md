@@ -104,3 +104,7 @@ Dans un grand bar, les **serveurs sont à tous les caissiers** : un caissier qui
 ## La démo est gardée sur le téléphone
 La démo n'est pas dans la base : chaque personne a la sienne, dans son navigateur (clé `barpoint-demo`, à part du vrai bar `barpoint-sauvegarde`). Deux promoteurs qui s'exercent ne voient donc jamais les mouvements de l'autre.
 Depuis la version qui garde la démo : ce qu'on y fait (prises, dépenses, réglages) est retrouvé à la prochaine ouverture, tant qu'on ne vide pas les données du navigateur. « Recommencer la démo » (Paramètres) la remet à neuf. Rien n'est gardé tant qu'on n'a fait que regarder la page d'accueil. Créer son vrai bar efface la démo gardée. Un contenu abîmé est ignoré : l'app repart sur une démo neuve.
+
+## Voir la démo après une déconnexion
+Sur la page d'accueil d'après « Me déconnecter » (Se connecter, Créer mon bar), un lien « Voir la démo » ouvre la démo, avec de fausses données. Le temps de cette ouverture de l'app (sessionStorage `barpoint-demo-visite`), l'app ignore le bar du téléphone : son compte, sa configuration et ses copies ne sont jamais touchés. Un bandeau « DÉMO » avec « Quitter la démo » reste en haut. « Quitter la démo », ou fermer l'app, ramène à la page d'accueil de la déconnexion. Toute porte vers un compte (Créer mon bar, Se connecter, Je veux ça) quitte aussi la démo d'abord. « Recommencer la démo » n'efface jamais un vrai bar quand on vient de la démo.
+

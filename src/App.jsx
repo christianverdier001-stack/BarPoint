@@ -24,7 +24,7 @@ import Historique from './screens/Historique.jsx'
 import Landing from './screens/Landing.jsx'
 import Connexion from './screens/Connexion.jsx'
 import { client } from './donnees/clientSupabase.js'
-import { effacerSortie, estSorti, marquerSortie } from './deconnexion.js'
+import { effacerSortie, estSorti, marquerSortie, enDemoVisite, sortirDemoVisite } from './deconnexion.js'
 import { ecranAutorise } from './droitsEcrans.js'
 import Comptes from './screens/Comptes.jsx'
 import Notifications from './screens/Notifications.jsx'
@@ -105,7 +105,7 @@ export default function App() {
   const deconnecter = async () => { marquerSortie(); setConfirmSortie(false); try { await client.auth.signOut({ scope: 'local' }) } catch { /* la session reste, l'écran Compte le dira */ } }
   // l'écran de connexion : null (fermé) | 'connexion' | 'creer' | 'nouveau-mdp' (après le lien reçu par e-mail)
   const [connexion, setConnexion] = useState(() => (typeof window !== 'undefined' && /type=recovery/.test(window.location.hash) ? 'nouveau-mdp' : null))
-  const sorti = nuage.disponible && nuage.session === null && estSorti()
+  const sorti = nuage.disponible && nuage.session === null && estSorti() && !enDemoVisite() // (en « Voir la démo », on est dans la démo : pas de page de déconnexion)
   useEffect(() => { if (nuage.session) { if (estSorti()) allerA('accueil'); effacerSortie(); setSortiVu(false); setConnexion((c) => (c === 'nouveau-mdp' ? c : null)) } }, [nuage.session])
   useEffect(() => {
     if (!client) return undefined
@@ -118,7 +118,8 @@ export default function App() {
   const sansCompte = etat.reel && !nuage.actif ? () => { effacerSortie(); setSortiVu(true); setConnexion(null); allerA('accueil') } : null
   // bar du nuage choisi mais ni compte connecté ni copie sur ce téléphone : on ne peut qu'ouvrir la session
   const portail = nuage.actif && nuage.session === null && !nuage.aCopie
-  const ouvrirConnexion = (mode) => { setSortiVu(true); setConnexion(mode) }
+  // (en « Voir la démo », toute porte vers un compte ramène d'abord à la page d'accueil de la déconnexion)
+  const ouvrirConnexion = (mode) => { if (enDemoVisite()) { sortirDemoVisite(); return }; setSortiVu(true); setConnexion(mode) }
   const modeConnexion = connexion ?? (portail ? 'connexion' : null)
   // retour : impossible si la connexion est obligatoire ; après une déconnexion, on revient à la page d'accueil
   const retourConnexion = sorti ? () => { setConnexion(null); setSortiVu(false) } : portail || connexion === 'nouveau-mdp' ? null : () => setConnexion(null)
@@ -179,6 +180,7 @@ export default function App() {
           <div className="mt-0.5 flex items-center gap-2 text-base text-white/55">
             {!etat.reel && <span className="shrink-0 rounded-md border border-white/20 px-1.5 text-sm font-bold tracking-wider text-white/60">DÉMO</span>}
             {!etat.reel && <span className="truncate font-semibold text-white/75">{etat.nomBar}</span>}
+            {!etat.reel && enDemoVisite() && <button onClick={sortirDemoVisite} className="shrink-0 rounded-md border border-braise/50 px-2 text-sm font-bold text-braise active:scale-95">Quitter la démo</button>}
             <Pastille nuage={nuage} onClick={() => allerA('compte')} />
           </div>
           {etat.typeBar && <div className="text-sm text-white/45">{etat.typeBar}</div>}

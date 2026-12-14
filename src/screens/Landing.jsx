@@ -3,6 +3,7 @@ import { useStore } from '../store.jsx'
 import Braises from '../components/Braises.jsx'
 import { LogoHorizontal } from '../components/ui.jsx'
 import { useCompteur } from '../hooks.js'
+import { entrerDemoVisite } from '../deconnexion.js'
 import { fcfa } from '../utils'
 
 // Page d'accueil : ce que BarPoint fait vraiment, en mouvement. Tout est dessiné ici (pas d'image, pas de script externe).
@@ -161,6 +162,7 @@ export default function Landing({ allerA, onConnexion, sortie = false, onQuitter
       <>
         <button onClick={A[1]} className={`btn-braise ${barre ? '' : 'brille'} ${base} ${g}`}>{A[0]}</button>
         <button onClick={B[1]} className={`btn-verre ${base} ${g}`}>{B[0]}</button>
+        {sortie && nuage.disponible && !barre && <button onClick={entrerDemoVisite} data-testid="voir-demo" className="mt-2 min-h-11 w-full rounded-2xl text-[15px] font-semibold text-white/70 underline underline-offset-4 active:scale-[0.97]">Voir la démo</button>}
       </>
     )
   }

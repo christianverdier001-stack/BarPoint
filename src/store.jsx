@@ -12,6 +12,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { calculer, estRestreint, vueCaisse, prenomPropre, maintenant, etatDepart, nouvelId, detecter, peutRecevoir, ajouterNotifs, SEUIL_DEPENSE_DEFAUT } from './domaine/index.js'
 import { depot } from './donnees/depot.js'
 import { client } from './donnees/clientSupabase.js'
+import { enDemoVisite } from './deconnexion.js'
 import { creerNuage, lireConfig, ecrireConfig, avecEcran } from './donnees/nuage.js'
 import { raisonLisible } from './donnees/depotSupabase.js'
 import { copierSiDue } from './donnees/copiesAuto.js'
@@ -60,7 +61,7 @@ const SYNC_VIDE = { nbEnAttente: 0, enCours: false, horsLigne: false, connexionR
 export function StoreProvider({ children }) {
   // Le bar du nuage choisi sur ce téléphone, s'il y en a un (et seulement si l'app a été construite avec la connexion Supabase)
   const config = useRef(undefined)
-  if (config.current === undefined) config.current = client ? lireConfig(localStorage) : null
+  if (config.current === undefined) config.current = client && !enDemoVisite() ? lireConfig(localStorage) : null
   const cfg = config.current
   const surSync = useRef(() => {})
   const nuage = useRef(null)
@@ -72,6 +73,7 @@ export function StoreProvider({ children }) {
 
   const [etat, setEtat] = useState(() => {
     if (N) return N.depart()
+    if (enDemoVisite()) return { ...(depot.chargerDemo()?.etat || etatDepart()), intro: false, reel: false } // « Voir la démo » : jamais le bar du téléphone
     const s = depot.charger()
     if (s) return s.etat
     return depot.chargerDemo()?.etat || etatDepart() // pas de vrai bar : la démo là où on l'avait laissée
@@ -221,7 +223,8 @@ export function StoreProvider({ children }) {
       const p = N.peutCloturer()
       if (!p.ok) { geste = { type: 'TOAST', texte: p.raison, ton: 'erreur' }; accepte = false }
     } else if (geste.type === 'REMETTRE_DEMO') {
-      depot.effacer(); depot.effacerDemo()
+      if (ref.current.reel) depot.effacer() // (depuis la démo, rien d'un vrai bar n'est touché)
+      depot.effacerDemo()
     } else if (geste.type === 'EFFACER_DEMO') {
       if (!ref.current.reel) depot.effacerDemo()
     } else if (geste.type === 'COMMENCER_REEL') {
