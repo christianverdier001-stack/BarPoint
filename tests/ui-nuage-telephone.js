@@ -79,7 +79,9 @@ const attendre = async (f, ms = 20000, pas = 250) => { const t0 = Date.now(); fo
   await p.getByRole('button', { name: 'Menu', exact: true }).click(); await p.waitForTimeout(300); await p.getByText('Paramètres', { exact: true }).first().click(); await p.waitForTimeout(500)
   const t5 = await txt(p)
   T('T8 Paramètres n\'a plus de carte « adresse e-mail » : seulement « Changer mon mot de passe » avec le conseil WhatsApp', (await p.getByTestId('ajout-email').count()) === 0 && (await p.getByRole('button', { name: 'Changer mon mot de passe' }).count()) === 1 && /Si tu le perds, écris-nous sur WhatsApp/.test(t5))
-  T('T9 « Connecté : » affiche le numéro lisible, pas le pseudo-e-mail', /\+229 01 00/.test(t5) && !/tel\.barpoint\.invalid/.test(t5))
+  await p.getByText('Compte et synchronisation', { exact: true }).first().click(); await p.waitForTimeout(600)
+  const t6 = await txt(p)
+  T('T9 L\'écran Compte affiche le numéro lisible, pas le pseudo-e-mail', /\+229 01 00/.test(t6) && !/tel\.barpoint\.invalid/.test(t6), t6.slice(0, 200).replace(/\n+/g, ' | '))
 
   // ---------- 5) Mot de passe perdu : le fondateur remet un mot de passe provisoire ----------
   const court = await f.rpc('admin_remettre_mot_de_passe', { p_bar: barId, p_mdp: 'abc' })
