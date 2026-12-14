@@ -8,6 +8,7 @@ const HOTE = 'pjugenjfdrsdnwdflcch.supabase.co'
 const { createClient } = require(process.env.SUPABASE_JS || './node_modules/@supabase/supabase-js')
 const res = []
 const T = (nom, ok, info = '') => { res.push({ nom, ok }); console.log(`${ok ? 'OK   ' : 'ECHEC'} ${nom}${info ? ' : ' + info : ''}`) }
+const codesOuv = (process.env.CODES_OUVERTURE || '').split(',').filter(Boolean); const codeOuv = () => codesOuv.shift() // codes d'ouverture de test donnés par le lanceur (lancer-ui-nuage.sh)
 const s = Date.now().toString(36)
 const mdp = `Tst-${s}-Zx9`
 const emailP = `test-barpoint-mc-p-${s}@gmail.com`, emailA = `test-barpoint-mc-a-${s}@gmail.com`, emailK = `test-barpoint-mc-k-${s}@gmail.com`
@@ -35,7 +36,7 @@ const attendre = async (f, ms = 20000, pas = 250) => { const t0 = Date.now(); fo
   await p.getByTestId('landing').getByRole('button', { name: 'Créer mon bar' }).first().click().catch(() => {})
   await p.waitForTimeout(400)
   if (!(await p.getByTestId('ecran-connexion').count())) { await p.getByRole('button', { name: /^Se connecter$/ }).first().click(); await p.waitForTimeout(300); await clic(p, 'Créer un bar') }
-  await p.locator('#creer-nom-bar').fill(nomBar); await p.locator('#compte-prenom').fill('Promo'); await p.locator('#compte-email').fill(emailP); await p.locator('#compte-mdp').fill(mdp)
+  await p.locator('#creer-nom-bar').fill(nomBar); await p.locator('#creer-code').fill(codeOuv()); await p.locator('#compte-prenom').fill('Promo'); await p.locator('#compte-email').fill(emailP); await p.locator('#compte-mdp').fill(mdp)
   await Promise.all([p.waitForNavigation({ timeout: 25000 }).catch(() => null), clic(p, 'Créer mon bar')])
   await p.waitForTimeout(1000)
   T('M1 Le promoteur a son bar', (await txt(p)).includes(nomBar))

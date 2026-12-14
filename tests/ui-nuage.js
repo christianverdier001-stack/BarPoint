@@ -6,6 +6,7 @@ const HOTE = 'pjugenjfdrsdnwdflcch.supabase.co'
 const { createClient } = require(process.env.SUPABASE_JS || './node_modules/@supabase/supabase-js')
 const res = []
 const T = (nom, ok, info = '') => { res.push({ nom, ok }); console.log(`${ok ? 'OK   ' : 'ECHEC'} ${nom}${info ? ' : ' + info : ''}`) }
+const codesOuv = (process.env.CODES_OUVERTURE || '').split(',').filter(Boolean); const codeOuv = () => codesOuv.shift() // codes d'ouverture de test donnés par le lanceur (lancer-ui-nuage.sh)
 const suffixe = Date.now().toString(36)
 const email = `test-barpoint-ui-${suffixe}@gmail.com`, mdp = `Tst-${suffixe}-Zx9`, nomBar = `Bar test UI ${suffixe}`
 const attendre = async (f, ms = 20000, pas = 250) => { const t0 = Date.now(); for (;;) { try { const v = await f(); if (v) return v } catch { /* on réessaie */ } if (Date.now() - t0 > ms) return false; await new Promise((r) => setTimeout(r, pas)) } }
@@ -57,7 +58,7 @@ const attendre = async (f, ms = 20000, pas = 250) => { const t0 = Date.now(); fo
   await clic(p, 'Se connecter ou créer un compte')
   T('C1b Un vrai écran de connexion s\'ouvre (e-mail, mot de passe, mot de passe oublié, onglets E-mail et Téléphone, E-mail d\'abord)', (await p.getByTestId('ecran-connexion').count()) === 1 && (await p.locator('#compte-email').count()) === 1 && /Mot de passe oublié/.test(await txt(p)) && (await p.getByTestId('moyen-email').getAttribute('aria-selected')) === 'true' && (await p.getByTestId('moyen-tel').count()) === 1)
   await clic(p, 'Créer un bar')
-  await p.locator('#creer-nom-bar').fill(nomBar); await p.locator('#compte-prenom').fill('Test'); await p.locator('#compte-email').fill(email); await p.locator('#compte-mdp').fill(mdp)
+  await p.locator('#creer-nom-bar').fill(nomBar); await p.locator('#creer-code').fill(codeOuv()); await p.locator('#compte-prenom').fill('Test'); await p.locator('#compte-email').fill(email); await p.locator('#compte-mdp').fill(mdp)
   await Promise.all([p.waitForNavigation({ timeout: 25000 }).catch(() => null), clic(p, 'Créer mon bar')])
   await p.waitForTimeout(800)
   T('C2a Le bar créé est ouvert, avec son nom', (await txt(p)).includes(nomBar))
@@ -154,7 +155,7 @@ const attendre = async (f, ms = 20000, pas = 250) => { const t0 = Date.now(); fo
   await c.goto(URL_APP); await c.waitForTimeout(800)
   await c.getByRole('button', { name: 'Créer mon bar', exact: true }).first().click(); await c.waitForTimeout(500)
   T('C10a « Créer mon bar » ouvre un seul formulaire (nom, e-mail, mot de passe)', (await c.locator('#creer-nom-bar').count()) === 1 && (await c.locator('#compte-email').count()) === 1 && (await c.locator('#compte-mdp').count()) === 1)
-  await c.locator('#creer-nom-bar').fill(nomBar2); await c.locator('#compte-prenom').fill('Test'); await c.locator('#compte-email').fill(email2); await c.locator('#compte-mdp').fill(mdp)
+  await c.locator('#creer-nom-bar').fill(nomBar2); await c.locator('#creer-code').fill(codeOuv()); await c.locator('#compte-prenom').fill('Test'); await c.locator('#compte-email').fill(email2); await c.locator('#compte-mdp').fill(mdp)
   await c.getByRole('button', { name: 'Créer mon bar', exact: true }).first().click()
   T('C10b Le compte et le bar sont créés d\'un coup : le nom du bar est en haut', await attendre(async () => (await c.getByTestId('nom-du-bar').innerText().catch(() => '')).includes(nomBar2), 30000), (await txt(c)).slice(0, 120).replace(/\n/g, ' '))
   T('C10c Aucune erreur JavaScript pendant la création', C.page.erreurs.length === 0, C.page.erreurs.join('|'))

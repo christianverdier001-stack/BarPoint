@@ -7,10 +7,13 @@ import { WHATSAPP_DEMANDES } from '../config.js'
 export const lienDemande = (bar, tel) =>
   `https://wa.me/${WHATSAPP_DEMANDES}?text=${encodeURIComponent(`Bonjour, je veux BarPoint dans mon bar.\nBar : ${bar}\nMon numéro WhatsApp : ${tel}`)}`
 
+// Un promoteur qui a perdu son mot de passe : il écrit au fondateur, qui vérifie qui il est et remet un mot de passe provisoire (console fondateur).
+export const lienMotDePasse = (identifiant, parNumero = false) =>
+  `https://wa.me/${WHATSAPP_DEMANDES}?text=${encodeURIComponent(`Bonjour, j'ai perdu mon mot de passe BarPoint.\n${parNumero ? 'Mon compte est créé avec le numéro' : 'Mon compte est créé avec l\'adresse'} : ${identifiant}`)}`
+// Quelqu'un qui veut ouvrir un bar demande son code d'ouverture au fondateur
+export const lienCodeOuverture = (bar) =>
+  `https://wa.me/${WHATSAPP_DEMANDES}?text=${encodeURIComponent(`Bonjour, je veux ouvrir mon bar sur BarPoint. Pouvez-vous me donner un code d'ouverture ?${bar ? `\nNom du bar : ${bar}` : ''}`)}`
 // Un gérant qui utilise déjà son vrai bar et veut juste nous écrire (question, souci) : même numéro, autre message
-// Un promoteur sans e-mail qui a perdu son mot de passe : il écrit au fondateur, qui vérifie qui il est et remet un mot de passe provisoire.
-export const lienMotDePasse = (telephone) =>
-  `https://wa.me/${WHATSAPP_DEMANDES}?text=${encodeURIComponent(`Bonjour, j'ai perdu mon mot de passe BarPoint.\nMon compte est créé avec le numéro : ${telephone}`)}`
 export const lienQuestion = (bar) =>
   `https://wa.me/${WHATSAPP_DEMANDES}?text=${encodeURIComponent(`Bonjour, j'ai une question sur BarPoint.${bar ? `\nBar : ${bar}` : ''}`)}`
 

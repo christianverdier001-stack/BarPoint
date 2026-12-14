@@ -1,7 +1,7 @@
 // Un seul mois gratuit par personne : l'e-mail « réel », l'appareil, et les indices faibles (réseau, nom). Sur un vrai PostgreSQL local.
 // La règle est douce (la fin d'essai du nouveau bar est celle de l'ancien), réversible, et ne fait JAMAIS échouer la création d'un bar.
 import { readFileSync } from 'node:fs'
-import { pool, admin, req, T, bilan, randomUUID, code } from './base-lib.mjs'
+import { pool, admin, req, T, bilan, randomUUID, code, donnerCode } from './base-lib.mjs'
 
 const MIG = readFileSync(`${process.env.MIGRATIONS}/20261226000000_anti_doublons.sql`, 'utf8')
 const MIG2 = readFileSync(`${process.env.MIGRATIONS}/20261226000100_anti_doublons_sans_tests.sql`, 'utf8')
@@ -13,6 +13,7 @@ const uniq = () => randomUUID().slice(0, 8)
 const IP = (ip) => ({ 'cf-connecting-ip': ip })
 // Un vrai « création de bar » depuis l'app : la fonction publique, comme le téléphone (avec ou sans en-têtes réseau)
 const creer = async (uid, nom, entetes = null) => {
+  await donnerCode(uid)
   const r = await req(uid, 'select public.creer_etablissement($1, $2) as id', [nom, ''], 'authenticated', entetes)
   if (r.error) throw new Error(`création refusée : ${r.error.message}`)
   return r.rows[0].id

@@ -7,6 +7,7 @@ const HOTE = 'pjugenjfdrsdnwdflcch.supabase.co'
 const { createClient } = require(process.env.SUPABASE_JS || './node_modules/@supabase/supabase-js')
 const res = []
 const T = (nom, ok, info = '') => { res.push({ nom, ok }); console.log(`${ok ? 'OK   ' : 'ECHEC'} ${nom}${info ? ' : ' + info : ''}`) }
+const codesOuv = (process.env.CODES_OUVERTURE || '').split(',').filter(Boolean); const codeOuv = () => codesOuv.shift() // codes d'ouverture de test donnés par le lanceur (lancer-ui-nuage.sh)
 const s = Date.now().toString(36)
 const mdp = `Tst-${s}-Zx9`
 const emailA = `test-barpoint-2c-a-${s}@gmail.com`, emailB = `test-barpoint-2c-b-${s}@gmail.com`, emailC = `test-barpoint-2c-c-${s}@gmail.com`, emailX = `test-barpoint-2c-x-${s}@gmail.com`
@@ -38,6 +39,7 @@ const attendre = async (f, ms = 20000, pas = 250) => { const t0 = Date.now(); fo
     const c = cree(); const r = await c.auth.signUp({ email, password: mdp })
     if (r.error || !r.data.session) throw new Error('compte test non créé : ' + (r.error?.message || 'pas de session'))
     const ids = []
+    const u = await c.rpc('utiliser_code_ouverture', { p_code: codeOuv() }); if (u.error) throw new Error('code d’ouverture refusé : ' + u.error.message)
     for (const n of noms) { const e = await c.rpc('creer_etablissement', { p_nom: n, p_type: '' }); if (e.error) throw new Error(e.error.message); ids.push(e.data) }
     return ids
   }
@@ -58,7 +60,7 @@ const attendre = async (f, ms = 20000, pas = 250) => { const t0 = Date.now(); fo
   await p.goto(URL_APP); await p.waitForTimeout(700)
   await p.getByTestId('landing').getByRole('button', { name: 'Créer mon bar' }).first().click().catch(() => {}); await p.waitForTimeout(400)
   if (!(await p.getByTestId('ecran-connexion').count())) { await p.getByRole('button', { name: /^Se connecter$/ }).first().click(); await p.waitForTimeout(300); await clic('Créer un bar') }
-  await p.locator('#creer-nom-bar').fill(nomA); await p.locator('#compte-prenom').fill('Test'); await p.locator('#compte-email').fill(emailA); await p.locator('#compte-mdp').fill(mdp)
+  await p.locator('#creer-nom-bar').fill(nomA); await p.locator('#creer-code').fill(codeOuv()); await p.locator('#compte-prenom').fill('Test'); await p.locator('#compte-email').fill(emailA); await p.locator('#compte-mdp').fill(mdp)
   await Promise.all([p.waitForNavigation({ timeout: 25000 }).catch(() => null), clic('Créer mon bar')])
   await p.waitForTimeout(1200)
   T('D1 Le compte A a son bar ouvert sur le téléphone', (await nomBar()).includes(nomA) || (await txt()).includes(nomA))

@@ -4,6 +4,7 @@ const { chromium } = require('playwright')
 const URL_APP = process.env.URL_APP || 'http://localhost:8766/index.html'
 const res = []
 const T = (nom, ok, info = '') => { res.push({ nom, ok }); console.log(`${ok ? 'OK   ' : 'ECHEC'} ${nom}${info ? ' : ' + info : ''}`) }
+const codesOuv = (process.env.CODES_OUVERTURE || '').split(',').filter(Boolean); const codeOuv = () => codesOuv.shift() // codes d'ouverture de test donnés par le lanceur (lancer-ui-nuage.sh)
 const suffixe = Date.now().toString(36)
 const email = `test-barpoint-prenom-${suffixe}@gmail.com`, mdp = `Tst-${suffixe}-Zx9`
 const nomBar = `Bar prénom ${suffixe}`
@@ -20,7 +21,7 @@ const nomBar = `Bar prénom ${suffixe}`
   if (!(await p.getByTestId('ecran-connexion').count())) { await p.getByRole('button', { name: /^Se connecter$/ }).first().click(); await p.waitForTimeout(300); await clic('Créer un bar') }
   await p.locator('#creer-nom-bar').waitFor({ timeout: 8000 }).catch(() => {})
   T('P1 La création du compte demande le prénom', (await p.locator('#compte-prenom').count()) === 1 && /ton prénom/i.test(await txt()))
-  await p.locator('#creer-nom-bar').fill(nomBar); await p.locator('#compte-email').fill(email); await p.locator('#compte-mdp').fill(mdp)
+  await p.locator('#creer-nom-bar').fill(nomBar); await p.locator('#creer-code').fill(codeOuv()); await p.locator('#compte-email').fill(email); await p.locator('#compte-mdp').fill(mdp)
   T('P2 Sans prénom, on ne peut pas créer', await p.getByRole('button', { name: 'Créer mon bar' }).first().isDisabled())
   await p.locator('#compte-prenom').fill('  céline ')
   await p.screenshot({ path: (process.env.CAPTURE || 'accueil-prenom.png').replace('accueil', 'creation') })

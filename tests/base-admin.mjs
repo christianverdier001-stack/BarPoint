@@ -1,7 +1,7 @@
 // Console du fondateur : accès réservé, suspension d'un bar refusée par la base, journal qui ne se modifie pas, aucun montant qui sort.
 // Sur un vrai PostgreSQL local.
 import { readFileSync } from 'node:fs'
-import { pool, admin, req, T, bilan, creerUtilisateur, creerBar, ajouterMembre, envoyer, code, randomUUID } from './base-lib.mjs'
+import { pool, admin, req, T, bilan, creerUtilisateur, creerBar, ajouterMembre, envoyer, code, randomUUID, donnerCode } from './base-lib.mjs'
 
 const MIG_FONDATEUR = readFileSync(`${process.env.MIGRATIONS}/20261223000100_fondateur_initial.sql`, 'utf8')
 const P = await creerUtilisateur('promoteur'), C = await creerUtilisateur('caissier'), X = await creerUtilisateur('autre'), Z = await creerUtilisateur('intrus')
@@ -77,6 +77,7 @@ let lignes
 
 // ---------- Nouveau bar : un essai de 30 jours ----------
 {
+  await donnerCode(Z)
   const neuf = await req(Z, "select public.creer_etablissement('Bar neuf', 'Bar') as id")
   const l = (await admin('select statut, plan, essai_fin from public.etablissement where id = $1', [neuf.rows[0].id])).rows[0]
   const jours = Math.round((new Date(l.essai_fin) - Date.now()) / 86400000)

@@ -1,13 +1,13 @@
 // LA CONSOLE DU FONDATEUR. Une seule personne y entre : le fondateur de BarPoint (la base le vérifie à chaque demande).
 // Elle voit des compteurs par bar (jamais les ventes ni la caisse d'un promoteur) et peut suspendre, réactiver, activer un abonnement, prolonger un essai.
-import { identifiantLisible, estEmailTelephone } from '../domaine/index.js'
+import { identifiantLisible, codeLisible } from '../domaine/index.js'
 import MiseAJour from '../components/MiseAJour.jsx'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Bouton, Carte, Logo } from '../components/ui.jsx'
 import { NOM_DOUBLON, NOM_RAISON, NOM_STATUT, STATUTS, statutAvecDuree, TRIS, bonsEnCsv, DUREES_ABONNEMENT, compteurs, doublonsDe, filtrerBars, finAbonnementPrevue, joursAbonnement, joursDEssai, peutCocher, peutSupprimer, peutSuspendre, raisonsDeSurveillance, statutDeReactivation } from '../domaine/plateforme.js'
 import { proposerFichier } from '../fichier.js'
 import { marquerSortie } from '../deconnexion.js'
-import { activerAbonnement, changerStatut, chargerTout, deconnecter, prolongerEssai, supprimerBar, remettreMotDePasse } from './donnees.js'
+import { activerAbonnement, changerStatut, chargerTout, deconnecter, prolongerEssai, supprimerBar, remettreMotDePasse, creerCode, annulerCode } from './donnees.js'
 
 const jour = (x) => (x ? new Date(x).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }) : '')
 const heure = (x) => (x ? new Date(x).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '')
@@ -19,7 +19,7 @@ const ilYa = (x, maintenant = Date.now()) => {
 const COULEUR_STATUT = { actif: 'bg-argent/15 text-argent', essai: 'bg-braise/15 text-braise', suspendu: 'bg-alerte/15 text-alerte', resilie: 'bg-white/10 text-white/55' }
 const ACTION = { bar_cree: 'Bar créé', compte_rejoint: 'Un compte a rejoint le bar', statut: 'Statut changé', plan: 'Plan changé', essai: 'Essai prolongé', supprime: 'Bar supprimé', mot_de_passe: 'Mot de passe remis' }
 const ETAT_INVITATION = { en_attente: ['En attente', 'bg-braise/15 text-braise'], utilisee: ['Utilisée', 'bg-argent/15 text-argent'], annulee: ['Annulée', 'bg-white/10 text-white/55'], expiree: ['Expirée', 'bg-white/10 text-white/55'] }
-const MESSAGES = { pas_fondateur: 'Ce compte n’est pas celui du fondateur.', bar_inconnu: 'Ce bar n’existe plus.', statut_invalide: 'Statut inconnu.', plan_invalide: 'Plan inconnu.', jours_invalide: 'Nombre de jours invalide.', bar_non_suspendu: 'Ce bar n’est pas suspendu : suspends-le d’abord.', bar_introuvable: 'Ce bar n’existe plus.', mot_de_passe_invalide: 'Le mot de passe doit avoir au moins 6 caractères.' }
+const MESSAGES = { pas_fondateur: 'Ce compte n’est pas celui du fondateur.', bar_inconnu: 'Ce bar n’existe plus.', statut_invalide: 'Statut inconnu.', plan_invalide: 'Plan inconnu.', jours_invalide: 'Nombre de jours invalide.', bar_non_suspendu: 'Ce bar n’est pas suspendu : suspends-le d’abord.', code_inconnu: 'Ce code n’existe pas.', code_utilise: 'Ce code est déjà pris : on ne peut plus l’annuler.', bar_introuvable: 'Ce bar n’existe plus.', mot_de_passe_invalide: 'Le mot de passe doit avoir au moins 6 caractères.' }
 const messageErreur = (e) => { const m = String(e?.message || e); return MESSAGES[m] || (/fetch|network|failed/i.test(m) ? 'Pas de connexion à internet.' : 'Ça n’a pas marché. Réessaie.') }
 
 const Corbeille = () => (
@@ -166,6 +166,59 @@ function ConfirmationSuppression({ bars, onFermer, onValider, occupe }) {
   )
 }
 
+const ETAT_CODE = { libre: ['Libre', 'bg-argent/15 text-argent'], utilise: ['Pris, bar pas encore créé', 'bg-braise/15 text-braise'], bar_cree: ['Bar créé', 'bg-white/10 text-white/70'], annule: ['Annulé', 'bg-white/10 text-white/55'], expire: ['Expiré', 'bg-white/10 text-white/55'] }
+
+// Les codes d'ouverture : sans code donné par le fondateur, personne ne peut ouvrir un bar. Un code sert une fois, vaut 30 jours.
+function PanneauCodes({ codes, agir, occupe }) {
+  const [note, setNote] = useState('')
+  const [dernier, setDernier] = useState(null)
+  const [copie, setCopie] = useState(null)
+  const message = (c) => `Bonjour, voici ton code d’ouverture BarPoint : ${codeLisible(c)}\nVa sur ${window.location.origin}, touche « Créer mon bar » et écris ce code. Il sert une seule fois et vaut 30 jours.`
+  const copier = async (c) => { try { await navigator.clipboard.writeText(message(c)); setCopie(c) } catch { setCopie(null) } }
+  const creer = () => agir(async () => { setDernier(await creerCode(note.trim())); setNote('') }, 'Code créé. Envoie-le à la personne.')
+  return (
+    <div data-testid="codes-ouverture">
+      <Carte className="mb-3 !p-3">
+        <label htmlFor="adm-code-note" className="mb-1 block text-lg font-semibold text-white/70">Pour qui est ce code ?</label>
+        <input id="adm-code-note" value={note} maxLength={80} onChange={(e) => setNote(e.target.value)} placeholder="Ex : Awa, bar Chez Maman"
+          className="mb-3 h-11 w-full rounded-2xl border-2 border-white/15 bg-white/5 px-4 text-xl font-bold text-white placeholder:text-white/35" />
+        <Bouton disabled={occupe} onClick={creer}>Créer un code d’ouverture</Bouton>
+        {dernier && (
+          <div className="mt-3 rounded-2xl bg-white/5 p-3" data-testid="code-cree">
+            <p className="text-base text-white/55">Nouveau code</p>
+            <p className="text-3xl font-black tracking-widest text-braise">{codeLisible(dernier)}</p>
+          </div>
+        )}
+      </Carte>
+      <ul className="space-y-2">
+        {codes.map((c) => {
+          const [nom, cl] = ETAT_CODE[c.etat] || [c.etat, 'bg-white/10 text-white/55']
+          return (
+            <li key={c.code} data-code={c.code}>
+              <Carte className="!p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-xl font-black tracking-wider">{codeLisible(c.code)}</p>
+                  <Pastille className={cl}>{nom}</Pastille>
+                </div>
+                <p className="truncate text-lg text-white/65">{c.note || 'Sans nom'} · créé le {jour(c.cree_le)}{c.etat === 'libre' ? `, valable jusqu’au ${jour(c.expire_le)}` : ''}</p>
+                {c.utilise_par && <p className="truncate text-lg text-white/55">Pris par {identifiantLisible(c.utilise_par)}{c.bar ? ` · bar « ${c.bar} »` : ''}</p>}
+                {c.etat === 'libre' && (
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    <a href={`https://wa.me/?text=${encodeURIComponent(message(c.code))}`} target="_blank" rel="noreferrer" className="inline-flex min-h-10 items-center rounded-xl bg-white/8 px-3 text-lg font-semibold text-white/80">Envoyer sur WhatsApp</a>
+                    <button type="button" onClick={() => copier(c.code)} className="min-h-10 rounded-xl bg-white/8 px-3 text-lg font-semibold text-white/80">{copie === c.code ? 'Copié ✓' : 'Copier le message'}</button>
+                    <button type="button" disabled={occupe} onClick={() => agir(() => annulerCode(c.code), 'Code annulé.')} className="min-h-10 rounded-xl bg-alerte/15 px-3 text-lg font-semibold text-alerte">Annuler</button>
+                  </div>
+                )}
+              </Carte>
+            </li>
+          )
+        })}
+        {!codes.length && <p className="py-8 text-center text-xl text-white/55">Aucun code pour l’instant.</p>}
+      </ul>
+    </div>
+  )
+}
+
 function Detail({ bar, maintenant, onFermer, agir, occupe, onStatut }) {
   const raisons = raisonsDeSurveillance(bar, maintenant)
   const j = joursDEssai(bar, maintenant)
@@ -201,10 +254,10 @@ function Detail({ bar, maintenant, onFermer, agir, occupe, onStatut }) {
           <button key={n} type="button" disabled={occupe} onClick={() => agir(() => prolongerEssai(bar.id, n), `Essai prolongé de ${n} jours.`)} className="min-h-10 rounded-xl bg-white/8 px-3 text-lg font-semibold text-white/80">+ {n} jours</button>
         ))}
       </div>
-      {estEmailTelephone(bar.promoteur_email) && (
+      {bar.promoteur_email && (
         <div className="mb-3" data-testid="remise-mdp">
-          <h3 className="mb-2 text-lg font-bold text-white/70">Mot de passe perdu (compte par téléphone)</h3>
-          <p className="mb-2 text-base text-white/55">Ce promoteur n’a pas d’adresse e-mail. Tu lui donnes un mot de passe provisoire, il le change ensuite dans Paramètres.</p>
+          <h3 className="mb-2 text-lg font-bold text-white/70">Mot de passe perdu</h3>
+          <p className="mb-2 text-base text-white/55">Après avoir vérifié que c’est bien le promoteur (WhatsApp), tu lui donnes un mot de passe provisoire. Il le change ensuite dans Paramètres.</p>
           <div className="flex gap-2">
             <input id="adm-mdp" aria-label="Mot de passe provisoire" value={mdp} maxLength={72} onChange={(e) => setMdp(e.target.value)} placeholder="6 caractères minimum"
               className="h-11 min-w-0 flex-1 rounded-2xl border-2 border-white/15 bg-white/5 px-4 text-xl font-bold text-white placeholder:text-white/35" />
@@ -339,7 +392,7 @@ export default function Administration() {
             </div>
 
             <div className="verre mb-4 flex gap-1 rounded-xl p-1" role="tablist">
-              {[['bars', 'Bars'], ['invitations', 'Invitations'], ['journal', 'Journal d’activité']].map(([id, label]) => (
+              {[['bars', 'Bars'], ['codes', 'Codes'], ['invitations', 'Invitations'], ['journal', 'Journal']].map(([id, label]) => (
                 <button key={id} type="button" role="tab" aria-selected={onglet === id} onClick={() => setOnglet(id)}
                   className={`min-h-10 flex-1 rounded-lg px-2 text-lg font-semibold transition ${onglet === id ? 'btn-braise' : 'text-white/60'}`}>{label}</button>
               ))}
@@ -401,6 +454,8 @@ export default function Administration() {
                 {!liste.length && <p className="py-8 text-center text-xl text-white/55">Aucun bar ne correspond.</p>}
               </>
             )}
+
+            {onglet === 'codes' && <PanneauCodes codes={donnees.codes || []} agir={agir} occupe={occupe} />}
 
             {onglet === 'invitations' && (
               <ul className="space-y-2">

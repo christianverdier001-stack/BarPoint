@@ -46,6 +46,8 @@ const G = await inscrire('gerant')
 T('R3', 'Inscription d’un compte (vraie authentification)', 'une session valide', G ? G.email : 'impossible', !!G)
 if (!G) { bilan('reel-supabase'); process.exit(1) }
 const depotG0 = M.creerDepotSupabase({ client: G.c, etablissementId: 'x' })
+// ouvrir un bar demande un code d'ouverture du fondateur : donne-le dans CODE_OUVERTURE (un code de test, voir tests/codes-reel.mjs)
+if (process.env.CODE_OUVERTURE) await G.c.rpc('utiliser_code_ouverture', { p_code: process.env.CODE_OUVERTURE })
 const barId = await depotG0.creerEtablissement(`test-barpoint-${suffixe}`, 'Test')
 T('R4', 'Le gérant crée un bar (fonction creer_etablissement)', 'un identifiant de bar', String(barId), typeof barId === 'string' && barId.length === 36)
 const tel = M.creerDepotSupabase({ client: G.c, etablissementId: barId })

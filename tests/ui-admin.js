@@ -20,6 +20,7 @@ function baseSimulee({ fondateur }) {
       { id: 'i1', bar_id: 'b1', bar: 'Chez Maman Adèle', nom: 'Awa', libelle: 'Serveuse', cree_le: il(1), expire_le: dans(6), etat: 'en_attente' },
       { id: 'i2', bar_id: 'b2', bar: 'Le Palmier', nom: 'Koffi', libelle: 'Caissier', cree_le: il(4), expire_le: dans(3), etat: 'utilisee' },
     ],
+    codes: [],
     journal: [{ le: il(0), action: 'bar_cree', nom_bar: 'Le Palmier', detail: '' }],
     appels: [], estFondateurAppels: 0, coupure: false, refuserSuppression: false, doublons: [], doublonsEnPanne: false, versionEnLigne: null,
   }
@@ -45,6 +46,9 @@ function baseSimulee({ fondateur }) {
           if (nom === 'admin_bars') return reponse(route, etat.bars)
           if (nom === 'admin_invitations') return reponse(route, etat.invitations)
           if (nom === 'admin_journal') return reponse(route, etat.journal)
+          if (nom === 'admin_codes_ouverture') return reponse(route, etat.codes)
+          if (nom === 'admin_creer_code_ouverture') { const c = (corps.p_note ? 'A1B2C3D4E5F' : '9F8E7D6C5B4') + String(etat.codes.length); etat.codes.unshift({ code: c, note: corps.p_note || '', cree_le: new Date().toISOString(), expire_le: dans(30), etat: 'libre', utilise_par: '', utilise_le: null, bar: '' }); return reponse(route, c) }
+          if (nom === 'admin_annuler_code_ouverture') { const c = etat.codes.find((x) => x.code === corps.p_code); if (c) c.etat = 'annule'; return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*' } }) }
           if (nom === 'admin_doublons') return etat.doublonsEnPanne ? reponse(route, { message: 'function not found', code: 'PGRST202' }, 404) : reponse(route, etat.doublons)
           const b = etat.bars.find((x) => x.id === corps.p_bar)
           if (nom === 'admin_changer_statut' && b) { etat.journal.unshift({ le: new Date().toISOString(), action: 'statut', nom_bar: b.nom, detail: `${b.statut} → ${corps.p_statut}${corps.p_motif ? ' : ' + corps.p_motif : ''}` }); b.statut = corps.p_statut }
@@ -145,7 +149,7 @@ function baseSimulee({ fondateur }) {
   // invitations, journal
   await p.getByRole('tab', { name: 'Invitations' }).click()
   T('A21 Onglet Invitations : bar, nom et état, sans aucun code', /Chez Maman Adèle/.test(await txt(p)) && /En attente/.test(await txt(p)) && /Utilisée/.test(await txt(p)) && !/[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}/.test(await txt(p)))
-  await p.getByRole('tab', { name: 'Journal d’activité' }).click()
+  await p.getByRole('tab', { name: 'Journal' }).click()
   T('A22 Onglet Journal : la suspension et la réactivation y sont, avec le motif', /Statut changé · Le Palmier/.test(await txt(p)) && /abonnement non payé/.test(await txt(p)))
   await p.getByRole('tab', { name: 'Bars' }).click()
 
@@ -225,14 +229,14 @@ function baseSimulee({ fondateur }) {
   await p.getByRole('button', { name: 'Sélectionner' }).click()
   await bt('Annuler').click()
   T('D23 « Annuler » quitte le mode sélection', await p.getByTestId('barre-selection').count() === 0 && await p.getByRole('checkbox').count() === 0)
-  await p.getByRole('tab', { name: 'Journal d’activité' }).click()
+  await p.getByRole('tab', { name: 'Journal' }).click()
   T('D24 Les suspensions et suppressions apparaissent dans le journal', /Bar supprimé · Étoile du Nord/.test(await txt(p)))
   await p.getByRole('tab', { name: 'Bars' }).click()
   // promoteur qui s'est inscrit avec un numéro de téléphone : numéro lisible, et « Mot de passe perdu » pour lui remettre un mot de passe provisoire
   F.base.etat.bars.push({ id: 'b7', nom: 'Bar du Port', type: 'Bar', cree_le: il(2), statut: 'essai', plan: 'essentiel', essai_fin: dans(20), statut_le: il(2), promoteur_email: '2290197201909@tel.barpoint.invalid', nb_comptes: 1, nb_invitations: 0, derniere_activite: il(0), gestes_7j: 3 })
   await p.getByRole('button', { name: 'Actualiser' }).click(); await p.waitForTimeout(500)
   await p.locator('[data-bar="Vieux Port"]').click(); await p.waitForTimeout(300)
-  T('D25 Un bar créé avec une adresse e-mail n\'a pas la case « Mot de passe perdu »', (await p.getByTestId('remise-mdp').count()) === 0)
+  T('D25 Un bar créé avec une adresse e-mail a aussi « Mot de passe perdu » (plus d\'e-mail de récupération : le fondateur remet un mot de passe provisoire)', (await p.getByTestId('remise-mdp').count()) === 1)
   await p.keyboard.press('Escape'); await p.waitForTimeout(300)
   await p.locator('[data-bar="Bar du Port"]').click(); await p.waitForTimeout(300)
   const dt = await p.locator('body').innerText()
@@ -246,6 +250,24 @@ function baseSimulee({ fondateur }) {
   const rr = F.base.etat.appels.filter((a) => a.nom === 'admin_remettre_mot_de_passe')
   T('D28 Le mot de passe part pour le bon bar, un message dit de le donner au promoteur, le champ se vide', rr.length === 1 && rr[0].corps.p_bar === 'b7' && rr[0].corps.p_mdp === 'Provisoire-2026' && /Donne-le au promoteur/.test(await txt(p)) && (await p.locator('#adm-mdp').inputValue()) === '', JSON.stringify(rr[0]?.corps))
   await p.keyboard.press('Escape'); await p.waitForTimeout(200)
+  // codes d'ouverture : le fondateur en crée un par personne
+  await p.getByRole('tab', { name: 'Codes' }).click(); await p.waitForTimeout(300)
+  T('D29 L\'onglet « Codes » existe et dit « Aucun code » au départ', /Aucun code pour l’instant/.test(await txt(p)) && (await p.getByTestId('codes-ouverture').count()) === 1)
+  await p.locator('#adm-code-note').fill('Awa, Chez Maman'); F.base.etat.appels.length = 0
+  await p.getByRole('button', { name: 'Créer un code d’ouverture' }).click(); await p.waitForTimeout(800)
+  const crea = F.base.etat.appels.filter((a) => a.nom === 'admin_creer_code_ouverture')
+  T('D30 « Créer un code d\'ouverture » envoie la note, montre le code en gros (XXXX-XXXX-XXXX) et le champ se vide', crea.length === 1 && crea[0].corps.p_note === 'Awa, Chez Maman' && /A1B2-C3D4-E5F0/.test(await p.getByTestId('code-cree').innerText()) && (await p.locator('#adm-code-note').inputValue()) === '', JSON.stringify(crea[0]?.corps))
+  const carteCode = p.locator('[data-code="A1B2C3D4E5F0"]')
+  T('D31 Le code est dans la liste : « Libre », avec la note et la date limite', (await carteCode.count()) === 1 && /Libre/.test(await carteCode.innerText()) && /Awa, Chez Maman/.test(await carteCode.innerText()) && /valable jusqu’au/.test(await carteCode.innerText()), (await carteCode.innerText().catch(() => '')).replace(/\n+/g, ' | '))
+  const wa = carteCode.getByRole('link', { name: 'Envoyer sur WhatsApp' }); const href = decodeURIComponent((await wa.getAttribute('href')) || '')
+  T('D32 « Envoyer sur WhatsApp » prépare un message avec le code, le site et la durée', /wa\.me/.test(href) && /A1B2-C3D4-E5F0/.test(href) && /Créer mon bar/.test(href) && /30 jours/.test(href), href.slice(0, 160))
+  await carteCode.getByRole('button', { name: 'Annuler' }).click(); await p.waitForTimeout(800)
+  T('D33 « Annuler » annule le code libre (état « Annulé », plus de boutons)', /Annulé/.test(await carteCode.innerText()) && (await carteCode.getByRole('button', { name: 'Annuler' }).count()) === 0)
+  F.base.etat.codes.unshift({ code: 'FFFF00001111', note: 'Kofi', cree_le: new Date().toISOString(), expire_le: dans(30), etat: 'bar_cree', utilise_par: '2290197201909@tel.barpoint.invalid', utilise_le: new Date().toISOString(), bar: 'Bar du Port' })
+  await p.getByRole('tab', { name: 'Bars' }).click(); await p.getByRole('tab', { name: 'Codes' }).click(); await p.getByRole('button', { name: 'Actualiser' }).click().catch(() => {}); await p.waitForTimeout(500)
+  const pris = p.locator('[data-code="FFFF00001111"]')
+  T('D34 Un code utilisé dit qui l\'a pris (numéro lisible) et pour quel bar', (await pris.count()) === 1 && /Bar créé/.test(await pris.innerText()) && /\+229 01 97 20 19 09/.test(await pris.innerText()) && /Bar du Port/.test(await pris.innerText()), (await pris.innerText().catch(() => '')).replace(/\n+/g, ' | '))
+  await p.getByRole('tab', { name: 'Bars' }).click()
 
   // rechargement : on reste sur la console, sans écran de bar
   await p.reload(); await p.waitForTimeout(1200)

@@ -28,6 +28,6 @@ JS
 (cd "$W" && node build.mjs)
 export MIGRATIONS="$P/supabase/migrations"
 cd "$W"
-for t in ${TESTS:-base-droits base-fuzz base-adapter base-synchro base-durcissement base-comptes base-notifications base-admin base-doublons base-telephone}; do [ -f "$t.mjs" ] && { echo; echo "=== $t ==="; node "$t.mjs"; }; done
+for t in ${TESTS:-base-droits base-fuzz base-adapter base-synchro base-durcissement base-comptes base-notifications base-admin base-doublons base-telephone base-codes}; do [ -f "$t.mjs" ] && { echo; echo "=== $t ==="; node "$t.mjs"; }; done
 cp resultat-base.json "$HERE"/ 2>/dev/null || true
 rm -rf "$W"

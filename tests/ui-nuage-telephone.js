@@ -1,16 +1,16 @@
-// Compte créé avec un NUMÉRO DE TÉLÉPHONE, CONTRE LE VRAI SUPABASE : création, reconnexion, avertissement dans Paramètres,
-// mot de passe provisoire remis par le fondateur (si FOND_MDP est défini), ajout d'une adresse e-mail, changement de mot de passe.
-// Numéro de test : 0100 + 6 chiffres (impossible pour un vrai abonné), nettoyé par admin_nettoyer_tests.
+// Compte créé avec un NUMÉRO DE TÉLÉPHONE et un CODE D'OUVERTURE du fondateur, CONTRE LE VRAI SUPABASE :
+// création (le code est demandé avant d'ouvrir le compte), reconnexion, mot de passe provisoire remis par le fondateur, changement de mot de passe.
+// Numéro de test : 0100 + 6 chiffres (impossible pour un vrai abonné), nettoyé par admin_nettoyer_tests. Les codes de test viennent du lanceur.
 const { chromium } = require('playwright')
 const URL_APP = process.env.URL_APP || 'http://localhost:8766/index.html'
 const HOTE = 'pjugenjfdrsdnwdflcch.supabase.co'
 const { createClient } = require(process.env.SUPABASE_JS || './node_modules/@supabase/supabase-js')
 const res = []
 const T = (nom, ok, info = '') => { res.push({ nom, ok }); console.log(`${ok ? 'OK   ' : 'ECHEC'} ${nom}${info ? ' : ' + info : ''}`) }
+const codesOuv = (process.env.CODES_OUVERTURE || '').split(',').filter(Boolean); const codeOuv = () => codesOuv.shift()
 const suffixe = Date.now().toString(36)
 const six = String(Math.floor(Math.random() * 900000) + 100000)
 const local = `0100${six}`, complet = `2290100${six}`, pseudo = `${complet}@tel.barpoint.invalid`
-const emailReel = `test-barpoint-tel-${suffixe}@example.com`
 const mdp = `Tst-${suffixe}-Zx9`, mdpProvisoire = `Prov-${suffixe}-Qw8`, mdpNouveau = `Neuf-${suffixe}-Kj7`
 const nomBar = `Bar tel ${suffixe}`
 const attendre = async (f, ms = 20000, pas = 250) => { const t0 = Date.now(); for (;;) { try { const v = await f(); if (v) return v } catch { /* on réessaie */ } if (Date.now() - t0 > ms) return false; await new Promise((r) => setTimeout(r, pas)) } }
@@ -26,116 +26,92 @@ const attendre = async (f, ms = 20000, pas = 250) => { const t0 = Date.now(); fo
   const txt = (p) => p.locator('body').innerText()
   const clic = async (p, nom, opts = {}) => { await p.getByRole('button', { name: nom, ...opts }).first().click(); await p.waitForTimeout(250) }
   const cree = () => createClient(`https://${HOTE}`, process.env.SUPABASE_KEY, { auth: { persistSession: false } })
-  // aucun vrai e-mail n'est envoyé pendant les tests : la demande de code est interceptée (le code lui-même est vérifié pour de vrai par Supabase)
-  const sansMail = async (pg) => { await pg.route(/\/auth\/v1\/(otp|recover)/, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{}' })); pg.mails = 0; pg.on('request', (q) => { if (/\/auth\/v1\/(otp|recover)/.test(q.url())) pg.mails++ }) }
   const ouvrirConnexion = async (p) => { await p.goto(URL_APP); await p.waitForTimeout(700); await p.getByRole('button', { name: 'Se connecter', exact: true }).first().click(); await p.waitForTimeout(400) }
+  const ouvrirCreation = async (p) => { await p.goto(URL_APP); await p.waitForTimeout(700); await p.getByTestId('landing').getByRole('button', { name: 'Créer mon bar' }).first().click().catch(() => {}); await p.waitForTimeout(400) }
+  const f = cree(); const sf = await f.auth.signInWithPassword({ email: process.env.FOND_EMAIL || 'barpoiint@gmail.com', password: process.env.FOND_MDP })
+  if (sf.error) { T('T0 Connexion du fondateur', false, sf.error.message); process.exit(1) }
 
-  // ---------- 1) Création du bar avec un numéro ----------
-  const P = await nouveau(); const p = P.page; await sansMail(p)
-  await p.goto(URL_APP); await p.waitForTimeout(700)
-  await p.getByTestId('landing').getByRole('button', { name: 'Créer mon bar' }).first().click().catch(() => {})
-  await p.waitForTimeout(400)
+  // ---------- 1) Un code faux ou déjà pris est refusé AVANT d'ouvrir le compte ----------
+  const faux = await nouveau(); const q0 = faux.page
+  await ouvrirCreation(q0)
+  await q0.getByTestId('moyen-tel').click()
+  await q0.locator('#creer-nom-bar').fill(`Bar faux ${suffixe}`); await q0.locator('#compte-prenom').fill('Faux'); await q0.locator('#creer-code').fill('ABCD-EF12-3456'); await q0.locator('#compte-tel').fill(`0100${String((Number(six) + 1) % 1000000).padStart(6, '0')}`); await q0.locator('#compte-mdp').fill(mdp)
+  await clic(q0, 'Créer mon bar', { exact: true }); await q0.waitForTimeout(1500)
+  const pseudoFaux = `2290100${String((Number(six) + 1) % 1000000).padStart(6, '0')}@tel.barpoint.invalid`
+  const essaiFaux = await cree().auth.signInWithPassword({ email: pseudoFaux, password: mdp })
+  T('T1 Un faux code est refusé avec un message clair, et AUCUN compte n\'est ouvert', /n’est pas valable/.test(await txt(q0)) && !!essaiFaux.error, essaiFaux.error?.message || 'compte ouvert !')
+  await faux.ctx.close()
+
+  // ---------- 2) Création avec un vrai code ----------
+  const c1 = codeOuv()
+  const P = await nouveau(); const p = P.page
+  await ouvrirCreation(p)
   await p.getByTestId('moyen-tel').click()
-  await p.locator('#creer-nom-bar').fill(nomBar); await p.locator('#compte-prenom').fill('Awa'); await p.locator('#compte-tel').fill(local); await p.locator('#compte-mdp').fill(mdp)
+  await p.locator('#creer-nom-bar').fill(nomBar); await p.locator('#compte-prenom').fill('Awa'); await p.locator('#creer-code').fill(c1.toLowerCase().replace(/(.{4})/g, '$1-')); await p.locator('#compte-tel').fill(local); await p.locator('#compte-mdp').fill(mdp)
   await Promise.all([p.waitForNavigation({ timeout: 25000 }).catch(() => null), clic(p, 'Créer mon bar', { exact: true })])
   await p.waitForTimeout(1500)
-  T('T1 Un compte créé avec un numéro ouvre le bar', (await txt(p)).includes(nomBar), (await txt(p)).slice(0, 120).replace(/\n+/g, ' | '))
+  T('T2 Un compte créé avec un numéro et un code d\'ouverture (écrit en minuscules avec des tirets) ouvre le bar', (await txt(p)).includes(nomBar), (await txt(p)).slice(0, 120).replace(/\n+/g, ' | '))
   const verif = cree(); const s0 = await verif.auth.signInWithPassword({ email: pseudo, password: mdp })
   const barId = (await verif.from('adhesion').select('etablissement_id')).data?.[0]?.etablissement_id
-  T('T2 Côté base, le compte est bien « numéro@tel.barpoint.invalid » avec son bar', !s0.error && !!barId, s0.error?.message || '')
+  T('T3 Côté base, le compte est bien « numéro@tel.barpoint.invalid » avec son bar', !s0.error && !!barId, s0.error?.message || '')
+  const liste = await f.rpc('admin_codes_ouverture')
+  const ligne = (liste.data || []).find((x) => x.code === c1)
+  T('T4 Le code est noté « bar créé », avec le nom du bar et le compte qui l\'a pris', ligne?.etat === 'bar_cree' && ligne.bar === nomBar && ligne.utilise_par === pseudo, JSON.stringify(ligne || {}))
 
-  // ---------- 2) Paramètres : l'avertissement et l'ajout d'une adresse e-mail ----------
+  // ---------- 3) Un code ne sert qu'une fois ----------
+  const R = await nouveau(); const r0 = R.page
+  await ouvrirCreation(r0)
+  const num2 = `0100${String((Number(six) + 2) % 1000000).padStart(6, '0')}`
+  await r0.getByTestId('moyen-tel').click()
+  await r0.locator('#creer-nom-bar').fill(`Bar bis ${suffixe}`); await r0.locator('#compte-prenom').fill('Bis'); await r0.locator('#creer-code').fill(c1); await r0.locator('#compte-tel').fill(num2); await r0.locator('#compte-mdp').fill(mdp)
+  await clic(r0, 'Créer mon bar', { exact: true }); await r0.waitForTimeout(1500)
+  T('T5 Un code déjà utilisé est refusé (un code, une personne) sans ouvrir de compte', /n’est pas valable/.test(await txt(r0)) && !!(await cree().auth.signInWithPassword({ email: `229${num2}@tel.barpoint.invalid`, password: mdp })).error)
+  await R.ctx.close()
+  // un compte ouvert sans code (par l'API directement) ne peut pas créer de bar
+  const sansCode = cree(); const emailSans = `test-barpoint-sans-code-${suffixe}@gmail.com`
+  const su = await sansCode.auth.signUp({ email: emailSans, password: mdp })
+  const refus = su.data?.session ? await sansCode.rpc('creer_etablissement', { p_nom: 'Bar pirate', p_type: '' }) : { error: { message: 'pas de session' } }
+  T('T6 Un compte ouvert sans code ne peut pas créer de bar, même en appelant la base directement', /code_requis/.test(refus.error?.message || ''), refus.error?.message || 'bar créé !')
+  const faux2 = await sansCode.rpc('utiliser_code_ouverture', { p_code: 'ABCDEF123456' }); const dejaPris = await sansCode.rpc('utiliser_code_ouverture', { p_code: c1 })
+  T('T7 Un code inventé ou déjà pris est refusé par la base', /code_inconnu/.test(faux2.error?.message || '') && /code_utilise/.test(dejaPris.error?.message || ''), `${faux2.error?.message} / ${dejaPris.error?.message}`)
+
+  // ---------- 4) Paramètres : plus d'e-mail, le conseil et le changement de mot de passe ----------
   await p.getByRole('button', { name: 'Menu', exact: true }).click(); await p.waitForTimeout(300); await p.getByText('Paramètres', { exact: true }).first().click(); await p.waitForTimeout(500)
-  const carte = p.getByTestId('ajout-email')
-  T('T3 Paramètres montre la carte « Ajoute une adresse e-mail » avec l\'avertissement', (await carte.count()) === 1 && /Ajoute une adresse e-mail/.test(await carte.innerText()) && /récupérer ton compte/.test(await carte.innerText()), (await carte.innerText().catch(() => '')).slice(0, 200))
-  T('T4 « Connecté : » affiche le numéro lisible, pas le pseudo-e-mail', /\+229 01 00/.test(await txt(p)) && !/tel\.barpoint\.invalid/.test(await txt(p)))
+  const t5 = await txt(p)
+  T('T8 Paramètres n\'a plus de carte « adresse e-mail » : seulement « Changer mon mot de passe » avec le conseil WhatsApp', (await p.getByTestId('ajout-email').count()) === 0 && (await p.getByRole('button', { name: 'Changer mon mot de passe' }).count()) === 1 && /Si tu le perds, écris-nous sur WhatsApp/.test(t5))
+  T('T9 « Connecté : » affiche le numéro lisible, pas le pseudo-e-mail', /\+229 01 00/.test(t5) && !/tel\.barpoint\.invalid/.test(t5))
 
-  // ---------- 3) Mot de passe provisoire par le fondateur (si on a son mot de passe) ----------
-  let mdpActuel = mdp
-  if (process.env.FOND_MDP) {
-    const f = cree(); const sf = await f.auth.signInWithPassword({ email: process.env.FOND_EMAIL || 'barpoiint@gmail.com', password: process.env.FOND_MDP })
-    if (sf.error) T('T5 Connexion fondateur', false, sf.error.message)
-    else {
-      const court = await f.rpc('admin_remettre_mot_de_passe', { p_bar: barId, p_mdp: 'abc' })
-      T('T5 Un mot de passe trop court est refusé', /mot_de_passe_invalide/.test(court.error?.message || ''), court.error?.message || '')
-      const r = await f.rpc('admin_remettre_mot_de_passe', { p_bar: barId, p_mdp: mdpProvisoire })
-      T('T6 Le fondateur remet un mot de passe provisoire', !r.error, r.error?.message || '')
-      const ancien = await cree().auth.signInWithPassword({ email: pseudo, password: mdp })
-      const nouveauMdp = await cree().auth.signInWithPassword({ email: pseudo, password: mdpProvisoire })
-      T('T7 L\'ancien mot de passe ne marche plus, le provisoire marche', !!ancien.error && !nouveauMdp.error, `${ancien.error?.message || 'ancien accepté'} / ${nouveauMdp.error?.message || 'ok'}`)
-      const j = await f.rpc('admin_journal', { p_limite: 20 })
-      T('T8 Le journal garde « mot_de_passe » sans le mot de passe', (j.data || []).some((l) => l.action === 'mot_de_passe') && !JSON.stringify(j.data || []).includes(mdpProvisoire))
-      const refus = await verif.rpc('admin_remettre_mot_de_passe', { p_bar: barId, p_mdp: 'Pirate-123456' })
-      T('T9 Un promoteur ordinaire ne peut pas remettre un mot de passe', !!refus.error)
-      mdpActuel = mdpProvisoire
-    }
-  } else console.log('INFO  T5 à T9 sautés : FOND_MDP absent')
+  // ---------- 5) Mot de passe perdu : le fondateur remet un mot de passe provisoire ----------
+  const court = await f.rpc('admin_remettre_mot_de_passe', { p_bar: barId, p_mdp: 'abc' })
+  T('T10 Un mot de passe trop court est refusé', /mot_de_passe_invalide/.test(court.error?.message || ''), court.error?.message || '')
+  const rem = await f.rpc('admin_remettre_mot_de_passe', { p_bar: barId, p_mdp: mdpProvisoire })
+  const ancien = await cree().auth.signInWithPassword({ email: pseudo, password: mdp }); const prov = await cree().auth.signInWithPassword({ email: pseudo, password: mdpProvisoire })
+  T('T11 Le fondateur remet un mot de passe provisoire : l\'ancien ne marche plus, le provisoire marche', !rem.error && !!ancien.error && !prov.error, rem.error?.message || '')
+  const j = await f.rpc('admin_journal', { p_limite: 20 })
+  T('T12 Le journal garde « mot_de_passe » sans le mot de passe', (j.data || []).some((l) => l.action === 'mot_de_passe') && !JSON.stringify(j.data || []).includes(mdpProvisoire))
+  const refusMdp = await verif.rpc('admin_remettre_mot_de_passe', { p_bar: barId, p_mdp: 'Pirate-123456' })
+  T('T13 Un promoteur ordinaire ne peut pas remettre un mot de passe', !!refusMdp.error)
 
-  // ---------- 4) Reconnexion par numéro sur un autre téléphone ----------
+  // ---------- 6) Reconnexion par numéro sur un autre téléphone ----------
   const Q = await nouveau(); const q = Q.page
   await ouvrirConnexion(q)
   await q.getByTestId('moyen-tel').click(); await q.locator('#compte-tel').fill(local.replace(/(\d{2})(?=\d)/g, '$1 ').trim()); await q.locator('#compte-mdp').fill('mauvais-mdp-1')
   await clic(q, 'Continuer'); await q.waitForTimeout(1500)
-  T('T10 Un mauvais mot de passe dit « Numéro ou mot de passe incorrect »', /Numéro ou mot de passe incorrect/.test(await txt(q)), (await txt(q)).slice(-150).replace(/\n+/g, ' | '))
-  await q.locator('#compte-mdp').fill(mdpActuel)
+  T('T14 Un mauvais mot de passe dit « Numéro ou mot de passe incorrect »', /Numéro ou mot de passe incorrect/.test(await txt(q)), (await txt(q)).slice(-150).replace(/\n+/g, ' | '))
+  await q.getByRole('button', { name: /Mot de passe oublié/ }).click(); await q.waitForTimeout(300)
+  T('T15 « Mot de passe oublié » propose d\'écrire au fondateur sur WhatsApp', (await q.getByRole('link', { name: /WhatsApp/ }).count()) === 1)
+  await q.locator('#compte-mdp').fill(mdpProvisoire)
   await clic(q, 'Continuer'); await q.waitForTimeout(2500)
-  T('T11 Avec le bon mot de passe, le numéro (écrit avec des espaces) ouvre le bar', (await txt(q)).includes(nomBar), (await txt(q)).slice(0, 100).replace(/\n+/g, ' | '))
-  await Q.ctx.close()
+  T('T16 Avec le mot de passe provisoire, le numéro (écrit avec des espaces) ouvre le bar', (await txt(q)).includes(nomBar), (await txt(q)).slice(0, 100).replace(/\n+/g, ' | '))
 
-  // ---------- 5) Ajout d'une adresse e-mail ----------
-  await p.locator('#ajout-email-1').fill(emailReel); await p.locator('#ajout-email-2').fill(emailReel.replace('tel-', 'tex-'))
-  await clic(p, 'Ajouter mon adresse e-mail'); await p.waitForTimeout(800)
-  T('T12 Deux adresses différentes sont refusées', /pas la même|ne sont pas|identiques/i.test(await txt(p)) && (await verif.rpc('telephone_a_email', { p_telephone: complet })).data === false, (await txt(p)).slice(-200).replace(/\n+/g, ' | '))
-  await p.locator('#ajout-email-2').fill(emailReel)
-  await clic(p, 'Ajouter mon adresse e-mail'); await p.waitForTimeout(2500)
-  T('T13 L\'adresse est ajoutée (message de réussite, la carte disparaît)', !!(await attendre(async () => (await p.getByTestId('securite-ok').count()) > 0, 8000)) && (await p.getByTestId('ajout-email').count()) === 0, (await txt(p)).slice(0, 200).replace(/\n+/g, ' | '))
-  T('T13b Un code est demandé pour l\'adresse ajoutée, et la carte « Vérifie ton adresse e-mail » apparaît', p.mails === 1 && (await p.getByTestId('verif-email').count()) === 1 && /Un code est envoyé à/.test(await p.getByTestId('verif-email').innerText()), `mails=${p.mails}`)
-  await p.locator('#verif-code').fill('123456'); await clic(p, 'Vérifier mon adresse'); await p.waitForTimeout(1500)
-  T('T13c Un faux code est refusé avec un message clair, et la carte reste', /pas bon, ou il n’est plus valable/.test(await txt(p)) && (await p.getByTestId('verif-email').count()) === 1, (await txt(p)).slice(-200).replace(/\n+/g, ' | '))
-  await clic(p, 'Renvoyer le code'); await p.waitForTimeout(600)
-  T('T13d « Renvoyer le code » redemande un code', p.mails === 2)
-  await clic(p, 'Je me suis trompé d’adresse'); await p.waitForTimeout(2500)
-  const retour = await cree().auth.signInWithPassword({ email: pseudo, password: mdpActuel })
-  T('T13e « Je me suis trompé d\'adresse » : le compte s\'ouvre de nouveau avec le numéro, la carte d\'ajout revient', !retour.error && !!(await attendre(async () => (await p.getByTestId('ajout-email').count()) === 1, 8000)) && (await p.getByTestId('verif-email').count()) === 0, retour.error?.message || '')
-  await p.locator('#ajout-email-1').fill(emailReel); await p.locator('#ajout-email-2').fill(emailReel)
-  await clic(p, 'Ajouter mon adresse e-mail'); await p.waitForTimeout(2500)
-  T('T13f On peut alors ajouter la bonne adresse', !!(await attendre(async () => (await p.getByTestId('verif-email').count()) === 1, 8000)))
-  const anon = cree()
-  T('T14 Le serveur répond « oui » (jamais l\'adresse) quand on demande si ce numéro est lié', (await anon.rpc('telephone_a_email', { p_telephone: complet })).data === true)
-  const parMail = await cree().auth.signInWithPassword({ email: emailReel, password: mdpActuel })
-  const parNum = await cree().auth.signInWithPassword({ email: pseudo, password: mdpActuel })
-  T('T15 On se connecte désormais avec l\'adresse e-mail (même mot de passe), plus avec le numéro', !parMail.error && !!parNum.error, `${parMail.error?.message || 'mail ok'} / ${parNum.error?.message || 'numéro accepté'}`)
-  const bar2 = (await (async () => { const c = cree(); await c.auth.signInWithPassword({ email: emailReel, password: mdpActuel }); return (await c.from('adhesion').select('etablissement_id')).data?.[0]?.etablissement_id })())
-  T('T16 C\'est bien le même compte et le même bar', bar2 === barId)
-  const S = await nouveau(); const s = S.page
-  await s.goto(URL_APP); await s.waitForTimeout(700)
-  await s.getByTestId('landing').getByRole('button', { name: 'Créer mon bar' }).first().click().catch(() => {}); await s.waitForTimeout(400)
-  await s.getByTestId('moyen-tel').click(); await s.locator('#creer-nom-bar').fill(`Bar bis ${suffixe}`); await s.locator('#compte-prenom').fill('Bis'); await s.locator('#compte-tel').fill(local); await s.locator('#compte-mdp').fill('Autre-12345')
-  await clic(s, 'Créer mon bar', { exact: true }); await s.waitForTimeout(2000)
-  const essai = await cree().auth.signInWithPassword({ email: pseudo, password: 'Autre-12345' })
-  T('T17 Un numéro déjà lié à une adresse e-mail ne peut pas servir à ouvrir un second compte', /lié à une adresse e-mail/.test(await txt(s)) && !!essai.error, (await txt(s)).slice(-160).replace(/\n+/g, ' | '))
-  await S.ctx.close()
+  // ---------- 7) Il change son mot de passe depuis Paramètres ----------
+  await q.getByRole('button', { name: 'Menu', exact: true }).click(); await q.waitForTimeout(300); await q.getByText('Paramètres', { exact: true }).first().click(); await q.waitForTimeout(500)
+  await clic(q, 'Changer mon mot de passe'); await q.locator('#nouveau-mdp-param').fill(mdpNouveau); await q.getByTestId('changer-mdp').getByRole('button', { name: 'Enregistrer' }).click(); await q.waitForTimeout(2000)
+  const fin = await cree().auth.signInWithPassword({ email: pseudo, password: mdpNouveau }); const vieux = await cree().auth.signInWithPassword({ email: pseudo, password: mdpProvisoire })
+  T('T17 Le mot de passe est changé (le nouveau marche, le provisoire non)', !fin.error && !!vieux.error, `${fin.error?.message || 'nouveau ok'} / ${vieux.error?.message || 'provisoire accepté'}`)
 
-  // ---------- 6) Écran de connexion : numéro lié ----------
-  const R = await nouveau(); const r = R.page; await sansMail(r)
-  await ouvrirConnexion(r)
-  await r.getByTestId('moyen-tel').click(); await r.locator('#compte-tel').fill(local); await r.locator('#compte-mdp').fill(mdpActuel)
-  await clic(r, 'Continuer'); await r.waitForTimeout(2000)
-  T('T18 Le numéro lié dit d\'utiliser l\'onglet E-mail', /lié à une adresse e-mail/.test(await txt(r)), (await txt(r)).slice(-200).replace(/\n+/g, ' | '))
-  await r.getByTestId('moyen-email').click(); await r.locator('#compte-email').fill(emailReel); await r.locator('#compte-mdp').fill(mdpActuel)
-  await clic(r, 'Continuer'); await r.waitForTimeout(2500)
-  T('T19 L\'onglet E-mail ouvre le même bar', (await txt(r)).includes(nomBar))
-
-  // ---------- 7) Changer son mot de passe depuis Paramètres ----------
-  await r.getByRole('button', { name: 'Menu', exact: true }).click(); await r.waitForTimeout(300); await r.getByText('Paramètres', { exact: true }).first().click(); await r.waitForTimeout(500)
-  T('T20 Une fois l\'e-mail ajouté, plus d\'avertissement, mais « Changer mon mot de passe » reste', (await r.getByTestId('ajout-email').count()) === 0 && (await r.getByRole('button', { name: 'Changer mon mot de passe' }).count()) === 1)
-  await clic(r, 'Changer mon mot de passe'); await r.locator('#nouveau-mdp-param').fill(mdpNouveau); await r.getByTestId('changer-mdp').getByRole('button', { name: 'Enregistrer' }).click(); await r.waitForTimeout(2000)
-  const fin = await cree().auth.signInWithPassword({ email: emailReel, password: mdpNouveau })
-  const vieux = await cree().auth.signInWithPassword({ email: emailReel, password: mdpActuel })
-  T('T21 Le mot de passe est changé (le nouveau marche, l\'ancien non)', !fin.error && !!vieux.error, `${fin.error?.message || 'nouveau ok'} / ${vieux.error?.message || 'ancien accepté'}`)
-
-  const erreurs = [...P.page.erreurs, ...R.page.erreurs]
-  T('T22 Aucune erreur de script', erreurs.length === 0, erreurs.slice(0, 3).join(' | '))
+  const erreurs = [...P.page.erreurs, ...Q.page.erreurs]
+  T('T18 Aucune erreur de script', erreurs.length === 0, erreurs.slice(0, 3).join(' | '))
   const ok = res.filter((x) => x.ok).length
   console.log(`RÉSUMÉ TÉLÉPHONE RÉEL ${ok} / ${res.length}`)
   await b.close()

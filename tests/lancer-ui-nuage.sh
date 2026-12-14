@@ -11,6 +11,9 @@ python3 "$HERE/serveur.py" "$W/dist" $PORT &
 echo $! > "$W/pid"
 trap 'kill $(cat "$W/pid") 2>/dev/null; rm -rf "$W"' EXIT
 sleep 1
+# Ouvrir un bar demande un code d'ouverture du fondateur : on en crée quelques-uns de TEST pour ce lancement (supprimés au nettoyage). Il faut donc FOND_MDP.
+[ -n "$FOND_MDP" ] || { echo "ARRÊT : FOND_MDP n'est pas défini (il faut des codes d'ouverture de test pour ouvrir un bar)."; exit 2; }
+export CODES_OUVERTURE="$(cd "$HERE" && NODE_USE_ENV_PROXY=1 timeout 60 node codes-reel.mjs 6)" || { echo "ARRÊT : $CODES_OUVERTURE"; exit 2; }
 cp "$HERE/$TEST.js" "$W/$TEST.cjs"; cp "$HERE/seed-navigateur.json" "$W/"
 export NODE_PATH="$(npm root -g)"; export SUPABASE_JS="$HERE/node_modules/@supabase/supabase-js"; export NODE_USE_ENV_PROXY=1
 (cd "$W" && timeout 400 node $TEST.cjs 2>&1); CODE=$?
