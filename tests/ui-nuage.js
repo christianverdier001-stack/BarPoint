@@ -55,7 +55,7 @@ const attendre = async (f, ms = 20000, pas = 250) => { const t0 = Date.now(); fo
   T('C1a2 Paramètres propose « Compte et synchronisation »', /Compte et synchronisation/.test(await txt(p)))
   await p.getByText('Compte et synchronisation').first().click(); await p.waitForTimeout(300)
   await clic(p, 'Se connecter ou créer un compte')
-  T('C1b Un vrai écran de connexion s\'ouvre (e-mail, mot de passe, mot de passe oublié, pas de téléphone)', (await p.getByTestId('ecran-connexion').count()) === 1 && (await p.locator('#compte-email').count()) === 1 && /Mot de passe oublié/.test(await txt(p)) && !/Téléphone/.test(await txt(p)))
+  T('C1b Un vrai écran de connexion s\'ouvre (e-mail, mot de passe, mot de passe oublié, onglets E-mail et Téléphone, E-mail d\'abord)', (await p.getByTestId('ecran-connexion').count()) === 1 && (await p.locator('#compte-email').count()) === 1 && /Mot de passe oublié/.test(await txt(p)) && (await p.getByTestId('moyen-email').getAttribute('aria-selected')) === 'true' && (await p.getByTestId('moyen-tel').count()) === 1)
   await clic(p, 'Créer un bar')
   await p.locator('#creer-nom-bar').fill(nomBar); await p.locator('#compte-prenom').fill('Test'); await p.locator('#compte-email').fill(email); await p.locator('#compte-mdp').fill(mdp)
   await Promise.all([p.waitForNavigation({ timeout: 25000 }).catch(() => null), clic(p, 'Créer mon bar')])

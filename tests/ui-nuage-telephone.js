@@ -45,7 +45,7 @@ const attendre = async (f, ms = 20000, pas = 250) => { const t0 = Date.now(); fo
   T('T2 Côté base, le compte est bien « numéro@tel.barpoint.invalid » avec son bar', !s0.error && !!barId, s0.error?.message || '')
 
   // ---------- 2) Paramètres : l'avertissement et l'ajout d'une adresse e-mail ----------
-  await p.getByText('Paramètres', { exact: true }).first().click(); await p.waitForTimeout(500)
+  await p.getByRole('button', { name: 'Menu', exact: true }).click(); await p.waitForTimeout(300); await p.getByText('Paramètres', { exact: true }).first().click(); await p.waitForTimeout(500)
   const carte = p.getByTestId('ajout-email')
   T('T3 Paramètres montre la carte « Ajoute une adresse e-mail » avec l\'avertissement', (await carte.count()) === 1 && /Ajoute une adresse e-mail/.test(await carte.innerText()) && /récupérer ton compte/.test(await carte.innerText()), (await carte.innerText().catch(() => '')).slice(0, 200))
   T('T4 « Connecté : » affiche le numéro lisible, pas le pseudo-e-mail', /\+229 01 00/.test(await txt(p)) && !/tel\.barpoint\.invalid/.test(await txt(p)))
@@ -127,9 +127,9 @@ const attendre = async (f, ms = 20000, pas = 250) => { const t0 = Date.now(); fo
   T('T19 L\'onglet E-mail ouvre le même bar', (await txt(r)).includes(nomBar))
 
   // ---------- 7) Changer son mot de passe depuis Paramètres ----------
-  await r.getByText('Paramètres', { exact: true }).first().click(); await r.waitForTimeout(500)
+  await r.getByRole('button', { name: 'Menu', exact: true }).click(); await r.waitForTimeout(300); await r.getByText('Paramètres', { exact: true }).first().click(); await r.waitForTimeout(500)
   T('T20 Une fois l\'e-mail ajouté, plus d\'avertissement, mais « Changer mon mot de passe » reste', (await r.getByTestId('ajout-email').count()) === 0 && (await r.getByRole('button', { name: 'Changer mon mot de passe' }).count()) === 1)
-  await clic(r, 'Changer mon mot de passe'); await r.locator('#nouveau-mdp-param').fill(mdpNouveau); await clic(r, 'Enregistrer'); await r.waitForTimeout(2000)
+  await clic(r, 'Changer mon mot de passe'); await r.locator('#nouveau-mdp-param').fill(mdpNouveau); await r.getByTestId('changer-mdp').getByRole('button', { name: 'Enregistrer' }).click(); await r.waitForTimeout(2000)
   const fin = await cree().auth.signInWithPassword({ email: emailReel, password: mdpNouveau })
   const vieux = await cree().auth.signInWithPassword({ email: emailReel, password: mdpActuel })
   T('T21 Le mot de passe est changé (le nouveau marche, l\'ancien non)', !fin.error && !!vieux.error, `${fin.error?.message || 'nouveau ok'} / ${vieux.error?.message || 'ancien accepté'}`)
