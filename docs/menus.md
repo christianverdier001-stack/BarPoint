@@ -20,7 +20,7 @@ Sur ordinateur, **Rapports** et **Paramètres** ont leur bouton dans le menu de 
 - Alerte stock bas par défaut
 - Moyens de paiement
 - Aide : écrire sur WhatsApp (vrai bar), installer l'application
-- Démo seulement : simuler une équipe, recommencer la démo
+- Démo seulement : simuler une équipe, recommencer la démo (remet la démo à neuf)
 
 ## En haut de l'écran
 Le nom du bar (et son logo) pour un vrai bar ; le logo BarPoint pour la démo.
@@ -100,3 +100,7 @@ Dans un grand bar, les **serveurs sont à tous les caissiers** : un caissier qui
 - **Hypothèses retenues** : un serveur non attribué qui remet son argent (« A payé ») le remet à la caisse du gérant ; le promoteur n'encaisse pas à la place d'un caissier absent.
 - **Après coup** : dans *Journées passées*, le détail d'une journée a une section **Par caisse** (gérant, puis chaque caissier : encaissé, compté, écart ou « pas clôturée »). Dans *Rapports*, une carte **Les caissiers** (sur la période choisie, journées déjà clôturées) : ce que les serveurs de chacun ont encaissé, le nombre et le total des écarts, et les fois où la caisse n'a pas été clôturée. Bar à une seule caisse : rien de tout ça n'apparaît. Calculs dans `caissesDuJour` et `bilanCaissiers` (src/domaine/caisses.js). Les CSV du comptable ne changent pas. Un caissier restreint ne garde plus les journées passées du bar dans sa vue (elles montrent les serveurs des autres).
 - **Notifications** : le promoteur reçoit « Awa a clôturé sa caisse » ou « Awa clôture : il manque 100 FCFA » (type `caisse_cloturee`, migration `20261222000000`), et « Caisse de Awa : il manque … » quand un caissier compte sans clôturer. Voir docs/notifications.md.
+
+## La démo est gardée sur le téléphone
+La démo n'est pas dans la base : chaque personne a la sienne, dans son navigateur (clé `barpoint-demo`, à part du vrai bar `barpoint-sauvegarde`). Deux promoteurs qui s'exercent ne voient donc jamais les mouvements de l'autre.
+Depuis la version qui garde la démo : ce qu'on y fait (prises, dépenses, réglages) est retrouvé à la prochaine ouverture, tant qu'on ne vide pas les données du navigateur. « Recommencer la démo » (Paramètres) la remet à neuf. Rien n'est gardé tant qu'on n'a fait que regarder la page d'accueil. Créer son vrai bar efface la démo gardée. Un contenu abîmé est ignoré : l'app repart sur une démo neuve.

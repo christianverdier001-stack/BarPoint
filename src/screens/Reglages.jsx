@@ -3,6 +3,7 @@ import { useStore, useDroits } from '../store.jsx'
 import { useEcranPC } from '../ecranLarge.js'
 import { PAIEMENTS } from '../data'
 import { Retour, Bouton, Fleche } from '../components/ui.jsx'
+import EffacerDemo from '../components/EffacerDemo.jsx'
 import { resume } from './Compte.jsx'
 import { lienQuestion } from './Offre.jsx'
 import { preparerLogo } from '../logoBar.js'
@@ -147,7 +148,8 @@ export default function Reglages({ allerA }) {
         <>
           <h2 className="mb-2 mt-5 text-2xl font-bold tracking-tight">Démo</h2>
           <Bouton variante="neutre" className="mb-2 text-braise" onClick={() => dispatch({ type: 'SIMULER_EQUIPE' })}>Simuler une équipe de 20 serveurs</Bouton>
-          <Bouton variante="fantome" onClick={() => dispatch({ type: 'NOUVELLE_JOURNEE' })}>Recommencer la démo</Bouton>
+          <Bouton variante="fantome" onClick={() => dispatch({ type: 'REMETTRE_DEMO' })}>Recommencer la démo</Bouton>
+          <EffacerDemo className="mt-1" />
         </>
       )}
     </div>

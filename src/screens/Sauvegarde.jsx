@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useStore, exporterSauvegarde, diagnostiquerSauvegarde, testerStockage, FREQUENCES, MAX_COPIES } from '../store.jsx'
 import { lireReglage, regler, lister, copierSiDue } from '../donnees/copiesAuto.js'
 import { Retour, Bouton, Feuille } from '../components/ui.jsx'
+import EffacerDemo from '../components/EffacerDemo.jsx'
 import { proposerFichier } from '../fichier.js'
 import { isoJour } from '../utils'
 
@@ -65,7 +66,7 @@ export default function Sauvegarde({ allerA, onConnexion }) {
         <h1 className="entre-doux text-[26px] font-bold leading-tight tracking-tight">Sauvegarde</h1>
         <div className="carte-braise mt-3 p-4">
           <div className="text-xl font-bold">Tu es en démo</div>
-          <p className="mt-1 text-lg text-white/75">Les chiffres sont faux et rien n'est gardé : si tu fermes la page, tout revient au départ.</p>
+          <p className="mt-1 text-lg text-white/75">Les chiffres sont faux. Ce que tu fais ici reste dans ce téléphone, rien n'est envoyé à personne : un autre promoteur qui essaie la démo ne voit rien de ce que tu fais.</p>
         </div>
         {compteObligatoire ? (
           <>
@@ -93,6 +94,7 @@ export default function Sauvegarde({ allerA, onConnexion }) {
         <Bouton variante="neutre" className="mt-3" onClick={() => fichier.current?.click()}>J'ai déjà une copie : la restaurer</Bouton>
           </>
         )}
+        <EffacerDemo className="mt-4" />
         {restaure && <Restaurer s={restaure} onFermer={() => setRestaure(null)} dispatch={dispatch} allerA={allerA} />}
       </div>
     )

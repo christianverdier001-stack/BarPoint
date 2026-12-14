@@ -1,9 +1,10 @@
 // Dépôt local : les données restent dans le téléphone (localStorage). C'est ce qui sert aujourd'hui.
-// En démo, rien n'est écrit : seul le vrai bar est gardé.
+// La démo est gardée à part (autre clé) : elle ne se mélange jamais avec le vrai bar, et elle ne quitte jamais le téléphone.
 import { reducteur } from '../domaine/reducteur.js'
 import { lireSauvegarde, instantane } from '../domaine/sauvegarde.js'
 
 const CLE_SAUVEGARDE = 'barpoint-sauvegarde'
+const CLE_DEMO = 'barpoint-demo'
 
 // Ce téléphone, avec ce navigateur, garde-t-il vraiment les données ? On écrit, on relit, et on demande un stockage durable.
 async function tester() {
@@ -38,6 +39,23 @@ export const depotLocal = {
   // Écrit l'état. Lève une erreur si le téléphone refuse (espace plein) : l'appelant doit la voir et la montrer.
   enregistrer(etat) {
     localStorage.setItem(CLE_SAUVEGARDE, instantane(etat))
+  },
+
+  // La démo gardée sur ce téléphone : { etat } ou null. Elle reste une démo (jamais « réelle »), et un contenu abîmé est simplement ignoré.
+  chargerDemo() {
+    try {
+      const brut = localStorage.getItem(CLE_DEMO)
+      const s = brut && lireSauvegarde(brut)
+      return s ? { ...s, etat: { ...s.etat, reel: false, intro: false } } : null
+    } catch {
+      return null
+    }
+  },
+  enregistrerDemo(etat) {
+    localStorage.setItem(CLE_DEMO, instantane({ ...etat, reel: false }))
+  },
+  effacerDemo() {
+    try { localStorage.removeItem(CLE_DEMO) } catch { /* rien */ }
   },
 
   // Efface la sauvegarde du téléphone (retour à la démo).

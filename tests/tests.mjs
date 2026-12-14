@@ -987,6 +987,11 @@ const payer = (e, who, lignes, pay = 'especes', extra = {}) => { e = prise(e, wh
     g = prise(g, 'Mariam', { beninoise: 2 }, 'T2', { par: G, caisseNom: 'Gérant · Celine' })
     const bG = M.bilanDuCaissier(g, G), bVide = M.bilanDuCaissier(g, 'compte-sans-activite')
     T('MB13', 'Un gérant peut faire des prises : son point existe (encaissé, à encaisser), son argent reste dans la caisse du gérant, un compte sans activité a un point à zéro', 'Gérant : encaissé 2100, à encaisser 1400, caisse du gérant 2100 ; compte vide 0/0', `${bG.encaisse}/${bG.aEncaisser}/${M.detailCaisse(g, '').direct}/${bVide.encaisse}/${bVide.aEncaisser}/${bG.payees.length}`, bG.encaisse === 2100 && bG.aEncaisser === 1400 && M.detailCaisse(g, '').direct === 2100 && bVide.encaisse === 0 && bVide.aEncaisser === 0 && g.journal.every((x) => !x.proprio) && !M.plusieursCaisses(g))
+    // la démo : « Effacer la démo » ne laisse rien de ce qu'on y a fait, et ne touche jamais un vrai bar
+    const dm = run({ ...etatDepart(), intro: false }, { type: 'AJOUTER_SERVEUR', nom: 'Zoé', role: 'serveuse' })
+    const efface = run(dm, { type: 'EFFACER_DEMO' })
+    const vrai = run(bar(), { type: 'EFFACER_DEMO' })
+    T('MB14', 'Effacer la démo remet une démo neuve sur la page d’accueil (rien de ce qu’on y a fait) et ne touche jamais un vrai bar', 'serveur Zoé disparu, intro true ; vrai bar : même état', `Zoé:${efface.serveurs.some((x) => x.nom === 'Zoé')} intro:${efface.intro} reel:${efface.reel} ; vrai:${vrai.serveurs.length}/${vrai.reel}`, dm.serveurs.some((x) => x.nom === 'Zoé') && !efface.serveurs.some((x) => x.nom === 'Zoé') && efface.intro === true && efface.reel === false && vrai.reel === true && vrai.serveurs.length === 2)
     T('MB9', 'La carte entière (boissons, plats, toutes les catégories) est visible par un caissier restreint, comme par le promoteur', noms(q), noms(vA), noms(q) === noms(vA) && calculer(vA).produits.length > 0)
     T('MB10', 'Ce qu’il reste à vendre de chaque produit est le même pour lui que pour le bar (le stock sorti par les autres est compté)', vend(q), vend(vA), vend(q) === vend(vA))
   }

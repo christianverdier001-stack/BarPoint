@@ -52,7 +52,7 @@ export function useDroits() {
 }
 
 // Ces gestes remplaceraient tout l'état du téléphone : sans sens pour un bar qui vit dans la base.
-const INTERDITS_NUAGE = new Set(['COMMENCER_REEL', 'REMETTRE_DEMO', 'RESTAURER'])
+const INTERDITS_NUAGE = new Set(['COMMENCER_REEL', 'REMETTRE_DEMO', 'EFFACER_DEMO', 'RESTAURER'])
 // Une journée ne se clôture / ne recommence pas tant que des lignes n'ont pas atteint la base (F7)
 const BARRES_PAR_LA_FILE = new Set(['CLOTURER', 'NOUVELLE_JOURNEE'])
 const SYNC_VIDE = { nbEnAttente: 0, enCours: false, horsLigne: false, connexionRequise: false, stockageOk: true, refus: [], derniere: null, essais: 0 }
@@ -73,9 +73,11 @@ export function StoreProvider({ children }) {
   const [etat, setEtat] = useState(() => {
     if (N) return N.depart()
     const s = depot.charger()
-    return s ? s.etat : etatDepart()
+    if (s) return s.etat
+    return depot.chargerDemo()?.etat || etatDepart() // pas de vrai bar : la démo là où on l'avait laissée
   })
   const ref = useRef(etat)
+  useEffect(() => { if (N) depot.effacerDemo() }, [N]) // un bar avec compte est ouvert sur ce téléphone : la démo gardée n'a plus lieu d'être
   const [tick, setTick] = useState(0)
   const [sauvegarde, setSauvegarde] = useState({ ok: true, heure: null })
   const [sync, setSync] = useState(N ? N.sync.etat() : SYNC_VIDE)
@@ -166,7 +168,11 @@ export function StoreProvider({ children }) {
   const ecrire = useCallback(() => {
     const e = ref.current
     try {
-      if (N) { if (!N.ecrireCopie(e)) throw new Error('copie') } else if (e.reel) depot.enregistrer(e); else return // en démo, rien n'est gardé
+      if (N) { if (!N.ecrireCopie(e)) throw new Error('copie') } else if (e.reel) depot.enregistrer(e)
+      else { // la démo est gardée à part, sauf sur la page d'accueil (rien n'a encore été touché) ; un refus du téléphone ne gêne pas une démo
+        if (!e.intro) { try { depot.enregistrerDemo(e) } catch { /* rien */ } }
+        return
+      }
       setSauvegarde({ ok: true, heure: Date.now() })
     } catch {
       setSauvegarde((x) => ({ ...x, ok: false }))
@@ -215,7 +221,11 @@ export function StoreProvider({ children }) {
       const p = N.peutCloturer()
       if (!p.ok) { geste = { type: 'TOAST', texte: p.raison, ton: 'erreur' }; accepte = false }
     } else if (geste.type === 'REMETTRE_DEMO') {
-      depot.effacer()
+      depot.effacer(); depot.effacerDemo()
+    } else if (geste.type === 'EFFACER_DEMO') {
+      if (!ref.current.reel) depot.effacerDemo()
+    } else if (geste.type === 'COMMENCER_REEL') {
+      depot.effacerDemo() // le vrai bar remplace la démo
     }
     const avant = ref.current
     const apres = depot.executer(avant, geste)
@@ -229,10 +239,10 @@ export function StoreProvider({ children }) {
   const premierePasse = useRef(true)
   useEffect(() => {
     if (premierePasse.current) { premierePasse.current = false; return }
-    if (!etat.reel) return
+    if (N && !etat.reel) return
     const t = setTimeout(ecrire, 400)
     return () => clearTimeout(t)
-  }, [etat, ecrire])
+  }, [etat, ecrire, N])
   useEffect(() => {
     const quitter = () => ecrire()
     window.addEventListener('pagehide', quitter)

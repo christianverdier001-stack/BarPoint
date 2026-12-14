@@ -8,7 +8,7 @@
 export const LOCAUX = new Set([
   'SET_QTE', 'RETIRER_DU_PANIER', 'SET_TABLE', 'VIDER_PANIER', 'CHOISIR_SERVEUR',
   'FIN_INTRO', 'OUVRIR_OFFRE', 'FERMER_OFFRE', 'TOAST', 'FERMER_TOAST', 'FERMER_SUCCES',
-  'COPIE_FAITE', 'SIMULER_EQUIPE', 'REMETTRE_DEMO', 'COMMENCER_REEL', 'RESTAURER',
+  'COPIE_FAITE', 'SIMULER_EQUIPE', 'REMETTRE_DEMO', 'EFFACER_DEMO', 'COMMENCER_REEL', 'RESTAURER',
 ])
 
 // Ce qu'un compte « serveur » aurait le droit d'écrire. Tout le reste est réservé au gérant.

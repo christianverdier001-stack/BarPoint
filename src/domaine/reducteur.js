@@ -1063,6 +1063,9 @@ export function reducteurMetier(etat, a) {
     // ---------- Sauvegarde ----------
     case 'COMMENCER_REEL':
       return avecToast({ ...etatVide(a.nom), seqToast: etat.seqToast || 0 }, 'Ton bar est prêt. Ajoute tes serveurs dans Équipe.', 'ok')
+    // démo seulement : on efface tout ce qui y a été fait, on retombe sur la page d'accueil (un vrai bar n'est jamais touché)
+    case 'EFFACER_DEMO':
+      return etat.reel ? etat : { ...etatDepart(), seqToast: etat.seqToast || 0 }
     case 'REMETTRE_DEMO':
       return { ...etatDepart(), seqToast: etat.seqToast || 0, intro: false }
     // une sauvegarde n'est acceptée que si chaque champ est bon (le réducteur revérifie, même si l'écran l'a déjà fait)
