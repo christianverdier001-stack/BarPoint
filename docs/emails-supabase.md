@@ -42,12 +42,13 @@ Objet : `Ton code de vérification BarPoint`
 ```
 
 ### Confirm sign up (confirmation d'un nouveau compte, si elle est activée un jour)
-Objet : `Confirme ton compte BarPoint`
+Ici on garde un **lien**, pas un code : l'app n'a pas d'écran pour taper un code à l'inscription (le code ne sert qu'au mot de passe oublié et à la vérification de l'adresse ajoutée dans Paramètres). Vérifie aussi, dans Authentication, URL Configuration, que le « Site URL » est `https://bar-poiint.vercel.app`.
+Objet : `Confirme ton adresse e-mail BarPoint`
 ```html
-<h2>Bienvenue sur BarPoint</h2>
-<p>Voici ton code pour confirmer ton adresse e-mail :</p>
-<p style="font-size:32px;font-weight:bold;letter-spacing:6px;">{{ .Token }}</p>
-<p>Écris-le dans l’application. Il est valable une heure.</p>
+<h2>Confirme ton adresse e-mail</h2>
+<p>Bienvenue sur BarPoint. Touche le lien ci-dessous pour confirmer cette adresse et terminer ton inscription.</p>
+<p><a href="{{ .ConfirmationURL }}">Confirmer mon adresse e-mail</a></p>
+<p>Si ce n’est pas toi, ignore ce message.</p>
 ```
 
 ### Change Email Address
