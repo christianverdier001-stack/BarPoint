@@ -7,7 +7,7 @@ const HOTE = 'pjugenjfdrsdnwdflcch.supabase.co'
 const { createClient } = require(process.env.SUPABASE_JS || './node_modules/@supabase/supabase-js')
 const res = []
 const T = (nom, ok, info = '') => { res.push({ nom, ok }); console.log(`${ok ? 'OK   ' : 'ECHEC'} ${nom}${info ? ' : ' + info : ''}`) }
-const codesOuv = (process.env.CODES_OUVERTURE || '').split(',').filter(Boolean); const codeOuv = () => codesOuv.shift() // codes d'ouverture de test donnés par le lanceur (lancer-ui-nuage.sh)
+const codesOuv = (process.env.CODES_OUVERTURE || '').split(',').filter(Boolean); const codeOuv = () => codesOuv.shift() // codes de création de test donnés par le lanceur (lancer-ui-nuage.sh)
 const suffixe = Date.now().toString(36)
 const emailP = `test-barpoint-promo-${suffixe}@gmail.com`, emailC = `test-barpoint-caisse-${suffixe}@gmail.com`, mdp = `Tst-${suffixe}-Zx9`
 const nomBar = `Bar comptes ${suffixe}`

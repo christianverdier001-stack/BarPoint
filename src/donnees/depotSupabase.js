@@ -23,7 +23,7 @@ export const RAISONS = {
   compte_avec_email: 'Ce compte a déjà une adresse e-mail.',
   email_invalide: 'Cette adresse e-mail n’est pas valide.',
   non_lie: 'Ce compte n’a pas d’adresse e-mail ajoutée.',
-  code_requis: 'Pour ouvrir un bar, il faut un code d’ouverture. Demande-le sur WhatsApp.',
+  code_requis: 'Pour créer un bar, il faut un code de création. Demande-le sur WhatsApp.',
   code_inconnu: 'Ce code n’existe pas. Relis-le bien, ou demande-en un nouveau.',
   code_annule: 'Ce code a été annulé. Demande-en un nouveau.',
   code_utilise: 'Ce code a déjà été utilisé. Demande-en un nouveau.',

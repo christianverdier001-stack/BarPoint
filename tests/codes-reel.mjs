@@ -1,4 +1,4 @@
-// Crée N codes d'ouverture de TEST dans la vraie base (note « test-barpoint… », supprimés par le nettoyage final) et les écrit sur une ligne, séparés par des virgules.
+// Crée N codes de création de TEST dans la vraie base (note « test-barpoint… », supprimés par le nettoyage final) et les écrit sur une ligne, séparés par des virgules.
 // Les tests qui ouvrent un bar par l'écran en ont besoin : sans code du fondateur, la base refuse de créer un bar.
 // Il faut dans l'environnement (jamais dans un fichier) : SUPABASE_KEY et FOND_MDP.
 import { createClient } from '@supabase/supabase-js'

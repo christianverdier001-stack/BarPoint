@@ -8,7 +8,7 @@ const HOTE = 'pjugenjfdrsdnwdflcch.supabase.co'
 const { createClient } = require(process.env.SUPABASE_JS || './node_modules/@supabase/supabase-js')
 const res = []
 const T = (nom, ok, info = '') => { res.push({ nom, ok }); console.log(`${ok ? 'OK   ' : 'ECHEC'} ${nom}${info ? ' : ' + info : ''}`) }
-const codesOuv = (process.env.CODES_OUVERTURE || '').split(',').filter(Boolean); const codeOuv = () => codesOuv.shift() // codes d'ouverture de test donnés par le lanceur (lancer-ui-nuage.sh)
+const codesOuv = (process.env.CODES_OUVERTURE || '').split(',').filter(Boolean); const codeOuv = () => codesOuv.shift() // codes de création de test donnés par le lanceur (lancer-ui-nuage.sh)
 const s = Date.now().toString(36)
 const email = `test-barpoint-2t-${s}@gmail.com`, mdp = `Tst-${s}-Zx9`, nomBar = `Bar deux tel ${s}`
 const attendre = async (f, ms = 20000, pas = 250) => { const t0 = Date.now(); for (;;) { try { const v = await f(); if (v) return v } catch { /* on réessaie */ } if (Date.now() - t0 > ms) return false; await new Promise((r) => setTimeout(r, pas)) } }

@@ -42,7 +42,7 @@ export const creerBar = async (uid, nom = 'Bar test') => {
   await admin('insert into public.etat_soiree (etablissement_id) values ($1)', [eid])
   return eid
 }
-// Un code d'ouverture déjà réservé par ce compte (comme s'il avait donné le code du fondateur) : sans lui, creer_etablissement refuse
+// Un code de création déjà réservé par ce compte (comme s'il avait donné le code du fondateur) : sans lui, creer_etablissement refuse
 export const donnerCode = (uid) => admin("insert into public.code_ouverture (code, note, utilise_par, utilise_le) values ($1, 'test', $2, now())", [randomUUID().replace(/-/g, '').slice(0, 12).toUpperCase(), uid])
 export const creerBarViaApi = async (uid, nom = 'Bar test') => { await donnerCode(uid); const r = await req(uid, 'select public.creer_etablissement($1, $2) as id', [nom, 'Bar-Restau']); if (r.error) throw new Error(r.error.message); return r.rows[0].id }
 export const ajouterMembre = (uid, eid, role) => admin('insert into public.adhesion (utilisateur, etablissement_id, role) values ($1, $2, $3)', [uid, eid, role])

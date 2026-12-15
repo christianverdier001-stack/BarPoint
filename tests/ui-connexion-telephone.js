@@ -33,12 +33,12 @@ const T = (n, ok, i = '') => { res.push(ok); console.log(`${ok ? 'OK   ' : 'ECHE
   // connexion
   await p.getByRole('button', { name: 'Se connecter', exact: true }).click(); await p.waitForTimeout(400)
   await p.getByTestId('moyen-tel').click(); await p.waitForTimeout(300)
-  T('C10 La connexion a aussi les deux onglets, sans champ « code d\'ouverture » ni conseil de création', (await p.locator('#compte-tel').count()) === 1 && (await p.locator('#creer-code').count()) === 0 && !/Retiens bien ton mot de passe/.test(await txt()))
+  T('C10 La connexion a aussi les deux onglets, sans champ « code de création » ni conseil de création', (await p.locator('#compte-tel').count()) === 1 && (await p.locator('#creer-code').count()) === 0 && !/Retiens bien ton mot de passe/.test(await txt()))
   await p.locator('#compte-pays').selectOption('229'); await p.locator('#compte-tel').fill('01 97 20 19 09')
   await p.getByRole('button', { name: /Mot de passe oublié/ }).click(); await p.waitForTimeout(300)
   const lien = p.getByRole('link', { name: /WhatsApp/ })
   T('C11 « Mot de passe oublié » par téléphone explique et donne un lien WhatsApp avec le numéro', (await lien.count()) === 1 && /wa\.me/.test((await lien.getAttribute('href')) || '') && /97/.test(decodeURIComponent((await lien.getAttribute('href')) || '')) && envoyes.length === 0)
-  // ---------- code d'ouverture (donné par le fondateur) : demandé avant d'ouvrir le compte ----------
+  // ---------- code de création (donné par le fondateur) : demandé avant d'ouvrir le compte ----------
   const D = await b.newContext({ viewport: { width: 390, height: 844 } }); const d = await D.newPage(); const errD = []
   d.on('pageerror', (x) => errD.push(x.message))
   const appels = []; let codeBon = false
@@ -54,7 +54,7 @@ const T = (n, ok, i = '') => { res.push(ok); console.log(`${ok ? 'OK   ' : 'ECHE
   await d.getByRole('button', { name: 'Créer mon bar', exact: true }).first().click(); await d.waitForTimeout(500)
   await d.locator('#creer-nom-bar').fill('Chez Test'); await d.locator('#compte-prenom').fill('Awa'); await d.locator('#compte-email').fill('awa@exemple.test'); await d.locator('#compte-mdp').fill('secret12')
   const creerD = d.getByRole('button', { name: 'Créer mon bar', exact: true }).last()
-  T('C13 Pour créer un bar il faut un « code d\'ouverture » : sans lui, le bouton est grisé', await d.locator('#creer-code').count() === 1 && await creerD.isDisabled() && /Code d'ouverture/i.test(await d.locator('body').innerText()))
+  T('C13 Pour créer un bar il faut un « code de création » : sans lui, le bouton est grisé', await d.locator('#creer-code').count() === 1 && await creerD.isDisabled() && /Code de création/i.test(await d.locator('body').innerText()))
   await d.locator('#creer-code').fill('12345'); const court = await creerD.isDisabled()
   await d.locator('#creer-code').fill('1a2b-3c4d-5e6f'); const bon = await creerD.isEnabled()
   T('C14 Le code s\'écrit comme on veut (minuscules, tirets) : 12 caractères le débloquent, 5 non', court && bon)
@@ -70,7 +70,7 @@ const T = (n, ok, i = '') => { res.push(ok); console.log(`${ok ? 'OK   ' : 'ECHE
   await d.getByRole('button', { name: /Mot de passe oublié/ }).click(); await d.waitForTimeout(400)
   const lienMdp = d.getByRole('link', { name: /WhatsApp/ })
   T('C18 « Mot de passe oublié » n\'envoie aucun e-mail : il propose d\'écrire au fondateur sur WhatsApp (avec l\'adresse)', (await lienMdp.count()) === 1 && /wa\.me/.test((await lienMdp.getAttribute('href')) || '') && /awa%40exemple\.test/.test((await lienMdp.getAttribute('href')) || '') && appels.length === 0, appels.join(','))
-  T('C19 Aucune erreur de script (code d\'ouverture)', errD.length === 0, errD.slice(0, 3).join(' | '))
+  T('C19 Aucune erreur de script (code de création)', errD.length === 0, errD.slice(0, 3).join(' | '))
   await D.close()
   T('C12 Aucune erreur de script', err.length === 0, err.slice(0, 3).join(' | '))
   console.log('RÉSUMÉ CONNEXION TÉLÉPHONE', res.filter(Boolean).length, '/', res.length)

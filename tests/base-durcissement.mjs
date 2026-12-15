@@ -1,7 +1,7 @@
 // Durcissement de la base : validation du nom, limite de bars, nettoyage des données de test (et SEULEMENT d'elles).
 import { admin, req, T, bilan, creerBar, envoyer, compter, code, randomUUID, donnerCode } from './base-lib.mjs'
 
-// (chaque compte arrive avec un code d'ouverture déjà réservé : voir base-codes pour le code lui-même)
+// (chaque compte arrive avec un code de création déjà réservé : voir base-codes pour le code lui-même)
 const utilisateur = async (email) => { const id = randomUUID(); await admin('insert into auth.users (id, email) values ($1, $2)', [id, email]); await donnerCode(id); return id }
 
 // ---- H1 : le nom d'un bar ----

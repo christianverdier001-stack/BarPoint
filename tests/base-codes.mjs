@@ -1,4 +1,4 @@
-// Codes d'ouverture donnés par le fondateur : sans code réservé, impossible de créer un bar. Sur un vrai PostgreSQL local.
+// Codes de création donnés par le fondateur : sans code réservé, impossible de créer un bar. Sur un vrai PostgreSQL local.
 import { pool, admin, req, T, bilan, randomUUID, code } from './base-lib.mjs'
 
 const compte = async (nom) => { const id = randomUUID(); await admin('insert into auth.users (id, email) values ($1, $2)', [id, `${nom}-${id.slice(0, 6)}@exemple.test`]); return id }
@@ -11,7 +11,7 @@ const U = await compte('promo1'), V = await compte('promo2'), W = await compte('
 // ---------- Sans code : pas de bar ----------
 {
   const r = await req(U, "select public.creer_etablissement('Bar sans code', '')")
-  T('CO1', 'Sans code d’ouverture, créer un bar est refusé', 'code_requis', msg(r), /code_requis/.test(msg(r)))
+  T('CO1', 'Sans code de création, créer un bar est refusé', 'code_requis', msg(r), /code_requis/.test(msg(r)))
 }
 // ---------- Un bon code ----------
 const c1 = await creerCode('Awa, Chez Maman')

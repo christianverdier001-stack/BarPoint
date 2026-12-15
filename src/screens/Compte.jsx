@@ -93,7 +93,7 @@ export default function Compte({ allerA, onConnexion }) {
   const [erreur, setErreur] = useState(null)
   const [bars, setBars] = useState(null)
   const [nomNouveau, setNomNouveau] = useState('')
-  const [codeNouveau, setCodeNouveau] = useState('') // code d'ouverture donné par le fondateur
+  const [codeNouveau, setCodeNouveau] = useState('') // code de création donné par le fondateur
   const [confirmer, setConfirmer] = useState(null)
 
   const connecte = !!session
@@ -122,7 +122,7 @@ export default function Compte({ allerA, onConnexion }) {
     setOccupe(true); setErreur(null)
     try {
       const cle = codeOuverture(codeNouveau)
-      if (!cle) { setErreur('Le code d’ouverture a 12 lettres et chiffres (par exemple 1A2B-3C4D-5E6F). Relis le message reçu.'); return }
+      if (!cle) { setErreur('Le code de création a 12 lettres et chiffres (par exemple 1A2B-3C4D-5E6F). Relis le message reçu.'); return }
       const u = await client.rpc('utiliser_code_ouverture', { p_code: cle })
       if (u.error) { setErreur(messageAuth(u.error)); return }
       const r = await client.rpc('creer_etablissement', { p_nom: nomNouveau.trim(), p_type: '' })
@@ -215,7 +215,7 @@ export default function Compte({ allerA, onConnexion }) {
               {peutCreer && (
                 <>
                   <Champ id="compte-nouveau" label="Créer ton bar" placeholder="Nom du bar" value={nomNouveau} onChange={(e) => setNomNouveau(e.target.value)} />
-                  <Champ id="compte-code" label="Code d'ouverture" placeholder="XXXX-XXXX-XXXX" autoComplete="off" autoCapitalize="characters" value={codeNouveau} onChange={(e) => setCodeNouveau(e.target.value)} />
+                  <Champ id="compte-code" label="Code de création" placeholder="XXXX-XXXX-XXXX" autoComplete="off" autoCapitalize="characters" value={codeNouveau} onChange={(e) => setCodeNouveau(e.target.value)} />
                   <p className="-mt-2 mb-3 text-base text-white/60">Nous te le donnons par WhatsApp. <a href={lienCodeOuverture(nomNouveau.trim())} target="_blank" rel="noreferrer" className="font-bold text-braise underline underline-offset-4">Demande-le ici</a>.</p>
                   <Bouton disabled={occupe || nomNouveau.trim().length < 2 || !codeOuverture(codeNouveau)} onClick={creerBar}>Créer ce bar en ligne</Bouton>
                   <p className="mt-3 text-base text-white/50">Un compte = un bar. Le bar déjà noté sur ce téléphone n’est pas copié en ligne.</p>

@@ -40,7 +40,7 @@ export default function Connexion({ mode: modeDepart = 'connexion', allerA, onRe
   const [pays, setPays] = useState('229')
   const [tel, setTel] = useState('')
   const [mdp, setMdp] = useState('')
-  const [codeOuv, setCodeOuv] = useState('') // code d'ouverture donné par le fondateur (pour créer un bar)
+  const [codeOuv, setCodeOuv] = useState('') // code de création donné par le fondateur (pour créer un bar)
   const [voir, setVoir] = useState(false)
   const [occupe, setOccupe] = useState(false)
   const [erreur, setErreur] = useState(null)
@@ -84,15 +84,15 @@ export default function Connexion({ mode: modeDepart = 'connexion', allerA, onRe
     if (!numeroBon()) return
     setOccupe(true); setErreur(null); setInfo(null)
     try {
-      // le code d'ouverture est vérifié AVANT d'ouvrir le compte : un mauvais code ne laisse pas un compte vide derrière lui
+      // le code de création est vérifié AVANT d'ouvrir le compte : un mauvais code ne laisse pas un compte vide derrière lui
       const cle = codeOuverture(codeOuv)
-      if (!cle) { setErreur('Le code d’ouverture a 12 lettres et chiffres (par exemple 1A2B-3C4D-5E6F). Relis le message reçu.'); return }
+      if (!cle) { setErreur('Le code de création a 12 lettres et chiffres (par exemple 1A2B-3C4D-5E6F). Relis le message reçu.'); return }
       const v = await client.rpc('code_ouverture_valide', { p_code: cle })
       if (v.error) { setErreur(messageAuth(v.error)); return }
       if (v.data !== true) { setErreur('Ce code n’est pas valable : il est faux, déjà utilisé ou trop ancien. Demande-en un nouveau.'); return }
       const r = await client.auth.signUp({ email: identifiant, password: mdp, options: { data: { prenom: prenomPropre(prenom) } } })
       if (r.error) { setErreur(dire(r.error)); return }
-      if (!r.data.session) { changer('connexion'); setInfo(`Compte créé. Ouvre le message reçu par e-mail pour le confirmer, puis connecte-toi. Ton bar « ${nom.trim()} » se crée ensuite depuis Paramètres, Compte, avec ton code d’ouverture.`); return }
+      if (!r.data.session) { changer('connexion'); setInfo(`Compte créé. Ouvre le message reçu par e-mail pour le confirmer, puis connecte-toi. Ton bar « ${nom.trim()} » se crée ensuite depuis Paramètres, Compte, avec ton code de création.`); return }
       const u = await client.rpc('utiliser_code_ouverture', { p_code: cle })
       if (u.error) { setErreur(messageAuth(u.error)); return }
       const b = await client.rpc('creer_etablissement', { p_nom: nom.trim(), p_type: '' })
@@ -171,8 +171,8 @@ export default function Connexion({ mode: modeDepart = 'connexion', allerA, onRe
             {(mode === 'creer' || mode === 'invitation') && <Champ id="compte-prenom" label="Ton prénom" placeholder="Ex : Céline" autoComplete="given-name" maxLength={20} required value={prenom} onChange={(e) => setPrenom(e.target.value)} />}
             {mode === 'creer' && (
               <div className="mb-4">
-                <Champ id="creer-code" label="Code d'ouverture" placeholder="XXXX-XXXX-XXXX" autoComplete="off" autoCapitalize="characters" required value={codeOuv} onChange={(e) => setCodeOuv(e.target.value)} />
-                <p className="-mt-2 text-base text-white/60">Ce code te permet d’ouvrir ton bar : nous te le donnons par WhatsApp. Tu n’en as pas ? <a href={lienCodeOuverture(nom.trim())} target="_blank" rel="noreferrer" className="font-bold text-braise underline underline-offset-4">Demande-le sur WhatsApp</a>.</p>
+                <Champ id="creer-code" label="Code de création" placeholder="XXXX-XXXX-XXXX" autoComplete="off" autoCapitalize="characters" required value={codeOuv} onChange={(e) => setCodeOuv(e.target.value)} />
+                <p className="-mt-2 text-base text-white/60">Ce code te permet de créer ton bar : nous te le donnons par WhatsApp. Tu n’en as pas ? <a href={lienCodeOuverture(nom.trim())} target="_blank" rel="noreferrer" className="font-bold text-braise underline underline-offset-4">Demande-le sur WhatsApp</a>.</p>
               </div>
             )}
             {mode === 'invitation' && <Champ id="invitation-code" label="Code d'invitation" placeholder="XXXX-XXXX-XXXX" autoComplete="off" autoCapitalize="characters" required value={codeInv} onChange={(e) => setCodeInv(e.target.value)} />}

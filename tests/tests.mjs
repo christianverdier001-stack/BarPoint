@@ -1235,10 +1235,10 @@ const payer = (e, who, lignes, pay = 'especes', extra = {}) => { e = prise(e, wh
   T('TEL5', 'Un numéro s’affiche lisiblement, une adresse e-mail reste telle quelle', '+229 01 97 20 19 09 | jean@gmail.com | +228 90 12 34 56', `${M.identifiantLisible(e)} | ${M.identifiantLisible('jean@gmail.com')} | ${M.identifiantLisible(M.emailDeTelephone('22890123456'))}`, M.identifiantLisible(e) === '+229 01 97 20 19 09' && M.identifiantLisible('jean@gmail.com') === 'jean@gmail.com' && M.identifiantLisible(M.emailDeTelephone('22890123456')) === '+228 90 12 34 56')
 }
 
-// ---------- Code d'ouverture donné par le fondateur ----------
+// ---------- Code de création donné par le fondateur ----------
 {
   const bons = ['1a2b-3c4d-5e6f', ' 1A2B3C4D5E6F ', '1A2B 3C4D 5E6F'].map(M.codeOuverture)
-  T('CODE1', 'Un code d’ouverture s’écrit comme on veut (minuscules, tirets, espaces) : on retrouve les 12 caractères en majuscules', '1A2B3C4D5E6F ×3', bons.join(' | '), bons.every((x) => x === '1A2B3C4D5E6F'))
+  T('CODE1', 'Un code de création s’écrit comme on veut (minuscules, tirets, espaces) : on retrouve les 12 caractères en majuscules', '1A2B3C4D5E6F ×3', bons.join(' | '), bons.every((x) => x === '1A2B3C4D5E6F'))
   const faux = ['', null, undefined, '12345', '1A2B-3C4D-5E6', '1A2B-3C4D-5E6F-7'].map(M.codeOuverture)
   T('CODE2', 'Un code trop court, trop long ou vide est refusé', '"" ×6', JSON.stringify(faux), faux.every((x) => x === ''))
   T('CODE3', 'Un code se montre par groupes de 4', '1A2B-3C4D-5E6F', M.codeLisible('1a2b3c4d5e6f'), M.codeLisible('1a2b3c4d5e6f') === '1A2B-3C4D-5E6F' && M.codeLisible('') === '')

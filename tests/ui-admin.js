@@ -250,13 +250,13 @@ function baseSimulee({ fondateur }) {
   const rr = F.base.etat.appels.filter((a) => a.nom === 'admin_remettre_mot_de_passe')
   T('D28 Le mot de passe part pour le bon bar, un message dit de le donner au promoteur, le champ se vide', rr.length === 1 && rr[0].corps.p_bar === 'b7' && rr[0].corps.p_mdp === 'Provisoire-2026' && /Donne-le au promoteur/.test(await txt(p)) && (await p.locator('#adm-mdp').inputValue()) === '', JSON.stringify(rr[0]?.corps))
   await p.keyboard.press('Escape'); await p.waitForTimeout(200)
-  // codes d'ouverture : le fondateur en crée un par personne
+  // codes de création : le fondateur en crée un par personne
   await p.getByRole('tab', { name: 'Codes' }).click(); await p.waitForTimeout(300)
   T('D29 L\'onglet « Codes » existe et dit « Aucun code » au départ', /Aucun code pour l’instant/.test(await txt(p)) && (await p.getByTestId('codes-ouverture').count()) === 1)
   await p.locator('#adm-code-note').fill('Awa, Chez Maman'); F.base.etat.appels.length = 0
-  await p.getByRole('button', { name: 'Créer un code d’ouverture' }).click(); await p.waitForTimeout(800)
+  await p.getByRole('button', { name: 'Créer un code' }).click(); await p.waitForTimeout(800)
   const crea = F.base.etat.appels.filter((a) => a.nom === 'admin_creer_code_ouverture')
-  T('D30 « Créer un code d\'ouverture » envoie la note, montre le code en gros (XXXX-XXXX-XXXX) et le champ se vide', crea.length === 1 && crea[0].corps.p_note === 'Awa, Chez Maman' && /A1B2-C3D4-E5F0/.test(await p.getByTestId('code-cree').innerText()) && (await p.locator('#adm-code-note').inputValue()) === '', JSON.stringify(crea[0]?.corps))
+  T('D30 « Créer un code » envoie la note, montre le code en gros (XXXX-XXXX-XXXX) et le champ se vide', crea.length === 1 && crea[0].corps.p_note === 'Awa, Chez Maman' && /A1B2-C3D4-E5F0/.test(await p.getByTestId('code-cree').innerText()) && (await p.locator('#adm-code-note').inputValue()) === '', JSON.stringify(crea[0]?.corps))
   const carteCode = p.locator('[data-code="A1B2C3D4E5F0"]')
   T('D31 Le code est dans la liste : « Libre », avec la note et la date limite', (await carteCode.count()) === 1 && /Libre/.test(await carteCode.innerText()) && /Awa, Chez Maman/.test(await carteCode.innerText()) && /valable jusqu’au/.test(await carteCode.innerText()), (await carteCode.innerText().catch(() => '')).replace(/\n+/g, ' | '))
   const wa = carteCode.getByRole('link', { name: 'Envoyer sur WhatsApp' }); const href = decodeURIComponent((await wa.getAttribute('href')) || '')
@@ -305,6 +305,8 @@ function baseSimulee({ fondateur }) {
     const largeurBarre = await t.getByTestId('barre-selection').evaluate((e) => { const r = e.firstElementChild; return { dedans: r.scrollWidth - r.clientWidth, dehors: r.getBoundingClientRect().right - innerWidth } })
     T('E5 Téléphone : la barre flottante avec ses compteurs (Suspendre 2 …) tient dans l’écran', largeurBarre.dedans <= 0 && largeurBarre.dehors <= 0, JSON.stringify(largeurBarre))
     await t.screenshot({ path: (process.env.CAPTURE_TEL || 'admin-telephone.png').replace('.png', '-selection.png') })
+    const ligne = await t.getByTestId('barre-selection').evaluate((e) => { const bs = [...e.querySelectorAll('button')].map((b) => ({ n: b.getAttribute('aria-label') || b.textContent.trim(), y: Math.round(b.getBoundingClientRect().top), l: b.getBoundingClientRect().width })); const h = e.firstElementChild.getBoundingClientRect().height; return { bs, h: Math.round(h), texte: e.innerText } })
+    T('E6 Téléphone : la barre flottante tient sur UNE seule ligne, Suspendre et Supprimer sont des icônes (sans le mot)', ligne.bs.length === 4 && new Set(ligne.bs.map((x) => x.y)).size === 1 && ligne.h < 64 && !/Suspendre|Supprimer/i.test(ligne.texte), JSON.stringify(ligne))
     await M.ctx.close()
   }
 

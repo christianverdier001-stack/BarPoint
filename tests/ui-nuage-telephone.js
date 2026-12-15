@@ -1,4 +1,4 @@
-// Compte créé avec un NUMÉRO DE TÉLÉPHONE et un CODE D'OUVERTURE du fondateur, CONTRE LE VRAI SUPABASE :
+// Compte créé avec un NUMÉRO DE TÉLÉPHONE et un CODE DE CRÉATION du fondateur, CONTRE LE VRAI SUPABASE :
 // création (le code est demandé avant d'ouvrir le compte), reconnexion, mot de passe provisoire remis par le fondateur, changement de mot de passe.
 // Numéro de test : 0100 + 6 chiffres (impossible pour un vrai abonné), nettoyé par admin_nettoyer_tests. Les codes de test viennent du lanceur.
 const { chromium } = require('playwright')
@@ -50,7 +50,7 @@ const attendre = async (f, ms = 20000, pas = 250) => { const t0 = Date.now(); fo
   await p.locator('#creer-nom-bar').fill(nomBar); await p.locator('#compte-prenom').fill('Awa'); await p.locator('#creer-code').fill(c1.toLowerCase().replace(/(.{4})/g, '$1-')); await p.locator('#compte-tel').fill(local); await p.locator('#compte-mdp').fill(mdp)
   await Promise.all([p.waitForNavigation({ timeout: 25000 }).catch(() => null), clic(p, 'Créer mon bar', { exact: true })])
   await p.waitForTimeout(1500)
-  T('T2 Un compte créé avec un numéro et un code d\'ouverture (écrit en minuscules avec des tirets) ouvre le bar', (await txt(p)).includes(nomBar), (await txt(p)).slice(0, 120).replace(/\n+/g, ' | '))
+  T('T2 Un compte créé avec un numéro et un code de création (écrit en minuscules avec des tirets) ouvre le bar', (await txt(p)).includes(nomBar), (await txt(p)).slice(0, 120).replace(/\n+/g, ' | '))
   const verif = cree(); const s0 = await verif.auth.signInWithPassword({ email: pseudo, password: mdp })
   const barId = (await verif.from('adhesion').select('etablissement_id')).data?.[0]?.etablissement_id
   T('T3 Côté base, le compte est bien « numéro@tel.barpoint.invalid » avec son bar', !s0.error && !!barId, s0.error?.message || '')

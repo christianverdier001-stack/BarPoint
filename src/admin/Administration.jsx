@@ -22,8 +22,12 @@ const ETAT_INVITATION = { en_attente: ['En attente', 'bg-braise/15 text-braise']
 const MESSAGES = { pas_fondateur: 'Ce compte n’est pas celui du fondateur.', bar_inconnu: 'Ce bar n’existe plus.', statut_invalide: 'Statut inconnu.', plan_invalide: 'Plan inconnu.', jours_invalide: 'Nombre de jours invalide.', bar_non_suspendu: 'Ce bar n’est pas suspendu : suspends-le d’abord.', code_inconnu: 'Ce code n’existe pas.', code_utilise: 'Ce code est déjà pris : on ne peut plus l’annuler.', bar_introuvable: 'Ce bar n’existe plus.', mot_de_passe_invalide: 'Le mot de passe doit avoir au moins 6 caractères.' }
 const messageErreur = (e) => { const m = String(e?.message || e); return MESSAGES[m] || (/fetch|network|failed/i.test(m) ? 'Pas de connexion à internet.' : 'Ça n’a pas marché. Réessaie.') }
 
-const Corbeille = () => (
-  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6" /></svg>
+const Corbeille = ({ taille = 16 }) => (
+  <svg width={taille} height={taille} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6" /></svg>
+)
+
+const Pause = ({ taille = 20 }) => (
+  <svg width={taille} height={taille} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M10 9v6M14 9v6" /></svg>
 )
 
 const Pastille = ({ className = '', children, ...reste }) => <span {...reste} className={`inline-flex items-center rounded-full px-2 py-0.5 text-sm font-bold ${className}`}>{children}</span>
@@ -168,12 +172,12 @@ function ConfirmationSuppression({ bars, onFermer, onValider, occupe }) {
 
 const ETAT_CODE = { libre: ['Libre', 'bg-argent/15 text-argent'], utilise: ['Pris, bar pas encore créé', 'bg-braise/15 text-braise'], bar_cree: ['Bar créé', 'bg-white/10 text-white/70'], annule: ['Annulé', 'bg-white/10 text-white/55'], expire: ['Expiré', 'bg-white/10 text-white/55'] }
 
-// Les codes d'ouverture : sans code donné par le fondateur, personne ne peut ouvrir un bar. Un code sert une fois, vaut 30 jours.
+// Les codes de création : sans code donné par le fondateur, personne ne peut créer un bar. Un code sert une fois, vaut 30 jours.
 function PanneauCodes({ codes, agir, occupe }) {
   const [note, setNote] = useState('')
   const [dernier, setDernier] = useState(null)
   const [copie, setCopie] = useState(null)
-  const message = (c) => `Bonjour, voici ton code d’ouverture BarPoint : ${codeLisible(c)}\nVa sur ${window.location.origin}, touche « Créer mon bar » et écris ce code. Il sert une seule fois et vaut 30 jours.`
+  const message = (c) => `Bonjour, voici ton code de création BarPoint : ${codeLisible(c)}\nVa sur ${window.location.origin}, touche « Créer mon bar » et écris ce code. Il sert une seule fois et vaut 30 jours.`
   const copier = async (c) => { try { await navigator.clipboard.writeText(message(c)); setCopie(c) } catch { setCopie(null) } }
   const creer = () => agir(async () => { setDernier(await creerCode(note.trim())); setNote('') }, 'Code créé. Envoie-le à la personne.')
   return (
@@ -182,7 +186,7 @@ function PanneauCodes({ codes, agir, occupe }) {
         <label htmlFor="adm-code-note" className="mb-1 block text-lg font-semibold text-white/70">Pour qui est ce code ?</label>
         <input id="adm-code-note" value={note} maxLength={80} onChange={(e) => setNote(e.target.value)} placeholder="Ex : Awa, bar Chez Maman"
           className="mb-3 h-11 w-full rounded-2xl border-2 border-white/15 bg-white/5 px-4 text-xl font-bold text-white placeholder:text-white/35" />
-        <Bouton disabled={occupe} onClick={creer}>Créer un code d’ouverture</Bouton>
+        <Bouton disabled={occupe} onClick={creer}>Créer un code</Bouton>
         {dernier && (
           <div className="mt-3 rounded-2xl bg-white/5 p-3" data-testid="code-cree">
             <p className="text-base text-white/55">Nouveau code</p>
@@ -503,8 +507,8 @@ export default function Administration() {
             <span className="min-w-5 text-center text-2xl font-bold text-braise" aria-live="polite" data-testid="nb-selection">{coches.length}</span>
             </div>
             <div className="ml-auto flex items-center gap-1">
-            <button type="button" onClick={() => setASuspendre(suspendables)} disabled={!suspendables.length || occupe} title="Suspendre les bars actifs ou en essai cochés" className="min-h-10 rounded-full px-2.5 text-base font-bold uppercase tracking-wider text-braise disabled:opacity-35">Suspendre{suspendables.length ? ` ${suspendables.length}` : ''}</button>
-            <button type="button" onClick={() => setASupprimer(choisis)} disabled={!choisis.length || occupe} title="Supprimer les bars suspendus cochés" className="flex min-h-10 items-center gap-1 rounded-full px-2.5 text-base font-bold uppercase tracking-wider text-alerte disabled:opacity-35"><Corbeille />Supprimer{choisis.length ? ` ${choisis.length}` : ''}</button>
+            <button type="button" onClick={() => setASuspendre(suspendables)} disabled={!suspendables.length || occupe} aria-label={`Suspendre${suspendables.length ? ` ${suspendables.length}` : ''}`} title="Suspendre les bars actifs ou en essai cochés" className="flex min-h-10 min-w-10 items-center justify-center gap-1 rounded-full px-2.5 text-lg font-bold text-braise disabled:opacity-35"><Pause />{suspendables.length ? suspendables.length : ''}</button>
+            <button type="button" onClick={() => setASupprimer(choisis)} disabled={!choisis.length || occupe} aria-label={`Supprimer${choisis.length ? ` ${choisis.length}` : ''}`} title="Supprimer les bars suspendus cochés" className="flex min-h-10 min-w-10 items-center justify-center gap-1 rounded-full px-2.5 text-lg font-bold text-alerte disabled:opacity-35"><Corbeille taille={20} />{choisis.length ? choisis.length : ''}</button>
             </div>
           </div>
         </div>

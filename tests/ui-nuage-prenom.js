@@ -4,7 +4,7 @@ const { chromium } = require('playwright')
 const URL_APP = process.env.URL_APP || 'http://localhost:8766/index.html'
 const res = []
 const T = (nom, ok, info = '') => { res.push({ nom, ok }); console.log(`${ok ? 'OK   ' : 'ECHEC'} ${nom}${info ? ' : ' + info : ''}`) }
-const codesOuv = (process.env.CODES_OUVERTURE || '').split(',').filter(Boolean); const codeOuv = () => codesOuv.shift() // codes d'ouverture de test donnés par le lanceur (lancer-ui-nuage.sh)
+const codesOuv = (process.env.CODES_OUVERTURE || '').split(',').filter(Boolean); const codeOuv = () => codesOuv.shift() // codes de création de test donnés par le lanceur (lancer-ui-nuage.sh)
 const suffixe = Date.now().toString(36)
 const email = `test-barpoint-prenom-${suffixe}@gmail.com`, mdp = `Tst-${suffixe}-Zx9`
 const nomBar = `Bar prénom ${suffixe}`
