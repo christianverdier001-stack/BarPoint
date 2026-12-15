@@ -84,8 +84,7 @@ export const statutDeReactivation = (b) => (b.abonnement_fin ? 'actif' : b.essai
 
 // Les chiffres du haut de la console
 export function compteurs(bars, maintenant = Date.now()) {
-  const d = new Date(maintenant)
-  const debutMois = new Date(d.getFullYear(), d.getMonth(), 1).getTime()
+  const debutMois = debutDuMois(maintenant)
   const n = (st) => bars.filter((b) => b.statut === st).length
   const enService = bars.filter((b) => b.statut !== 'resilie')
   return {
@@ -103,15 +102,22 @@ export const TRIS = {
   nom: ['Nom (A à Z)', (a, b) => a.nom.localeCompare(b.nom, 'fr')],
   activite: ['Activité récente', (a, b) => (t(b.derniere_activite) || 0) - (t(a.derniere_activite) || 0)],
   inactifs: ['Les plus silencieux d’abord', (a, b) => (t(a.derniere_activite) || 0) - (t(b.derniere_activite) || 0)],
+  comptes: ['Plus de comptes d’abord', (a, b) => (b.nb_comptes || 0) - (a.nb_comptes || 0) || t(b.cree_le) - t(a.cree_le)],
 }
 
 const sansAccent = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 
+// Le début du mois en cours (sert aux « Nouveaux ce mois », dans les chiffres du haut comme dans la liste)
+const debutDuMois = (maintenant) => { const d = new Date(maintenant); return new Date(d.getFullYear(), d.getMonth(), 1).getTime() }
+
 // Filtrer et trier. statut : 'tous' | 'essai' | 'actif' | 'suspendu' | 'resilie' | 'surveiller' | 'doublons'
+//   + 'enservice' (tout sauf les résiliés : ce que compte « Bars en service », et « Comptes » qui en additionne les comptes)
+//   + 'nouveaux' (créés ce mois-ci : ce que compte « Nouveaux ce mois »)
 export function filtrerBars(bars, { statut = 'tous', recherche = '', tri = 'recentes' } = {}, maintenant = Date.now()) {
   const q = sansAccent(recherche).trim()
+  const mois = debutDuMois(maintenant)
   return bars
-    .filter((b) => (statut === 'tous' ? true : statut === 'surveiller' ? aSurveiller(b, maintenant) : statut === 'doublons' ? aDoublonFort(b) : b.statut === statut))
+    .filter((b) => (statut === 'tous' ? true : statut === 'surveiller' ? aSurveiller(b, maintenant) : statut === 'doublons' ? aDoublonFort(b) : statut === 'enservice' ? b.statut !== 'resilie' : statut === 'nouveaux' ? t(b.cree_le) >= mois : b.statut === statut))
     .filter((b) => !q || sansAccent(`${b.nom} ${b.promoteur_email} ${b.type}`).includes(q))
     .sort((TRIS[tri] || TRIS.recentes)[1])
 }

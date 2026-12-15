@@ -1148,6 +1148,10 @@ const payer = (e, who, lignes, pay = 'especes', extra = {}) => { e = prise(e, wh
   T('AP12', 'Seul un bar suspendu peut être supprimé (actif, en essai, résilié : non)', 'Suspendu seul', L.filter((b) => M.peutSupprimer(b)).map((b) => b.nom).join(','), L.filter((b) => M.peutSupprimer(b)).map((b) => b.nom).join(',') === 'Suspendu')
   T('AP13', 'Sélection : on coche actifs, essais et suspendus mais jamais un résilié ; seuls actifs et essais se suspendent', 'cochables 9 ; suspendables 8', `cochables ${L.filter((b) => M.peutCocher(b)).length} ; suspendables ${L.filter((b) => M.peutSuspendre(b)).length}`, L.filter((b) => M.peutCocher(b)).length === 9 && L.filter((b) => M.peutSuspendre(b)).length === 8 && !M.peutCocher(L.find((b) => b.nom === 'Resilie')) && !M.peutSuspendre(L.find((b) => b.nom === 'Suspendu')))
   T('AP11', 'Jours d’essai : 2 jours restants, -2 si dépassé, rien sans fin d’essai', '2 ; -2 ; null', j, j === '2 ; -2 ; null')
+  const enService = F({ statut: 'enservice' }), neufs = F({ statut: 'nouveaux' }), parComptes = F({ statut: 'enservice', tri: 'comptes' })
+  const a14 = [enService.length, enService.some((b) => b.statut === 'resilie'), enService.reduce((s, b) => s + b.nb_comptes, 0), neufs.length, neufs.map((b) => b.nom).sort().join(','), parComptes[parComptes.length - 1].nom, parComptes[0].nom].join(' ; ')
+  T('AP14', 'Les cartes du haut ouvrent la bonne liste : « en service » = 9 bars sans le résilié (17 comptes), « nouveaux » = 3 créés ce mois, tri « plus de comptes » : le moins fourni en dernier', '9 ; false ; 17 ; 3 ; SansRien,ToutNeuf,Étoile ; SansRien ; ToutNeuf', a14,
+    enService.length === c.total - c.resilies && enService.every((b) => b.statut !== 'resilie') && enService.reduce((s, b) => s + b.nb_comptes, 0) === c.comptes && neufs.length === c.nouveauxCeMois && a14 === '9 ; false ; 17 ; 3 ; SansRien,ToutNeuf,Étoile ; SansRien ; ToutNeuf')
 }
 
 

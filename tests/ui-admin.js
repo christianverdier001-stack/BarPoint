@@ -100,6 +100,21 @@ function baseSimulee({ fondateur }) {
     (await kpi('Bars en service')) === '3' && (await kpi('Comptes')) === '7' && (await kpi('En essai')) === '1' && (await kpi('À surveiller')) === '2', `${await kpi('Bars en service')}/${await kpi('Comptes')}/${await kpi('En essai')}/${await kpi('À surveiller')}`)
   T('A4 Les 4 bars sont listés avec leur statut, sans plan (un seul abonnement)', (await p.locator('[data-bar]').count()) === 4 && !/Premium|Essentiel/.test(await p.locator('[data-bar="Chez Maman Adèle"]').innerText()) && /Résilié/.test(await p.locator('[data-bar="Vieux Port"]').innerText()))
   T('A5 « Étoile du Nord » (12 jours sans activité) et « Le Palmier » (essai bientôt fini) sont à surveiller', /Aucune activité/.test(await p.locator('[data-bar="Étoile du Nord"]').innerText()) && /Essai bientôt fini/.test(await p.locator('[data-bar="Le Palmier"]').innerText()))
+  // les cinq chiffres du haut sont des boutons : chacun ouvre la liste des bars qui le composent
+  const carte = (nom) => p.locator(`[data-carte="${nom}"]`)
+  const nbListe = async () => p.locator('[data-bar]').count()
+  T('A5b Les cinq chiffres du haut sont de vrais boutons', (await p.locator('button[data-carte]').count()) === 5)
+  await carte('Comptes').click(); await p.waitForTimeout(200)
+  const lignesComptes = await p.locator('[data-bar]').evaluateAll((l) => l.map((e) => Number((e.innerText.match(/(\d+) compte/) || [])[1] || 0)))
+  T('A5c « Comptes » : la liste des 3 bars en service, celui qui a le plus de comptes en premier', (await nbListe()) === 3 && lignesComptes.every((x, k) => k === 0 || lignesComptes[k - 1] >= x) && lignesComptes.reduce((a, b) => a + b, 0) === 7 && (await p.getByLabel('Trier').inputValue()) === 'comptes', JSON.stringify(lignesComptes))
+  await carte('Bars en service').click(); await p.waitForTimeout(200)
+  T('A5d « Bars en service » : 3 bars (le résilié n’y est pas), tri remis à « Plus récents »', (await nbListe()) === 3 && (await p.locator('[data-bar="Vieux Port"]').count()) === 0 && (await p.getByLabel('Trier').inputValue()) === 'recentes' && (await p.getByTestId('filtre-carte').count()) === 1)
+  await carte('En essai').click(); await p.waitForTimeout(200)
+  T('A5e « En essai » : la liste des bars en essai, la pastille « En essai » est allumée', (await nbListe()) === Number(await kpi('En essai')) && (await p.getByRole('button', { name: /^En essai ·/ }).getAttribute('aria-pressed')) === 'true')
+  await carte('À surveiller').click(); await p.waitForTimeout(200)
+  T('A5f « À surveiller » : la liste des 2 bars à surveiller', (await nbListe()) === 2 && (await p.locator('[data-bar="Étoile du Nord"]').count()) === 1 && (await p.locator('[data-bar="Le Palmier"]').count()) === 1)
+  await carte('Nouveaux ce mois').click(); await p.waitForTimeout(200)
+  T('A5g « Nouveaux ce mois » : autant de bars que le chiffre, et « Voir tous » rend les 4 bars', (await nbListe()) === Number(await kpi('Nouveaux ce mois')) && await p.getByTestId('filtre-carte').count() === 1 && await (async () => { await p.getByRole('button', { name: 'Voir tous' }).click(); await p.waitForTimeout(200); return (await nbListe()) === 4 && (await p.getByTestId('filtre-carte').count()) === 0 })())
   await p.screenshot({ path: process.env.CAPTURE || 'admin-console.png' })
 
   // filtres, recherche, tri

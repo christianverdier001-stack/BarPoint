@@ -351,12 +351,14 @@ export default function Administration() {
   const exporter = () => proposerFichier(`barpoint-bars-${new Date().toISOString().slice(0, 10)}.csv`, bonsEnCsv(liste), 'text/csv;charset=utf-8').catch(() => setErreur('Le fichier n’a pas pu être créé.'))
 
   const KPI = [
-    ['Bars en service', c.total - c.resilies, null],
-    ['Comptes', c.comptes, null],
-    ['En essai', c.essai, 'essai'],
-    ['Nouveaux ce mois', c.nouveauxCeMois, null],
-    ['À surveiller', c.aSurveiller, 'surveiller'],
+    // chaque chiffre ouvre la liste des bars qui le composent : [nom, chiffre, filtre, tri]
+    ['Bars en service', c.total - c.resilies, 'enservice', null],
+    ['Comptes', c.comptes, 'enservice', 'comptes'],
+    ['En essai', c.essai, 'essai', null],
+    ['Nouveaux ce mois', c.nouveauxCeMois, 'nouveaux', null],
+    ['À surveiller', c.aSurveiller, 'surveiller', null],
   ]
+  const FILTRES_CARTES = { enservice: 'Bars en service', nouveaux: 'Nouveaux ce mois' } // filtres sans pastille dans la liste : on affiche leur nom au-dessus
   const CHIPS = [['tous', 'Tous', bars.length], ['actif', 'Actifs', c.actifs], ['essai', 'En essai', c.essai], ['suspendu', 'Suspendus', c.suspendus], ['resilie', 'Résiliés', c.resilies], ['surveiller', 'À surveiller', c.aSurveiller], ['doublons', 'Doublons', c.doublons]]
   const champ = 'h-11 rounded-2xl border-2 border-white/15 bg-white/5 px-3 text-lg font-semibold text-white'
 
@@ -387,11 +389,12 @@ export default function Administration() {
         {donnees && (
           <>
             <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-              {KPI.map(([nom, n, filtre]) => (
-                <Carte key={nom} className={filtre ? 'cursor-pointer' : ''} onClick={filtre ? () => { setOnglet('bars'); setStatut(filtre) } : undefined}>
-                  <p className="text-4xl font-bold leading-none" data-kpi={nom}>{n}</p>
-                  <p className="mt-1 text-lg text-white/55">{nom}</p>
-                </Carte>
+              {KPI.map(([nom, n, filtre, ordre]) => (
+                <button key={nom} type="button" data-carte={nom} onClick={() => { setOnglet('bars'); setStatut(filtre); setTri(ordre || 'recentes'); setRecherche('') }}
+                  className="carte block p-4 text-left transition active:scale-[0.98]">
+                  <span className="block text-4xl font-bold leading-none" data-kpi={nom}>{n}</span>
+                  <span className="mt-1 block text-lg text-white/55">{nom}</span>
+                </button>
               ))}
             </div>
 
@@ -410,6 +413,12 @@ export default function Administration() {
                       className={`min-h-9 rounded-full px-3 text-lg font-semibold transition ${statut === id ? 'btn-braise' : 'bg-white/8 text-white/70'}`}>{label} · {n}</button>
                   ))}
                 </div>
+                {FILTRES_CARTES[statut] && (
+                  <p className="mb-3 flex items-center gap-2 text-lg text-white/70" data-testid="filtre-carte">
+                    <span className="rounded-full bg-braise/20 px-3 py-1 font-semibold text-braise">{FILTRES_CARTES[statut]}</span>
+                    <button type="button" onClick={() => setStatut('tous')} className="min-h-9 rounded-full px-3 text-base font-semibold text-white/60 underline">Voir tous</button>
+                  </p>
+                )}
                 <div className="mb-3 flex flex-wrap gap-2">
                   <input aria-label="Chercher un bar" type="search" value={recherche} onChange={(e) => setRecherche(e.target.value)} placeholder="Chercher un bar, un e-mail…" className={`${champ} min-w-0 flex-1 basis-56`} />
                   <select aria-label="Trier" value={tri} onChange={(e) => setTri(e.target.value)} className={champ}>
