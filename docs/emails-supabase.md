@@ -52,12 +52,13 @@ Objet : `Confirme ton adresse e-mail BarPoint`
 ```
 
 ### Change Email Address
+BarPoint ne l'utilise pas (l'adresse ajoutée à un compte par numéro est enregistrée directement par la base). On garde un **lien**, comme dans le modèle par défaut.
 Objet : `Confirme ta nouvelle adresse e-mail BarPoint`
 ```html
-<h2>Nouvelle adresse e-mail</h2>
-<p>Pour changer l’adresse e-mail de ton compte BarPoint, voici ton code :</p>
-<p style="font-size:32px;font-weight:bold;letter-spacing:6px;">{{ .Token }}</p>
-<p>Si ce n’est pas toi, ignore ce message.</p>
+<h2>Confirme ta nouvelle adresse e-mail</h2>
+<p>Touche le lien ci-dessous pour confirmer {{ .NewEmail }} comme nouvelle adresse e-mail de ton compte BarPoint.</p>
+<p><a href="{{ .ConfirmationURL }}">Confirmer ma nouvelle adresse</a></p>
+<p>Si tu n’as pas demandé ce changement, ignore ce message.</p>
 ```
 
 ### Reauthentication
