@@ -18,7 +18,7 @@ const T = (n, ok, i = '') => { res.push(ok); console.log(`${ok ? 'OK   ' : 'ECHE
   await p.getByTestId('moyen-tel').click(); await p.waitForTimeout(300)
   T('C2 L\'onglet Téléphone montre le pays Bénin +229, le champ numéro et le format béninois, sans toucher au formulaire', (await p.locator('#compte-email').count()) === 0 && (await p.locator('#compte-tel').count()) === 1 && /\+229/.test(await p.locator('#compte-pays option:checked').innerText()) && /10 chiffres, toujours précédés de 01/.test(await txt()) && envoyes.length === 0)
   T('C3 Changer d\'onglet ne vide pas le nom du bar ni le mot de passe', (await p.locator('#creer-nom-bar').inputValue()) === 'Chez Test' && (await p.locator('#compte-mdp').inputValue()) === 'secret12')
-  T('C4 Le conseil « retiens bien ton mot de passe, sinon WhatsApp » est dit dès la création', /Retiens bien ton mot de passe : si tu le perds, écris-nous sur WhatsApp/.test(await txt()))
+  T('C4 L\'avertissement « ajoute une adresse e-mail plus tard » est dit dès la création', /Plus tard, dans Paramètres, ajoute une adresse e-mail/.test(await txt()))
   T('C5 Sans numéro le bouton est grisé', await p.getByRole('button', { name: 'Créer mon bar', exact: true }).last().isDisabled())
   await p.locator('#compte-tel').fill('0612345678')
   await p.getByRole('button', { name: 'Créer mon bar', exact: true }).last().click(); await p.waitForTimeout(500)
@@ -64,14 +64,40 @@ const T = (n, ok, i = '') => { res.push(ok); console.log(`${ok ? 'OK   ' : 'ECHE
   T('C16 Un code faux est refusé AVANT d\'ouvrir le compte (aucune inscription envoyée)', /n’est pas valable/.test(await d.locator('body').innerText()) && appels.includes('code_ouverture_valide') && !appels.includes('signup'), appels.join(','))
   codeBon = true; await creerD.click(); await d.waitForTimeout(1000)
   T('C17 Avec un code valable, l\'inscription part', appels.includes('signup'), appels.join(','))
-  // mot de passe oublié : plus d'e-mail, on écrit au fondateur
-  await d.getByRole('button', { name: 'Se connecter', exact: true }).first().click(); await d.waitForTimeout(400)
-  await d.locator('#compte-email').fill('awa@exemple.test'); appels.length = 0
-  await d.getByRole('button', { name: /Mot de passe oublié/ }).click(); await d.waitForTimeout(400)
-  const lienMdp = d.getByRole('link', { name: /WhatsApp/ })
-  T('C18 « Mot de passe oublié » n\'envoie aucun e-mail : il propose d\'écrire au fondateur sur WhatsApp (avec l\'adresse)', (await lienMdp.count()) === 1 && /wa\.me/.test((await lienMdp.getAttribute('href')) || '') && /awa%40exemple\.test/.test((await lienMdp.getAttribute('href')) || '') && appels.length === 0, appels.join(','))
   T('C19 Aucune erreur de script (code de création)', errD.length === 0, errD.slice(0, 3).join(' | '))
   await D.close()
+  // ---------- mot de passe oublié : un code reçu par e-mail (aucun vrai serveur : les réponses sont simulées) ----------
+  const E = await b.newContext({ viewport: { width: 390, height: 844 } }); const e = await E.newPage(); const errE = []
+  e.on('pageerror', (x) => errE.push(x.message))
+  const recup = []; const verifs = []
+  await e.route(/\/auth\/v1\/recover/, (r) => { recup.push(r.request().postData()); r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }) })
+  let verifBon = false
+  const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url')
+  await e.route(/\/auth\/v1\/verify/, (r) => {
+    verifs.push(JSON.parse(r.request().postData() || '{}'))
+    if (!verifBon) return r.fulfill({ status: 403, contentType: 'application/json', body: JSON.stringify({ code: 403, error_code: 'otp_expired', msg: 'Token has expired or is invalid' }) })
+    const now = Math.floor(Date.now() / 1000)
+    const user = { id: '00000000-0000-4000-8000-000000000001', aud: 'authenticated', role: 'authenticated', email: 'awa@exemple.test', app_metadata: {}, user_metadata: {}, created_at: new Date().toISOString() }
+    r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ access_token: `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: user.id, role: 'authenticated', email: user.email, exp: now + 3600 })}.sig`, token_type: 'bearer', expires_in: 3600, expires_at: now + 3600, refresh_token: 'rt', user }) })
+  })
+  await e.goto(URL); await e.waitForTimeout(900)
+  await e.getByRole('button', { name: 'Se connecter', exact: true }).first().click(); await e.waitForTimeout(400)
+  await e.getByRole('button', { name: /Mot de passe oublié/ }).click(); await e.waitForTimeout(400)
+  T('C20 « Mot de passe oublié » sans adresse demande d\'abord l\'adresse (rien n\'est envoyé)', /Écris d’abord ton adresse e-mail/.test(await e.locator('body').innerText()) && recup.length === 0)
+  await e.locator('#compte-email').fill('awa@exemple.test')
+  await e.getByRole('button', { name: /Mot de passe oublié/ }).click(); await e.waitForTimeout(800)
+  const tE = await e.locator('body').innerText()
+  T('C21 Avec l\'adresse, un code est demandé et l\'écran propose de l\'écrire (pas de lien, pas de champ mot de passe)', recup.length === 1 && (await e.locator('#code-recup').count()) === 1 && (await e.locator('#compte-mdp').count()) === 0 && /Code envoyé à/.test(tE) && /awa@exemple\.test/.test(tE), tE.slice(0, 160).replace(/\n+/g, ' | '))
+  T('C22 Le bouton reste grisé tant que le code a moins de 6 chiffres', await e.getByRole('button', { name: 'Valider le code' }).isDisabled())
+  await e.locator('#code-recup').fill('123 456'); await e.getByRole('button', { name: 'Valider le code' }).click(); await e.waitForTimeout(800)
+  T('C23 Un mauvais code envoie le bon type (recovery, espaces enlevés) et donne un message clair', verifs.length === 1 && verifs[0].type === 'recovery' && verifs[0].token === '123456' && verifs[0].email === 'awa@exemple.test' && /pas bon, ou il n’est plus valable/.test(await e.locator('body').innerText()), JSON.stringify(verifs[0]))
+  await e.getByRole('button', { name: 'Renvoyer le code' }).click(); await e.waitForTimeout(600)
+  T('C24 « Renvoyer le code » redemande un code', recup.length === 2)
+  verifBon = true
+  await e.locator('#code-recup').fill('654321'); await e.getByRole('button', { name: 'Valider le code' }).click(); await e.waitForTimeout(1500)
+  T('C25 Un bon code ouvre l\'écran « Choisis un nouveau mot de passe »', /Choisis un nouveau mot de passe/.test(await e.locator('body').innerText()) && (await e.locator('#compte-mdp').count()) === 1, (await e.locator('body').innerText()).slice(0, 160).replace(/\n+/g, ' | '))
+  T('C26 Aucune erreur de script (écran du code)', errE.length === 0, errE.slice(0, 3).join(' | '))
+  await E.close()
   T('C12 Aucune erreur de script', err.length === 0, err.slice(0, 3).join(' | '))
   console.log('RÉSUMÉ CONNEXION TÉLÉPHONE', res.filter(Boolean).length, '/', res.length)
   await b.close()

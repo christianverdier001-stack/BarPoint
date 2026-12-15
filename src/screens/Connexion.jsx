@@ -11,7 +11,7 @@ import { Bouton, LogoHorizontal } from '../components/ui.jsx'
 
 // L'écran pour se connecter ou ouvrir un compte : une adresse e-mail OU un numéro de téléphone (pour qui n'a pas d'e-mail), et un mot de passe.
 // Le numéro n'est pas vérifié par SMS (payant) : voir src/domaine/telephone.js.
-// modes : 'connexion' | 'creer' (nom du bar + e-mail + mot de passe, le compte et le bar naissent ensemble) | 'invitation' (code reçu du promoteur) | 'nouveau-mdp' (après le lien reçu par e-mail)
+// modes : 'connexion' | 'code-mdp' (mot de passe oublié : on tape le code reçu par e-mail ; une fois le code bon, l'app ouvre toute seule « nouveau-mdp », voir App.jsx) | 'creer' (nom du bar + code de création + e-mail ou numéro + mot de passe, le compte et le bar naissent ensemble) | 'invitation' (code reçu du promoteur) | 'nouveau-mdp'
 // onRetour = null : la connexion est obligatoire (pas de bouton retour).
 const Oeil = ({ ouvert }) => (
   <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -40,6 +40,7 @@ export default function Connexion({ mode: modeDepart = 'connexion', allerA, onRe
   const [pays, setPays] = useState('229')
   const [tel, setTel] = useState('')
   const [mdp, setMdp] = useState('')
+  const [code, setCode] = useState('') // code reçu par e-mail (mot de passe oublié)
   const [codeOuv, setCodeOuv] = useState('') // code de création donné par le fondateur (pour créer un bar)
   const [voir, setVoir] = useState(false)
   const [occupe, setOccupe] = useState(false)
@@ -58,12 +59,26 @@ export default function Connexion({ mode: modeDepart = 'connexion', allerA, onRe
     return messageAuth(e)
   }
 
+  // Un numéro dont le compte a reçu une adresse e-mail n'est plus libre côté connexion : on ne laisse pas en ouvrir un second avec le même numéro
+  const numeroLie = async () => {
+    if (moyen !== 'tel') return false
+    try { const a = await client.rpc('telephone_a_email', { p_telephone: lu.complet }); return a.data === true } catch { return false }
+  }
+  const MESSAGE_LIE = 'Ce numéro a déjà un compte, lié à une adresse e-mail. Connecte-toi avec cette adresse : touche l’onglet « E-mail ».'
+
   const entrer = async () => {
     if (!numeroBon()) return
     setOccupe(true); setErreur(null); setInfo(null)
     try {
       const r = await client.auth.signInWithPassword({ email: identifiant, password: mdp })
-      if (r.error) { setErreur(dire(r.error)); return }
+      if (r.error) {
+        // un numéro dont le compte a reçu une adresse e-mail : on dit où se connecter (le serveur répond oui ou non, jamais l'adresse)
+        if (moyen === 'tel' && /invalid login/i.test(r.error.message || '')) {
+          const a = await client.rpc('telephone_a_email', { p_telephone: lu.complet })
+          if (a.data === true) { setErreur('Ce numéro est lié à une adresse e-mail. Connecte-toi avec cette adresse : touche l’onglet « E-mail ».'); return }
+        }
+        setErreur(dire(r.error)); return
+      }
       setMdp('')
       const a = await client.from('adhesion').select('etablissement_id, etablissement(id, nom)')
       const bars = (a.data || []).filter((x) => x.etablissement)
@@ -84,6 +99,7 @@ export default function Connexion({ mode: modeDepart = 'connexion', allerA, onRe
     if (!numeroBon()) return
     setOccupe(true); setErreur(null); setInfo(null)
     try {
+      if (await numeroLie()) { setErreur(MESSAGE_LIE); return }
       // le code de création est vérifié AVANT d'ouvrir le compte : un mauvais code ne laisse pas un compte vide derrière lui
       const cle = codeOuverture(codeOuv)
       if (!cle) { setErreur('Le code de création a 12 lettres et chiffres (par exemple 1A2B-3C4D-5E6F). Relis le message reçu.'); return }
@@ -107,6 +123,7 @@ export default function Connexion({ mode: modeDepart = 'connexion', allerA, onRe
     if (!numeroBon()) return
     setOccupe(true); setErreur(null); setInfo(null)
     try {
+      if (await numeroLie()) { setErreur(MESSAGE_LIE); return }
       const ident = { email: identifiant, password: mdp }
       let r = await client.auth.signUp({ ...ident, options: { data: { prenom: prenomPropre(prenom) } } })
       if (r.error && /already registered|already been registered/i.test(r.error.message || '')) r = await client.auth.signInWithPassword(ident)
@@ -127,12 +144,37 @@ export default function Connexion({ mode: modeDepart = 'connexion', allerA, onRe
     } catch (e) { setErreur(messageAuth(e)) } finally { setOccupe(false) }
   }
 
-  // Pas d'e-mail de récupération : la personne écrit au fondateur (WhatsApp), qui vérifie qui c'est et remet un mot de passe provisoire (console fondateur).
-  const oublie = () => {
-    setErreur(null)
-    const qui = moyen === 'tel' ? (lu?.ok ? telephoneLisible(identifiant) : tel.trim()) : email.trim()
-    setInfo(<>Écris-nous sur WhatsApp : nous vérifions que c’est bien toi et nous te remettons un mot de passe provisoire, que tu changes ensuite dans Paramètres.{' '}
-      <a href={lienMotDePasse(qui, moyen === 'tel')} target="_blank" rel="noreferrer" className="font-bold text-braise underline underline-offset-4">Écrire sur WhatsApp</a></>)
+  // Mot de passe oublié. Adresse e-mail : un code de 6 chiffres arrive par e-mail. Numéro sans adresse ajoutée : WhatsApp, le fondateur remet un mot de passe provisoire.
+  const oublie = async () => {
+    if (moyen === 'tel') {
+      setErreur(null)
+      setInfo(<>Ton compte est créé avec un numéro de téléphone. Si tu y as ajouté une adresse e-mail (Paramètres), touche l’onglet « E-mail » puis « Mot de passe oublié ». Sinon, écris-nous sur WhatsApp : nous vérifions que c’est bien toi et nous te remettons un mot de passe provisoire, que tu changes ensuite dans Paramètres.{' '}
+        <a href={lienMotDePasse(lu?.ok ? telephoneLisible(identifiant) : tel.trim(), true)} target="_blank" rel="noreferrer" className="font-bold text-braise underline underline-offset-4">Écrire sur WhatsApp</a></>)
+      return
+    }
+    if (!email.trim()) { setErreur('Écris d’abord ton adresse e-mail, puis touche « Mot de passe oublié ».'); return }
+    if (await envoyerCode()) { setCode(''); setMdp(''); setMode('code-mdp') }
+  }
+
+  // Envoie (ou renvoie) le code par e-mail. Le serveur répond « ok » même si l'adresse n'a pas de compte : on ne dit jamais si elle existe.
+  const envoyerCode = async () => {
+    setOccupe(true); setErreur(null); setInfo(null)
+    try {
+      const r = await client.auth.resetPasswordForEmail(email.trim())
+      if (r.error) { setErreur(messageAuth(r.error)); return false }
+      setInfo(`Si ${email.trim()} a un compte, un code vient de partir par e-mail. Écris-le ci-dessous.`)
+      return true
+    } catch (e) { setErreur(messageAuth(e)); return false } finally { setOccupe(false) }
+  }
+
+  const changerParCode = async () => {
+    setOccupe(true); setErreur(null); setInfo(null)
+    try {
+      const v = await client.auth.verifyOtp({ email: email.trim(), token: code.replace(/\s/g, ''), type: 'recovery' })
+      if (v.error) { setErreur(/expired|invalid/i.test(`${v.error.code} ${v.error.message}`) ? 'Ce code n’est pas bon, ou il n’est plus valable. Touche « Renvoyer le code ».' : messageAuth(v.error)); return }
+      // code bon : Supabase ouvre une session de récupération, et l'app passe seule à l'écran « Choisis un nouveau mot de passe » (événement PASSWORD_RECOVERY)
+      setCode('')
+    } catch (e) { setErreur(messageAuth(e)) } finally { setOccupe(false) }
   }
 
   const nouveauMdp = async () => {
@@ -145,9 +187,9 @@ export default function Connexion({ mode: modeDepart = 'connexion', allerA, onRe
     } catch (e) { setErreur(messageAuth(e)) } finally { setOccupe(false) }
   }
 
-  const envoyer = (e) => { e.preventDefault(); if (mode === 'connexion') entrer(); else if (mode === 'creer') creer(); else if (mode === 'invitation') rejoindre(); else nouveauMdp() }
-  const titre = mode === 'creer' ? 'Crée ton bar en une minute' : mode === 'invitation' ? 'Rejoins un bar avec le code du promoteur' : mode === 'nouveau-mdp' ? 'Choisis un nouveau mot de passe' : 'Connexion à ton espace de gestion de bar'
-  const invalide = occupe || mdp.length < 6 || (mode !== 'nouveau-mdp' && (moyen === 'tel' ? !tel.trim() : !email.trim())) || (mode === 'creer' && (nom.trim().length < 2 || !codeOuverture(codeOuv))) || ((mode === 'creer' || mode === 'invitation') && prenomPropre(prenom).length < 2) || (mode === 'invitation' && codeInv.replace(/[^A-Za-z0-9]/g, '').length < 8)
+  const envoyer = (e) => { e.preventDefault(); if (mode === 'connexion') entrer(); else if (mode === 'creer') creer(); else if (mode === 'invitation') rejoindre(); else if (mode === 'code-mdp') changerParCode(); else nouveauMdp() }
+  const titre = mode === 'creer' ? 'Crée ton bar en une minute' : mode === 'invitation' ? 'Rejoins un bar avec le code du promoteur' : mode === 'nouveau-mdp' ? 'Choisis un nouveau mot de passe' : mode === 'code-mdp' ? 'Écris le code reçu par e-mail' : 'Connexion à ton espace de gestion de bar'
+  const invalide = occupe || (mode === 'code-mdp' && code.replace(/\s/g, '').length < 6) || (mode !== 'code-mdp' && mdp.length < 6) || (mode !== 'nouveau-mdp' && mode !== 'code-mdp' && (moyen === 'tel' ? !tel.trim() : !email.trim())) || (mode === 'creer' && (nom.trim().length < 2 || !codeOuverture(codeOuv))) || ((mode === 'creer' || mode === 'invitation') && prenomPropre(prenom).length < 2) || (mode === 'invitation' && codeInv.replace(/[^A-Za-z0-9]/g, '').length < 8)
 
   return (
     <div className="absolute inset-0 z-[62] overflow-y-auto bg-[#0a0a0b]" data-testid="ecran-connexion">
@@ -176,7 +218,13 @@ export default function Connexion({ mode: modeDepart = 'connexion', allerA, onRe
               </div>
             )}
             {mode === 'invitation' && <Champ id="invitation-code" label="Code d'invitation" placeholder="XXXX-XXXX-XXXX" autoComplete="off" autoCapitalize="characters" required value={codeInv} onChange={(e) => setCodeInv(e.target.value)} />}
-            {mode !== 'nouveau-mdp' && (
+            {mode === 'code-mdp' && (
+              <>
+                <p className="mb-3 text-lg text-white/70">Code envoyé à <b>{email.trim()}</b>.</p>
+                <Champ id="code-recup" label="Code reçu par e-mail" inputMode="numeric" autoComplete="one-time-code" placeholder="123456" maxLength={12} required value={code} onChange={(e) => setCode(e.target.value)} />
+              </>
+            )}
+            {mode !== 'nouveau-mdp' && mode !== 'code-mdp' && (
               <>
                 <div className="mb-4 flex gap-2" role="tablist" aria-label="Utiliser mon">
                   {[['email', 'E-mail'], ['tel', 'Téléphone']].map(([id, l]) => (
@@ -196,12 +244,12 @@ export default function Connexion({ mode: modeDepart = 'connexion', allerA, onRe
                         <input id="compte-tel" type="tel" inputMode="tel" autoComplete="tel-national" required placeholder={pays === '229' ? '01 97 20 19 09' : 'Ton numéro'} value={tel} onChange={(e) => setTel(e.target.value)} className="h-12 min-w-0 flex-1 rounded-2xl border-2 border-white/15 bg-white/5 px-4 text-xl text-white placeholder:text-white/30" />
                       </div>
                       {pays === '229' && <p className="mt-1.5 text-base text-white/50">Format béninois depuis nov. 2024 : 10 chiffres, toujours précédés de 01.</p>}
-                      {mode !== 'connexion' && <p className="mt-1.5 text-base text-white/60">Pas d’e-mail ? Ce n’est pas grave. Retiens bien ton mot de passe : si tu le perds, écris-nous sur WhatsApp.</p>}
+                      {mode !== 'connexion' && <p className="mt-1.5 text-base text-white/60">Pas d’e-mail ? Ce n’est pas grave. Retiens bien ton mot de passe. Plus tard, dans Paramètres, ajoute une adresse e-mail pour pouvoir le récupérer toi-même ; sinon, écris-nous sur WhatsApp.</p>}
                     </div>
                   )}
               </>
             )}
-            <div className="mb-4">
+            {mode !== 'code-mdp' && <div className="mb-4">
               <div className="mb-1.5 flex items-center justify-between gap-2">
                 <label htmlFor="compte-mdp" className="text-base font-bold uppercase tracking-wider text-white/55">{mode === 'nouveau-mdp' ? 'Nouveau mot de passe' : 'Mot de passe'}</label>
                 {mode === 'connexion' && <button type="button" onClick={oublie} disabled={occupe} className="min-h-8 text-base font-bold text-braise">Mot de passe oublié ?</button>}
@@ -210,14 +258,21 @@ export default function Connexion({ mode: modeDepart = 'connexion', allerA, onRe
                 <input id="compte-mdp" type={voir ? 'text' : 'password'} autoComplete={mode === 'connexion' ? 'current-password' : 'new-password'} required minLength={6} placeholder={mode === 'connexion' ? '' : '6 caractères au moins'} value={mdp} onChange={(e) => setMdp(e.target.value)} className="h-12 w-full rounded-2xl border-2 border-white/15 bg-white/5 pl-4 pr-12 text-xl text-white placeholder:text-white/30" />
                 <button type="button" onClick={() => setVoir((v) => !v)} aria-label={voir ? 'Cacher le mot de passe' : 'Afficher le mot de passe'} className="absolute right-1 top-1 flex h-10 w-10 items-center justify-center rounded-xl text-white/60 active:scale-95"><Oeil ouvert={voir} /></button>
               </div>
-            </div>
-            <Bouton type="submit" brille disabled={invalide}>{mode === 'creer' ? 'Créer mon bar' : mode === 'invitation' ? 'Rejoindre le bar' : mode === 'nouveau-mdp' ? 'Enregistrer' : 'Continuer'}</Bouton>
+            </div>}
+            <Bouton type="submit" brille disabled={invalide}>{mode === 'creer' ? 'Créer mon bar' : mode === 'invitation' ? 'Rejoindre le bar' : mode === 'nouveau-mdp' ? 'Enregistrer' : mode === 'code-mdp' ? 'Valider le code' : 'Continuer'}</Bouton>
             {erreur && <p role="alert" className="mt-3 text-lg font-semibold text-[#ff7b7b]">{erreur}</p>}
             {info && <p role="status" className="mt-3 text-lg font-semibold text-argent">{info}</p>}
           </form>
         )}
 
-        {nuage.disponible && mode !== 'nouveau-mdp' && (
+        {nuage.disponible && mode === 'code-mdp' && (
+          <div className="entre mt-5 flex flex-col items-center text-center text-xl text-white/60" style={{ animationDelay: '0.25s' }}>
+            <button type="button" onClick={envoyerCode} disabled={occupe} className="min-h-11 font-bold text-braise underline underline-offset-4">Renvoyer le code</button>
+            <a href={lienMotDePasse(email.trim(), false)} target="_blank" rel="noreferrer" className="min-h-11 py-2 text-lg font-bold text-white/70 underline underline-offset-4">Pas de code ? Écrire sur WhatsApp</a>
+            <button type="button" onClick={() => changer('connexion')} className="min-h-11 text-lg font-bold text-white/70 underline underline-offset-4">Retour à la connexion</button>
+          </div>
+        )}
+        {nuage.disponible && mode !== 'nouveau-mdp' && mode !== 'code-mdp' && (
           <div className="entre mt-5 flex flex-col items-center text-center text-xl text-white/60" style={{ animationDelay: '0.25s' }}>
             {mode === 'connexion'
               ? <p>Nouveau bar ? <button onClick={() => changer('creer')} className="min-h-11 font-bold text-braise underline underline-offset-4">Créer un bar</button></p>
