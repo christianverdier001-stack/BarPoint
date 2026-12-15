@@ -22,6 +22,7 @@ const A = await creerUtilisateur('gerant'), S = await creerUtilisateur('serveur'
 const client1 = clientSimule(A)
 await donnerCode(A)
 const barId = await M.creerDepotSupabase({ client: client1, etablissementId: 'x' }).creerEtablissement('Chez Maman', 'Bar-Restau')
+await admin('update public.etablissement set carte_vide = false where id = $1', [barId]) // ces tests jouent avec la carte d'exemple (la carte vide a son propre fichier : base-carte-vide)
 await ajouterMembre(S, barId, 'serveur')
 
 // ---------- un bar neuf, puis une journée jouée sur le téléphone 1 ----------
@@ -142,6 +143,7 @@ T('A1b', 'La base contient exactement ces opérations', '6 lignes', `${brut} lig
   const A = await creerUtilisateur('gros')   // un compte = un bar : le gros bar a son propre compte
   await donnerCode(A)
   const bar2 = await M.creerDepotSupabase({ client: clientSimule(A), etablissementId: 'x' }).creerEtablissement('Gros bar', '')
+  await admin('update public.etablissement set carte_vide = false where id = $1', [bar2])
   const ins = await req(A, "insert into public.operation (id, etablissement_id, type, charge, saisi_le) select gen_random_uuid(), $1, 'AJOUTER_CASIERS', jsonb_build_object('id', 'beninoise', 'casiers', 1, 'heure', '21:00'), now() from generate_series(1, 2350)", [bar2])
   const c = clientSimule(A)
   const tel = M.creerDepotSupabase({ client: c, etablissementId: bar2 })

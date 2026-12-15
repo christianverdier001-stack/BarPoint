@@ -97,7 +97,10 @@ const attendre = async (f, ms = 20000, pas = 250) => { const t0 = Date.now(); fo
   T('B1 Awa et Kofi ont chacun « sa propre caisse »', droitsA.includes('sa_caisse') && ((await verifP.rpc('liste_comptes', { p_etablissement: barId })).data?.find((c) => c.nom === 'Kofi')?.droits || []).includes('sa_caisse'))
   // du stock : 5 casiers de Béninoise
   const op = async (type, charge) => { const r = await verifP.from('operation').insert({ id: crypto.randomUUID(), etablissement_id: barId, type, charge: { heure: '21:00', ...charge }, saisi_le: new Date().toISOString() }); if (r.error) throw new Error(type + ' : ' + r.error.message) }
-  await op('AJOUTER_CASIERS', { id: 'beninoise', casiers: 5 })
+  // la carte d'un bar neuf est vide : on y met d'abord une bière suivie en stock (son identifiant est celui du geste + « .p »)
+  const opProd = crypto.randomUUID(); const PB = `${opProd}.p`
+  { const r = await verifP.from('operation').insert({ id: opProd, etablissement_id: barId, type: 'PRODUIT_SAUVER', charge: { heure: '21:00', produit: { nom: 'Béninoise', prix: 700, categorie: 'Bières', suivi: true, taille: 12, seuil: 2, recu: 0 } }, saisi_le: new Date().toISOString() }); if (r.error) throw new Error('produit : ' + r.error.message) }
+  await op('AJOUTER_CASIERS', { id: PB, casiers: 5 })
 
   const connecter = async (email) => {
     const X = await nouveau(); const x = X.page
@@ -127,12 +130,12 @@ const attendre = async (f, ms = 20000, pas = 250) => { const t0 = Date.now(); fo
     await onglet(x, 'Caisse'); await x.locator('[role=tab], button').filter({ hasText: /^Nouvelle prise/ }).first().click(); await x.waitForTimeout(300)
     await x.getByRole('button', { name: /Fatou/ }).first().click(); await x.waitForTimeout(200)
     await x.getByPlaceholder(/Table 4/).fill('T4')
-    await x.locator('#cmd-beninoise').fill(String(qte)); await x.waitForTimeout(200)
+    await x.locator(`[id="cmd-${PB}"]`).fill(String(qte)); await x.waitForTimeout(200)
     await x.getByRole('button', { name: /VALIDER LA PRISE/i }).first().click(); await x.waitForTimeout(1200)
   }
   await prise(a, 3); await prise(k, 2)
   const prisesDb = await attendre(async () => { const l = await opsDe('PRISE'); return l.length === 2 ? l : null })
-  T('B3 Les deux prises sont dans la base, chacune marquée au nom de son caissier (proprio)', !!prisesDb && prisesDb.some((c) => c.caisse === idA && c.panier?.beninoise === 3) && prisesDb.some((c) => c.caisse === idK && c.panier?.beninoise === 2), JSON.stringify(prisesDb))
+  T('B3 Les deux prises sont dans la base, chacune marquée au nom de son caissier (proprio)', !!prisesDb && prisesDb.some((c) => c.caisse === idA && c.panier?.[PB] === 3) && prisesDb.some((c) => c.caisse === idK && c.panier?.[PB] === 2), JSON.stringify(prisesDb))
 
   // ---------- Chacun ne voit que SA prise ----------
   const aEnc = async (x) => { await onglet(x, 'Caisse'); await x.locator('[role=tab], button').filter({ hasText: /^À encaisser/ }).first().click(); await x.waitForTimeout(600); return nbs(await txt(x)) }

@@ -54,6 +54,20 @@ const attendre = async (f, ms = 20000, pas = 250) => { const t0 = Date.now(); fo
   const verif = cree(); const s0 = await verif.auth.signInWithPassword({ email: pseudo, password: mdp })
   const barId = (await verif.from('adhesion').select('etablissement_id')).data?.[0]?.etablissement_id
   T('T3 Côté base, le compte est bien « numéro@tel.barpoint.invalid » avec son bar', !s0.error && !!barId, s0.error?.message || '')
+  // ---------- 3b) Un bar neuf a une carte VIDE : le promoteur enregistre lui-même ses produits ----------
+  const marque = await verif.from('etablissement').select('carte_vide').eq('id', barId).maybeSingle()
+  await p.getByRole('button', { name: 'Menu', exact: true }).click(); await p.waitForTimeout(300)
+  const menuTxt = await txt(p)
+  await p.getByText('Carte, prix et stocks', { exact: true }).first().click(); await p.waitForTimeout(600)
+  T('T3b Le bar neuf est marqué « carte vide » dans la base, le Menu dit 0 produit, et la carte affiche « Ta carte est vide » sans aucune boisson ni plat d\'exemple',
+    marque.data?.carte_vide === true && /0 produits sur la carte/.test(menuTxt) && (await p.getByTestId('carte-vide').count()) === 1 && !/Béninoise|Poisson Braisé|Brochettes|Jus d'orange/.test(await txt(p)), `${JSON.stringify(marque.data)} | ${menuTxt.match(/\d+ produits sur la carte/)?.[0]}`)
+  await p.getByRole('button', { name: '+ Ajouter un produit' }).click(); await p.waitForTimeout(400)
+  await p.locator('#p-nom').fill('Flag test'); await p.locator('#p-prix').fill('700')
+  await p.getByRole('button', { name: 'Ajouter à la carte' }).click(); await p.waitForTimeout(2500)
+  const opsProd = (await verif.from('operation').select('type, charge').eq('etablissement_id', barId).eq('type', 'PRODUIT_SAUVER')).data || []
+  await p.reload(); await p.waitForTimeout(3500)
+  await p.getByRole('button', { name: 'Menu', exact: true }).click(); await p.waitForTimeout(300)
+  T('T3c Le promoteur ajoute son premier produit : il est gardé dans la base et, après rechargement, c\'est le seul sur la carte', opsProd.length === 1 && opsProd[0].charge?.produit?.nom === 'Flag test' && /1 produits? sur la carte/.test(await txt(p)), `${opsProd.length} geste(s) | ${(await txt(p)).match(/\d+ produits? sur la carte/)?.[0]}`)
   const liste = await f.rpc('admin_codes_ouverture')
   const ligne = (liste.data || []).find((x) => x.code === c1)
   T('T4 Le code est noté « bar créé », avec le nom du bar et le compte qui l\'a pris', ligne?.etat === 'bar_cree' && ligne.bar === nomBar && ligne.utilise_par === pseudo, JSON.stringify(ligne || {}))

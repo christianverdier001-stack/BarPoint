@@ -108,8 +108,12 @@ export function creerDepotSupabase({ client, etablissementId }) {
         lignes.push(...page.data)
         if (page.data.length < TAILLE_PAGE) break
       }
-      const etat = rejouer(etatVide(bar.data.nom), lignes)
-      return { etat, nbOperations: lignes.length, pages, acces, statutBar, essaiFin, abonnementFin, abonnementMois }
+      // Un bar créé depuis la carte vide démarre sans produit ; les autres gardent leur carte de départ (leur journal en dépend).
+      // Colonne pas encore là (base pas à jour) : on lit comme avant.
+      let carteVide = false
+      try { const cv = await client.from('etablissement').select('carte_vide').eq('id', etablissementId).maybeSingle(); carteVide = !cv.error && cv.data?.carte_vide === true } catch { /* ancienne base */ }
+      const etat = rejouer(etatVide(bar.data.nom, { carteVide }), lignes)
+      return { etat, nbOperations: lignes.length, pages, acces, statutBar, essaiFin, abonnementFin, abonnementMois, carteVide }
     },
 
     // Envoie UNE ligne. Réponses possibles :

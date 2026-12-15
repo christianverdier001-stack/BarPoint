@@ -115,12 +115,15 @@ const attendre = async (f, ms = 20000, pas = 250) => { const t0 = Date.now(); fo
   // ---------- De l'argent côté serveurs : 5 casiers en stock, Fatou 3 bières payées en espèces (Awa), Moussa 2 bières en MoMo (Kofi) + 1 prise ouverte ----------
   const op = async (type, charge) => { const r = await verifP.from('operation').insert({ id: crypto.randomUUID(), etablissement_id: barId, type, charge: { heure: '21:00', ...charge }, saisi_le: new Date().toISOString() }); if (r.error) throw new Error(type + ' : ' + r.error.message) }
   const idDe = async (type, test) => (((await verifP.from('operation').select('id, charge').eq('etablissement_id', barId).eq('type', type)).data || []).find(test) || {}).id
-  await op('AJOUTER_CASIERS', { id: 'beninoise', casiers: 5 })
+  // la carte d'un bar neuf est vide : on y met d'abord une bière suivie en stock (son identifiant est celui du geste + « .p »)
+  const opProd = crypto.randomUUID(); const PB = `${opProd}.p`
+  { const r = await verifP.from('operation').insert({ id: opProd, etablissement_id: barId, type: 'PRODUIT_SAUVER', charge: { heure: '21:00', produit: { nom: 'Béninoise', prix: 700, categorie: 'Bières', suivi: true, taille: 12, seuil: 2, recu: 0 } }, saisi_le: new Date().toISOString() }); if (r.error) throw new Error('produit : ' + r.error.message) }
+  await op('AJOUTER_CASIERS', { id: PB, casiers: 5 })
   const pf = crypto.randomUUID(), pm = crypto.randomUUID(), po = crypto.randomUUID()
   const idA = ((await cA.auth.getUser()).data.user || {}).id
-  await verifP.from('operation').insert({ id: pf, etablissement_id: barId, type: 'PRISE', charge: { heure: '21:01', panier: { beninoise: 3 }, serveurId: ids.fatou, table: 'T1' }, saisi_le: new Date().toISOString() })
-  await verifP.from('operation').insert({ id: pm, etablissement_id: barId, type: 'PRISE', charge: { heure: '21:02', panier: { beninoise: 2 }, serveurId: ids.moussa, table: 'T2' }, saisi_le: new Date().toISOString() })
-  await verifP.from('operation').insert({ id: po, etablissement_id: barId, type: 'PRISE', charge: { heure: '21:03', panier: { beninoise: 1 }, serveurId: ids.moussa, table: 'T3' }, saisi_le: new Date().toISOString() })
+  await verifP.from('operation').insert({ id: pf, etablissement_id: barId, type: 'PRISE', charge: { heure: '21:01', panier: { [PB]: 3 }, serveurId: ids.fatou, table: 'T1' }, saisi_le: new Date().toISOString() })
+  await verifP.from('operation').insert({ id: pm, etablissement_id: barId, type: 'PRISE', charge: { heure: '21:02', panier: { [PB]: 2 }, serveurId: ids.moussa, table: 'T2' }, saisi_le: new Date().toISOString() })
+  await verifP.from('operation').insert({ id: po, etablissement_id: barId, type: 'PRISE', charge: { heure: '21:03', panier: { [PB]: 1 }, serveurId: ids.moussa, table: 'T3' }, saisi_le: new Date().toISOString() })
   await op('ENCAISSER_COMMANDE', { id: pf, paiementId: 'especes', tiroir: true })
   await op('ENCAISSER_COMMANDE', { id: pm, paiementId: 'mtn', reference: 'REF123' })
 
@@ -204,7 +207,7 @@ const attendre = async (f, ms = 20000, pas = 250) => { const t0 = Date.now(); fo
 
   // Une vente sur Fatou ARRIVE APRÈS la clôture (écrite directement dans la base) : la caisse est figée, elle est refusée au rejeu
   const pf2 = crypto.randomUUID()
-  await verifP.from('operation').insert({ id: pf2, etablissement_id: barId, type: 'PRISE', charge: { heure: '23:00', panier: { beninoise: 1 }, serveurId: ids.fatou, table: 'T9' }, saisi_le: new Date().toISOString() })
+  await verifP.from('operation').insert({ id: pf2, etablissement_id: barId, type: 'PRISE', charge: { heure: '23:00', panier: { [PB]: 1 }, serveurId: ids.fatou, table: 'T9' }, saisi_le: new Date().toISOString() })
   await op('ENCAISSER_COMMANDE', { id: pf2, paiementId: 'especes', tiroir: true })
   await recharger(a); await versMenu(a, 'Ma caisse')
   const figee = await txt(a)

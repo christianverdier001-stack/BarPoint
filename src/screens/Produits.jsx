@@ -46,6 +46,13 @@ export default function Produits({ allerA, retour }) {
 
       {modifier && <Bouton brille onClick={() => setForm(null)}>+ Ajouter un produit</Bouton>}
 
+      {etat.produits.length === 0 && (
+        <div className="carte mt-5 p-4 text-center" data-testid="carte-vide">
+          <div className="text-xl font-bold">Ta carte est vide</div>
+          <p className="mt-1 text-lg text-white/65">{modifier ? 'Ajoute tes boissons et tes plats un par un, avec leur prix. Tu pourras ensuite les vendre à la caisse.' : 'Le promoteur n’a pas encore ajouté de produit.'}</p>
+        </div>
+      )}
+
       {categories.map((c) => {
         const liste = etat.produits.filter((p) => p.actif && p.categorie === c)
         if (liste.length === 0) return null

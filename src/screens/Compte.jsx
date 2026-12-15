@@ -127,7 +127,7 @@ export default function Compte({ allerA, onConnexion }) {
       if (u.error) { setErreur(messageAuth(u.error)); return }
       const r = await client.rpc('creer_etablissement', { p_nom: nomNouveau.trim(), p_type: '' })
       if (r.error) setErreur(messageAuth(r.error))
-      else { await signalerAppareil(client, r.data); nuage.choisirBar({ etablissementId: r.data, nom: nomNouveau.trim() }) }
+      else { await signalerAppareil(client, r.data); nuage.choisirBar({ etablissementId: r.data, nom: nomNouveau.trim(), carteVide: true }) }
     } catch (e) { setErreur(messageAuth(e)) } finally { setOccupe(false) }
   }
   const resumeNuage = resume(nuage)

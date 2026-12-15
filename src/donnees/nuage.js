@@ -14,6 +14,9 @@ const cleFile = (id) => `barpoint-file-${id}`
 const cleCopie = (id) => `barpoint-copie-${id}`
 const cleAcces = (id) => `barpoint-acces-${id}`
 const cleAbo = (id) => `barpoint-abo-${id}`
+const cleCarte = (id) => `barpoint-carte-vide-${id}` // ce bar est parti d'une carte vide (retenu pour ne pas montrer la carte d'exemple avant la 1re lecture)
+// Retient (ou oublie) que ce bar est parti d'une carte vide. Sans effet si le stockage refuse.
+export const marquerCarteVide = (stockage, id, vide = true) => { try { vide ? stockage.setItem(cleCarte(id), '1') : stockage.removeItem(cleCarte(id)) } catch { /* pas grave : la lecture du bar le redira */ } }
 
 // Quel bar ce téléphone ouvre-t-il ? { etablissementId, nom } ou null (mode local / démo)
 export function lireConfig(stockage) {
@@ -56,7 +59,9 @@ export function creerNuage({ client, etablissementId, nom, stockage, surChangeme
     // état de départ : la copie du téléphone + ce qui attend d'être envoyé (déjà dedans, mais les rejouer est sans danger : même identifiant)
     depart() {
       const c = lireCopie()
-      return rejouerFile(c || etatVide(nom), sync.file())
+      let carteVide = false
+      try { carteVide = stockage.getItem(cleCarte(etablissementId)) === '1' } catch { /* inconnu : carte de départ habituelle */ }
+      return rejouerFile(c || etatVide(nom, { carteVide }), sync.file())
     },
     // Un geste vient d'être appliqué sur l'appareil : on garde la ligne et on l'envoie.
     garder(avant, apres, geste) {
@@ -73,7 +78,8 @@ export function creerNuage({ client, etablissementId, nom, stockage, surChangeme
       suivi = sync.file()
       recalage = (async () => {
         try {
-          const { etat, nbOperations, acces, statutBar, essaiFin, abonnementFin, abonnementMois } = await depot.charger()
+          const { etat, nbOperations, acces, statutBar, essaiFin, abonnementFin, abonnementMois, carteVide } = await depot.charger()
+          if (typeof carteVide === 'boolean') marquerCarteVide(stockage, etablissementId, carteVide) // la base fait foi
           return { ok: true, etat: rejouerFile(etat, suivi), nbOperations, acces, statutBar, essaiFin, abonnementFin, abonnementMois }
         } catch (e) {
           return { ok: false, erreur: String(e?.message || e) }

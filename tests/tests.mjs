@@ -1248,5 +1248,20 @@ const payer = (e, who, lignes, pay = 'especes', extra = {}) => { e = prise(e, wh
   T('CODE3', 'Un code se montre par groupes de 4', '1A2B-3C4D-5E6F', M.codeLisible('1a2b3c4d5e6f'), M.codeLisible('1a2b3c4d5e6f') === '1A2B-3C4D-5E6F' && M.codeLisible('') === '')
 }
 
+// ---------- Carte vide : un bar neuf démarre sans produit, un bar d'avant garde sa carte ----------
+{
+  const neuf = etatVide('Neuf', { carteVide: true }), ancien = etatVide('Ancien'), defaut = etatVide('Defaut', {})
+  T('CV-D1', 'Un bar neuf démarre sans aucun produit ni stock ; sans option, le départ reste la carte d’exemple (les bars d’avant ne changent pas)', 'neuf 0/0 ; ancien > 0 ; défaut = ancien', `${neuf.produits.length}/${Object.keys(neuf.stock).length} ; ${ancien.produits.length} ; ${defaut.produits.length === ancien.produits.length}`,
+    neuf.produits.length === 0 && Object.keys(neuf.stock).length === 0 && ancien.produits.length > 0 && defaut.produits.length === ancien.produits.length && neuf.reel === true && neuf.serveurs.length === 0)
+  const ajout = { type: 'PRODUIT_SAUVER', heure: '10:00', opId: 'op-cv-1', le: 1, produit: { nom: 'Bière 65cl', prix: 700, categorie: 'Bières', suivi: true, recu: 12, seuil: 3, taille: 1 } }
+  const e1 = R(neuf, ajout), e2 = R(e1, ajout)
+  const p = e1.produits[0]
+  T('CV-D2', 'Le promoteur ajoute son premier produit : il est seul sur la carte, avec son stock ; rejouer le même geste ne le double pas', '1 produit, stock 12, rejoué : 1', `${e1.produits.length} produit, stock ${e1.stock[p?.id]?.recu}, rejoué : ${e2.produits.length}`, e1.produits.length === 1 && e1.stock[p.id]?.recu === 12 && e2.produits.length === 1)
+  const v = run(neuf, { type: 'AJOUTER_SERVEUR', nom: 'Jean', role: 'serveur' }, ajout)
+  const pid = v.produits[0].id
+  const vendu = prise(v, 'Jean', { [pid]: 1 })
+  T('CV-D3', 'Sur une carte vide : ajouter un produit et un serveur, puis vendre : la vente est notée et le stock baisse d’une unité', '1 vente de 700, reste 11', `${vendu.journal.length} vente de ${vendu.journal[0]?.total ?? vendu.journal[0]?.montant ?? '?'}, reste ${resteDe(vendu, pid)}`, vendu.journal.length === 1 && resteDe(vendu, pid) === 11)
+}
+
 console.log('\nRÉSUMÉ', res.filter((r) => r.ok).length, 'conformes /', res.length)
 import { writeFileSync } from 'node:fs'; writeFileSync('tests-result.json', JSON.stringify(res, null, 1))

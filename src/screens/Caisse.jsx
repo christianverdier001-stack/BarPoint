@@ -12,7 +12,7 @@ import { fcfa, nombre, heureMaintenant } from '../utils'
 
 export default function Caisse({ initial, allerA }) {
   const { etat, calc, dispatch } = useStore()
-  const { promoteur } = useDroits()
+  const { promoteur, peut } = useDroits()
   const comptes = useComptesCaisse() // tous les comptes qui font des prises (gérants, caissiers), même sans activité
   const [caissier, setCaissier] = useState('bar') // le promoteur choisit la caisse qu'il regarde : 'bar' (les prises du bar), 'tous' ou un caissier
   const [vue, setVue] = useState(initial === 'encaisser' || initial === 'payees' || initial === 'tickets' ? 'encaisser' : 'prise')
@@ -104,6 +104,13 @@ export default function Caisse({ initial, allerA }) {
           ))}
         </div>
 
+        {calc.produits.length === 0 && (
+          <div className="carte mt-3 p-4 text-center" data-testid="caisse-carte-vide">
+            <div className="text-xl font-bold">Ta carte est vide</div>
+            <p className="mt-1 text-lg text-white/65">{peut('carte') ? 'Ajoute d’abord tes boissons et tes plats avec leur prix, pour pouvoir les vendre.' : 'Le promoteur doit d’abord ajouter les boissons et les plats.'}</p>
+            {peut('carte') && <button type="button" onClick={() => allerA('produits')} className="btn-verre mt-3 min-h-12 w-full rounded-xl px-3 text-lg font-semibold text-braise active:scale-95">Ajouter mes produits ›</button>}
+          </div>
+        )}
         <div className={`cascade mt-3 flex flex-col gap-2 grille-pc grille-pc-3 transition ${etat.serveurId ? '' : 'opacity-50'}`}>
           {calc.produits.filter((p) => cat === 'Tout' || p.categorie === cat).map((p) => {
             const q = etat.panier[p.id] || 0

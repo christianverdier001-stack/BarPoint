@@ -13,7 +13,7 @@ import { calculer, estRestreint, vueCaisse, prenomPropre, maintenant, etatDepart
 import { depot } from './donnees/depot.js'
 import { client } from './donnees/clientSupabase.js'
 import { enDemoVisite } from './deconnexion.js'
-import { creerNuage, lireConfig, ecrireConfig, avecEcran } from './donnees/nuage.js'
+import { creerNuage, lireConfig, ecrireConfig, avecEcran, marquerCarteVide } from './donnees/nuage.js'
 import { raisonLisible } from './donnees/depotSupabase.js'
 import { copierSiDue } from './donnees/copiesAuto.js'
 import { lireNotifs, ecrireNotifs } from './donnees/notifs.js'
@@ -330,7 +330,12 @@ export function StoreProvider({ children }) {
     recaler,
     effacerRefus: () => N?.sync.effacerRefus(),
     // Choisir le bar à ouvrir (ou null pour revenir au mode local) : la page se recharge pour tout remettre à plat
-    choisirBar(c) { if (ecrireConfig(localStorage, c)) window.location.reload(); else return false },
+    // carteVide : un bar qui vient d'être créé (sa carte est vide : on ne montre pas la carte d'exemple en attendant la lecture)
+    choisirBar(c) {
+      if (c?.carteVide) marquerCarteVide(localStorage, c.etablissementId)
+      const cfg = c ? { etablissementId: c.etablissementId, nom: c.nom } : c
+      if (ecrireConfig(localStorage, cfg)) window.location.reload(); else return false
+    },
   }), [N, cfg, session, lecture, sync, recaler, acces, abo])
 
   const value = useMemo(() => ({ etat: etatVu, calc, dispatch, sauvegarde, nuage: nuageInfo, notifications }), [etatVu, calc, dispatch, sauvegarde, nuageInfo, notifications])

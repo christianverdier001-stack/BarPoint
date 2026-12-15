@@ -58,20 +58,22 @@ export function etatDepart() {
   }
 }
 
-// ---- Un vrai bar : on part de zéro (carte d'exemple sans prix d'achat, aucun serveur, aucun stock) ----
-export function etatVide(nomBar) {
+// ---- Un vrai bar : on part de zéro (aucun serveur, aucun stock). La carte : celle d'exemple, sans prix d'achat, pour les bars créés avant ;
+// { carteVide: true } pour un bar neuf, où le promoteur enregistre lui-même ses boissons et ses plats. L'état d'un bar du nuage est
+// reconstruit en rejouant son journal sur CE départ : un bar ne change donc jamais de départ après coup (la colonne etablissement.carte_vide le retient).
+export function etatVide(nomBar, { carteVide = false } = {}) {
   const base = etatDepart()
   return {
     ...base,
     serveurs: [],
     ventes: {},
-    stock: Object.fromEntries(Object.keys(DEPART.stock).map((id) => [id, { recu: 0 }])),
+    stock: carteVide ? {} : Object.fromEntries(Object.keys(DEPART.stock).map((id) => [id, { recu: 0 }])),
     depenses: [],
     panier: {},
     journal: [],
     mouvements: [],
     courbe: COURBE_DEPART.map((x) => ({ ...x, v: 0 })),
-    produits: PRODUITS.map(({ achat, fournisseurId, ...p }) => p),
+    produits: carteVide ? [] : PRODUITS.map(({ achat, fournisseurId, ...p }) => p),
     promos: [],
     caisse: { fond: 0, mouvements: [], comptage: null },
     momo: [],

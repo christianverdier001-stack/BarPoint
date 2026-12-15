@@ -98,7 +98,7 @@ export default function Connexion({ mode: modeDepart = 'connexion', allerA, onRe
       const b = await client.rpc('creer_etablissement', { p_nom: nom.trim(), p_type: '' })
       if (b.error) { setErreur(messageAuth(b.error)); return }
       await signalerAppareil(client, b.data)
-      setMdp(''); onTermine(null); nuage.choisirBar({ etablissementId: b.data, nom: nom.trim() })
+      setMdp(''); onTermine(null); nuage.choisirBar({ etablissementId: b.data, nom: nom.trim(), carteVide: true })
     } catch (e) { setErreur(messageAuth(e)) } finally { setOccupe(false) }
   }
 
