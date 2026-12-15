@@ -100,6 +100,7 @@ const attendre = async (f, ms = 20000, pas = 250) => { const t0 = Date.now(); fo
   // la carte d'un bar neuf est vide : on y met d'abord une bière suivie en stock (son identifiant est celui du geste + « .p »)
   const opProd = crypto.randomUUID(); const PB = `${opProd}.p`
   { const r = await verifP.from('operation').insert({ id: opProd, etablissement_id: barId, type: 'PRODUIT_SAUVER', charge: { heure: '21:00', produit: { nom: 'Béninoise', prix: 700, categorie: 'Bières', suivi: true, taille: 12, seuil: 2, recu: 0 } }, saisi_le: new Date().toISOString() }); if (r.error) throw new Error('produit : ' + r.error.message) }
+  { const r = await verifP.from('operation').insert({ id: crypto.randomUUID(), etablissement_id: barId, type: 'PRODUIT_SAUVER', charge: { heure: '21:00', produit: { nom: 'Poisson braisé', prix: 5000, categorie: 'Cuisine' } }, saisi_le: new Date().toISOString() }); if (r.error) throw new Error('plat : ' + r.error.message) }
   await op('AJOUTER_CASIERS', { id: PB, casiers: 5 })
 
   const connecter = async (email) => {

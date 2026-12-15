@@ -68,6 +68,7 @@ const attendre = async (f, ms = 20000, pas = 250) => { const t0 = Date.now(); fo
   await p.reload(); await p.waitForTimeout(3500)
   await p.getByRole('button', { name: 'Menu', exact: true }).click(); await p.waitForTimeout(300)
   T('T3c Le promoteur ajoute son premier produit : il est gardé dans la base et, après rechargement, c\'est le seul sur la carte', opsProd.length === 1 && opsProd[0].charge?.produit?.nom === 'Flag test' && /1 produits? sur la carte/.test(await txt(p)), `${opsProd.length} geste(s) | ${(await txt(p)).match(/\d+ produits? sur la carte/)?.[0]}`)
+  await p.getByRole('navigation', { name: 'Menu principal' }).getByRole('button', { name: 'Accueil' }).click(); await p.waitForTimeout(400) // on revient à l'accueil : la suite repart du Menu comme avant
   const liste = await f.rpc('admin_codes_ouverture')
   const ligne = (liste.data || []).find((x) => x.code === c1)
   T('T4 Le code est noté « bar créé », avec le nom du bar et le compte qui l\'a pris', ligne?.etat === 'bar_cree' && ligne.bar === nomBar && ligne.utilise_par === pseudo, JSON.stringify(ligne || {}))
