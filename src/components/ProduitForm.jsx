@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useStore } from '../store.jsx'
-import { COULEURS_ETIQUETTE, CATEGORIES_DEPART } from '../data'
+import { COULEURS_ETIQUETTE, CATEGORIES_DEPART, COULEUR_CATEGORIE } from '../data'
 import { Feuille, Bouton } from './ui.jsx'
 import { Art } from './Art.jsx'
 import { nombre, heureMaintenant } from '../utils'
@@ -40,7 +40,7 @@ export default function ProduitForm({ produit, onFermer }) {
   const [maxC, setMaxC] = useState(produit?.max ?? (produit?.seuil ?? etat.reglages.seuil) * 4)
 
   const catFinale = categorie === '__autre' ? autreCat.trim() : categorie
-  const art = litre ? 'jus' : (categorie === 'Bières' || categorie === 'Eau') ? 'bouteille' : produit?.art && produit.categorie === catFinale ? produit.art : catFinale === 'Cuisine' ? 'plat' : 'jus'
+  const art = litre ? 'jus' : Object.hasOwn(COULEUR_CATEGORIE, catFinale) ? 'bouteille' : produit?.art && produit.categorie === catFinale ? produit.art : catFinale === 'Cuisine' ? 'plat' : 'jus'
   const apercu = { nom, categorie: catFinale, art, etiquette: couleur }
   const unite = litre ? 'litre' : taille > 1 ? 'casier' : 'unité'
   const petit = litre ? 'verre' : taille > 1 ? 'bouteille' : 'unité'
@@ -64,12 +64,12 @@ export default function ProduitForm({ produit, onFermer }) {
       </div>
 
       <label htmlFor="p-nom" className="mb-1 mt-3 block text-lg font-semibold text-white/70">Nom</label>
-      <input id="p-nom" value={nom} onChange={(e) => setNom(e.target.value)} placeholder="Ex : Flag, Sodabi, Eau Possotomé 1,5 L" autoComplete="off" className="h-12 w-full rounded-xl border-2 border-white/15 bg-white/5 px-3 text-xl font-bold text-white placeholder:text-white/30" />
+      <input id="p-nom" value={nom} onChange={(e) => setNom(e.target.value)} placeholder="Ex : Flag, Johnnie Walker, Eau Possotomé 1,5 L" autoComplete="off" className="h-12 w-full rounded-xl border-2 border-white/15 bg-white/5 px-3 text-xl font-bold text-white placeholder:text-white/30" />
 
       <div className="mb-1 mt-3 text-lg font-semibold text-white/70">Catégorie</div>
       <div className="flex flex-wrap gap-2">
         {[...categories, '__autre'].map((c) => (
-          <button key={c} type="button" onClick={() => { setCategorie(c); if (c === 'Eau' && !produit && couleur === COULEURS_ETIQUETTE[0]) setCouleur('#2a68c9') }} aria-pressed={categorie === c} className={`min-h-10 rounded-full border px-4 text-lg font-semibold ${categorie === c ? 'border-braise bg-braise/15 text-braise' : 'border-white/10 bg-white/5 text-white/70'}`}>
+          <button key={c} type="button" onClick={() => { setCategorie(c); if (!produit && COULEUR_CATEGORIE[c]) setCouleur(COULEUR_CATEGORIE[c]) }} aria-pressed={categorie === c} className={`min-h-10 rounded-full border px-4 text-lg font-semibold ${categorie === c ? 'border-braise bg-braise/15 text-braise' : 'border-white/10 bg-white/5 text-white/70'}`}>
             {c === '__autre' ? '+ Autre' : c}
           </button>
         ))}

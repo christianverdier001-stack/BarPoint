@@ -21,7 +21,9 @@ export const PRODUITS = [
   { id: 'jus', nom: "Jus d'orange", prix: 1000, categorie: 'Boissons', art: 'jus', actif: true },
 ]
 
-export const CATEGORIES_DEPART = ['Bières', 'Eau', 'Boissons', 'Cuisine']
+export const CATEGORIES_DEPART = ['Bières', 'Eau', 'Boissons', 'Vins', 'Champagnes', 'Whisky', 'Liqueurs', 'Cuisine']
+// Les familles de produits qui se vendent en bouteille (dessin de bouteille + couleur d'étiquette) et la couleur proposée au départ
+export const COULEUR_CATEGORIE = { Bières: undefined, Eau: '#2a68c9', Vins: '#d8322f', Champagnes: '#e0a23b', Whisky: '#e0a23b', Liqueurs: '#8e44ad' }
 export const COULEURS_ETIQUETTE = ['#1e9e48', '#d8322f', '#2a68c9', '#e0a23b', '#8e44ad', '#16a6b6']
 
 export const SERVEURS = [

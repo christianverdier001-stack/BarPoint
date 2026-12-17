@@ -14,6 +14,7 @@ Sur ordinateur, **Rapports** et **Paramètres** ont leur bouton dans le menu de 
 
 ## Carte, prix et stocks : comment un produit est reçu
 Dans la fiche d'un produit, « Comment tu le reçois ? » propose : casier de 12, casier de 24, pack de 6, à l'unité, et **Bidon / litre (jus)**.
+- **Vins, champagnes, whisky, liqueurs** : catégories proposées d'office, avec la bouteille et une couleur d'étiquette. Le promoteur ajoute autant de produits qu'il veut dans chacune (une fiche par marque ou par variété), chacun à son prix.
 - **Bouteilles, eau** : un produit par marque (Eau Possotomé 1,5 L, Eau Fifa 0,5 L...), avec son prix, son pack et son stock. La catégorie « Eau » existe d'office.
 - **Jus en bidon** : la fiche crée deux lignes sur la carte, « Jus de gingembre (verre) » et « Jus de gingembre (litre) » (le litre seulement si un prix au litre est écrit).
   Le stock est un seul, compté en verres : 1 litre vendu retire autant de verres que le nombre choisi à la création (4 au départ). Ce nombre ne change plus après la création,
