@@ -172,7 +172,7 @@ function Fiche({ id, allerA }) {
           {produits.map((p) => (
             <div key={p.id} className="flex items-baseline justify-between gap-2 py-2.5">
               <span className="min-w-0 flex-1 truncate text-xl font-semibold">{p.nom}</span>
-              <span className="chiffres text-lg text-white/65">{p.achat ? `${fcfa(p.achat)} ${(p.taille || 1) > 1 ? 'le casier' : "l'unité"}` : "Prix d'achat non noté"}</span>
+              <span className="chiffres text-lg text-white/65">{p.achat ? `${fcfa(p.achat)} ${p.unite === 'litre' ? 'le litre' : (p.taille || 1) > 1 ? 'le casier' : "l'unité"}` : "Prix d'achat non noté"}</span>
             </div>
           ))}
         </div>

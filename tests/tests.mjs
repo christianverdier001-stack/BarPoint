@@ -1,4 +1,5 @@
 import * as M from './store.bundle.mjs'
+import { casiersEtBouteilles } from './src/utils.js'
 const { reducteur: R, etatVide, etatDepart, lireSauvegarde, diagnostiquerSauvegarde, exporterSauvegarde, duClient, detailCaisse, servicesDe, DROIT_DU_GESTE, peutServeur, resteDe, calculer, joursArchive } = M
 const H = { heure: '21:00' }
 let N = 0
@@ -1261,6 +1262,99 @@ const payer = (e, who, lignes, pay = 'especes', extra = {}) => { e = prise(e, wh
   const pid = v.produits[0].id
   const vendu = prise(v, 'Jean', { [pid]: 1 })
   T('CV-D3', 'Sur une carte vide : ajouter un produit et un serveur, puis vendre : la vente est notée et le stock baisse d’une unité', '1 vente de 700, reste 11', `${vendu.journal.length} vente de ${vendu.journal[0]?.total ?? vendu.journal[0]?.montant ?? '?'}, reste ${resteDe(vendu, pid)}`, vendu.journal.length === 1 && resteDe(vendu, pid) === 11)
+}
+
+// ---------- Jus au verre ET au litre : un seul stock (en verres), deux boutons de vente ----------
+{
+  const jus = (recu = 20, extra = {}) => {
+    let e = run(etatVide('Neuf', { carteVide: true }), { type: 'AJOUTER_SERVEUR', nom: 'Jean', role: 'serveur' })
+    return run(e, { type: 'PRODUIT_SAUVER', produit: { nom: 'Jus de gingembre', prix: 500, categorie: 'Boissons', art: 'jus', suivi: true, unite: 'litre', taille: 4, prixLitre: 1800, recu, seuil: 1, max: 6, achat: 1000, ...extra } })
+  }
+  const gens = (e) => ({ v: e.produits.find((p) => p.nom === 'Jus de gingembre (verre)'), l: e.produits.find((p) => p.nom === 'Jus de gingembre (litre)') })
+  const jean = (e) => e.serveurs[0].id
+  // une prise directe, sans réassortir en douce : on veut voir le refus quand le stock manque
+  const prendre = (e, panier) => run(e, { type: 'PRISE', serveurId: jean(e), panier })
+  let e = jus()
+  let { v, l } = gens(e)
+  T('JU1', 'Créer un jus en bidon : deux produits (verre et litre) liés, le stock est compté en verres sur le verre, 5 litres = 20 verres', 'verre 500 stock 20 taille 4 ; litre 1800 lié, sans stock à lui, même achat', `${v?.nom}/${v?.prix}/stock ${e.stock[v?.id]?.recu}/taille ${v?.taille} ; ${l?.nom}/${l?.prix}/lié ${l?.lieA === v?.id}/stockId ${l?.stockId}/achat ${l?.achat}`,
+    !!v && !!l && v.prix === 500 && e.stock[v.id].recu === 20 && v.taille === 4 && v.unite === 'litre' && l.prix === 1800 && l.lieA === v.id && !l.stockId && l.achat === 1000 && e.produits.length === 2)
+  e = prendre(e, { [l.id]: 1 })
+  T('JU2', 'Vendre 1 litre retire 4 verres du stock', 'reste 16', `${resteDe(e, v.id)}`, resteDe(e, v.id) === 16)
+  e = prendre(e, { [v.id]: 3 })
+  const st = calculer(e).stocks
+  T('JU3', 'Puis 3 verres : le stock est le même pour les deux, et l’écran Stock ne montre qu’une ligne (le jus), pas deux', 'reste 13, vendu 7, 1 seule ligne de stock', `reste ${resteDe(e, v.id)}, vendu ${st[0]?.vendu}, ${st.length} ligne(s)`, resteDe(e, v.id) === 13 && st.length === 1 && st[0].vendu === 7 && st[0].reste === 13)
+  // plus assez pour un litre
+  let p = jus(8) // 8 verres = 2 litres
+  ;({ v, l } = gens(p))
+  p = run(p, { type: 'CHOISIR_SERVEUR', id: jean(p) }, { type: 'SET_QTE', id: v.id, qte: 6 }, { type: 'SET_QTE', id: l.id, qte: 1 })
+  T('JU4', 'Avec 6 verres déjà dans la commande (reste 2 verres), ajouter un litre est refusé : un litre en demande 4', 'litre refusé (absent de la commande), 6 verres gardés', `panier ${JSON.stringify(p.panier)}`, p.panier[l.id] === undefined && p.panier[v.id] === 6 && p.toast?.ton === 'erreur')
+  p = jus(8); p = run(p, { type: 'CHOISIR_SERVEUR', id: jean(p) })
+  ;({ v, l } = gens(p))
+  p = run(p, { type: 'SET_QTE', id: l.id, qte: 2 }, { type: 'SET_QTE', id: v.id, qte: 1 })
+  T('JU5', 'Avec 2 litres dans la commande (tout le stock), ajouter un verre est refusé', 'verre refusé, 2 litres gardés', `panier ${JSON.stringify(p.panier)}`, p.panier[v.id] === undefined && p.panier[l.id] === 2)
+  const e8 = jus(8); ;({ v, l } = gens(e8))
+  const refus = prendre(e8, { [v.id]: 6, [l.id]: 1 })
+  T('JU6', 'Une prise envoyée directement avec trop de verres et de litres mélangés est refusée en entier, rien n’est noté', '0 vente, stock 8', `${refus.journal.length} vente, stock ${resteDe(refus, v.id)}`, refus.journal.length === 0 && resteDe(refus, v.id) === 8)
+  // argent et marchandises
+  let c = jus(); ;({ v, l } = gens(c))
+  c = prendre(c, { [l.id]: 1, [v.id]: 2 })
+  c = run(c, { type: 'ENCAISSER_COMMANDE', id: c.journal[0].id, paiementId: 'especes' })
+  const cal = calculer(c)
+  T('JU7', 'Encaisser 1 litre (1800) + 2 verres (1000) : 2800 FCFA, coût des marchandises 1000 + 2 x 250 = 1500', 'espèces 2800, coût 1500, bénéfice 1300', `espèces ${c.ventes[jean(c)].espece}, coût ${cal.coutMarchandises}, bénéfice ${cal.benefice}`, c.ventes[jean(c)].espece === 2800 && cal.coutMarchandises === 1500 && cal.benefice === 1300)
+  // annuler la vente rend les verres
+  let a = jus(); ;({ v, l } = gens(a))
+  a = prendre(a, { [l.id]: 2 })
+  const avant = resteDe(a, v.id)
+  a = run(a, { type: 'ANNULER_COMMANDE', id: a.journal[0].id, motif: 'erreur' })
+  T('JU8', 'Annuler une commande de 2 litres rend 8 verres au stock', 'avant 12, après 20', `${avant} puis ${resteDe(a, v.id)}`, avant === 12 && resteDe(a, v.id) === 20)
+  // comptage
+  let k = jus(); ;({ v, l } = gens(k))
+  k = prendre(k, { [l.id]: 1 })
+  k = run(k, { type: 'STOCK_COMPTER', id: v.id, compte: 15 })
+  T('JU9', 'Compter le stock après la vente d’un litre : l’app attendait 16 verres, l’écart est -1', 'théorique 16, écart -1', `${k.inventaire.lignes[v.id].theorique}, ${k.inventaire.lignes[v.id].ecart}`, k.inventaire.lignes[v.id].theorique === 16 && k.inventaire.lignes[v.id].ecart === -1)
+  // retirer / remettre
+  let r = jus(); ;({ v, l } = gens(r))
+  r = run(r, { type: 'CHOISIR_SERVEUR', id: jean(r) }, { type: 'SET_QTE', id: l.id, qte: 1 }, { type: 'PRODUIT_ACTIF', id: v.id, actif: false })
+  const retiree = r.produits.map((x) => x.actif)
+  r = run(r, { type: 'PRODUIT_ACTIF', id: v.id, actif: true })
+  T('JU10', 'Retirer le jus de la carte retire le verre ET le litre (et vide le litre de la commande) ; le remettre remet les deux', 'retiré : false,false, commande vide ; remis : true,true', `retiré ${retiree}, panier ${JSON.stringify(Object.keys(r.panier))} ; remis ${r.produits.map((x) => x.actif)}`, retiree.every((x) => x === false) && Object.keys(r.panier).length === 0 && r.produits.every((x) => x.actif))
+  // modifier : prix du litre enlevé puis remis, nombre de verres verrouillé, nom pas doublé
+  let m = jus(); ;({ v, l } = gens(m))
+  const f0 = { id: v.id, nom: 'Jus de gingembre', prix: 600, categorie: 'Boissons', art: 'jus', suivi: true, unite: 'litre', taille: 6, recu: 20, seuil: 1, max: 6, achat: 1200 }
+  m = run(m, { type: 'PRODUIT_SAUVER', produit: { ...f0, prixLitre: 0 } })
+  ;({ v, l } = gens(m))
+  T('JU11', 'Modifier le jus : le prix du verre et l’achat changent, le nombre de verres par litre reste 4 (verrouillé), le prix du litre vidé retire le litre de la carte', 'verre 600, taille 4, litre inactif', `verre ${v.prix}, taille ${v.taille}, litre actif ${l.actif}`, v.prix === 600 && v.taille === 4 && l.actif === false)
+  m = run(m, { type: 'PRODUIT_ACTIF', id: v.id, actif: false }, { type: 'PRODUIT_ACTIF', id: v.id, actif: true })
+  ;({ v, l } = gens(m))
+  T('JU12', 'Remettre le jus sur la carte ne ramène pas un litre dont on avait enlevé le prix', 'verre actif, litre inactif', `verre ${v.actif}, litre ${l.actif}`, v.actif === true && l.actif === false)
+  m = run(m, { type: 'PRODUIT_SAUVER', produit: { ...f0, prixLitre: 2200 } })
+  ;({ v, l } = gens(m))
+  T('JU13', 'Réécrire un prix au litre remet le même produit litre sur la carte (pas de doublon), au nouveau prix et au nouvel achat', '2 produits, litre actif 2200, achat 1200', `${m.produits.length} produits, litre ${l.actif}/${l.prix}/${l.achat}`, m.produits.length === 2 && l.actif && l.prix === 2200 && l.achat === 1200)
+  // l'écran Stock renvoie le nom complet : il ne doit pas devenir « (verre) (verre) »
+  m = run(m, { type: 'PRODUIT_SAUVER', produit: { id: v.id, nom: v.nom, categorie: v.categorie, prix: v.prix, art: v.art, suivi: true, taille: 12, recu: 20, seuil: 2, max: 8 } })
+  ;({ v, l } = gens(m))
+  T('JU14', 'Régler les alertes depuis l’écran Stock ne change ni le nom, ni le litre, ni les 4 verres par litre', 'nom inchangé, taille 4, litre actif 2200, alerte 2', `${v.nom}, taille ${v.taille}, litre ${l.actif}/${l.prix}, seuil ${v.seuil}`, v.nom === 'Jus de gingembre (verre)' && v.taille === 4 && l.actif && l.prix === 2200 && v.seuil === 2)
+  // sans prix au litre dès le départ : un seul produit
+  const seul = jus(20, { prixLitre: 0 })
+  T('JU15', 'Sans prix au litre, le jus ne se vend qu’au verre : un seul produit sur la carte', '1 produit', `${seul.produits.length}`, seul.produits.length === 1 && !seul.produits.some((x) => x.lieA))
+  // rejouer le même geste ne double rien
+  const dbl = { type: 'PRODUIT_SAUVER', opId: 'op-ju-dbl', le: 5, heure: '10:00', produit: { nom: 'Jus', prix: 500, categorie: 'Boissons', art: 'jus', suivi: true, unite: 'litre', taille: 4, prixLitre: 1800, recu: 8, seuil: 1, max: 6, achat: 1000 } }
+  const d2 = R(R(etatVide('Neuf', { carteVide: true }), dbl), dbl)
+  T('JU16', 'Rejouer le même geste (réseau, double envoi) ne crée ni deuxième verre ni deuxième litre', '2 produits, stock 8', `${d2.produits.length} produits, stock ${Object.values(d2.stock).map((s) => s.recu)}`, d2.produits.length === 2 && Object.values(d2.stock)[0].recu === 8)
+  // un jus du même nom que sa propre marque : deux jus différents ne se mélangent pas
+  let deux = jus()
+  deux = run(deux, { type: 'PRODUIT_SAUVER', produit: { nom: 'Jus d’ananas', prix: 500, categorie: 'Boissons', art: 'jus', suivi: true, unite: 'litre', taille: 3, prixLitre: 1500, recu: 9, seuil: 1, max: 6, achat: 900 } })
+  const an = deux.produits.find((x) => x.nom === 'Jus d’ananas (litre)'), anv = deux.produits.find((x) => x.nom === 'Jus d’ananas (verre)')
+  deux = prendre(deux, { [an.id]: 1 })
+  T('JU17', 'Deux jus différents (un à 4 verres le litre, l’autre à 3) ont chacun leur stock : un litre d’ananas retire 3 verres d’ananas et rien au gingembre', 'ananas 6, gingembre 20', `ananas ${resteDe(deux, anv.id)}, gingembre ${resteDe(deux, gens(deux).v.id)}`, resteDe(deux, anv.id) === 6 && resteDe(deux, gens(deux).v.id) === 20)
+  // eau : plusieurs marques, chacune son stock, en packs
+  let w = run(etatVide('Neuf', { carteVide: true }), { type: 'AJOUTER_SERVEUR', nom: 'Jean', role: 'serveur' })
+  w = run(w, { type: 'PRODUIT_SAUVER', produit: { nom: 'Eau Possotomé 1,5 L', prix: 600, categorie: 'Eau', art: 'bouteille', etiquette: '#2a68c9', suivi: true, taille: 6, recu: 12, seuil: 1, max: 4, achat: 2400 } },
+    { type: 'PRODUIT_SAUVER', produit: { nom: 'Eau Fifa 0,5 L', prix: 300, categorie: 'Eau', art: 'bouteille', etiquette: '#2a68c9', suivi: true, taille: 12, recu: 24, seuil: 1, max: 4, achat: 2400 } })
+  const poss = w.produits.find((x) => x.nom.startsWith('Eau Possotomé')), fifa = w.produits.find((x) => x.nom.startsWith('Eau Fifa'))
+  w = prendre(w, { [poss.id]: 2 })
+  T('JU18', 'L’eau : chaque marque est un produit à elle, avec son prix, son pack (6 ou 12) et son stock', 'Possotomé 10/12, Fifa 24/24, catégorie Eau', `${resteDe(w, poss.id)}/${w.stock[poss.id].recu}, ${resteDe(w, fifa.id)}/${w.stock[fifa.id].recu}, ${poss.categorie}`, resteDe(w, poss.id) === 10 && resteDe(w, fifa.id) === 24 && poss.categorie === 'Eau')
+  T('JU19', 'Les mots du stock : « litres » et « verres » pour le jus en bidon, « casiers » et « bouteilles » pour les autres', '3 litres + 2 verres | 2 casiers + 3 bouteilles', `${casiersEtBouteilles(14, 4, 'litre')} | ${casiersEtBouteilles(27, 12)}`, casiersEtBouteilles(14, 4, 'litre') === '3 litres + 2 verres' && casiersEtBouteilles(27, 12) === '2 casiers + 3 bouteilles')
 }
 
 console.log('\nRÉSUMÉ', res.filter((r) => r.ok).length, 'conformes /', res.length)

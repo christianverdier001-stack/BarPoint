@@ -141,7 +141,7 @@ export function reducteurMetier(etat, a) {
       const p = produit(etat, a.id)
       let q = Math.max(0, Math.floor(a.qte) || 0)
       // Pas de stock, pas de vente (décision du gérant). On ramène la quantité à ce qui reste et on le dit.
-      const dispo = vendable(etat, p)
+      const dispo = vendable(etat, p, etat.panier)
       let refus = null
       if (q > dispo) {
         const ecart = ecartOuvert(etat, p.id) < 0 ? ' Un écart de stock est à régler dans l’onglet Stock.' : ''
@@ -195,7 +195,7 @@ export function reducteurMetier(etat, a) {
       // le stock a pu changer depuis la saisie : on revérifie avant de noter la prise
       for (const [pid, q] of Object.entries(panier)) {
         const p = produit(etat, pid)
-        const dispo = vendable(etat, p)
+        const dispo = vendable(etat, p, panier)
         if (q > dispo) return avecToast(etat, `${p.nom} : il n’en reste que ${dispo}. Baisse la quantité, la prise n’est pas notée.`, 'erreur')
       }
       const serveur = serveurDe(etat, serveurId)
@@ -464,7 +464,7 @@ export function reducteurMetier(etat, a) {
       const stock = copie(etat.stock)
       stock[a.id] = { recu: (stock[a.id]?.recu ?? 0) + unites }
       const mouvements = [{ id: sid(a, 'm'), serveurId: null, produitId: a.id, n: unites, type: 'reception', heure: a.heure, le: a.le }, ...etat.mouvements]
-      const mot = (p.taille || 1) > 1 ? 'casier' : 'unité'
+      const mot = p.unite === 'litre' ? 'litre' : (p.taille || 1) > 1 ? 'casier' : 'unité'
       return avecToast({ ...etat, stock, mouvements }, `${casiers} ${mot}${casiers > 1 ? 's' : ''} ajouté${casiers > 1 ? 's' : ''}.`, 'ok')
     }
     // ---------- Commandes au fournisseur : le stock ne bouge qu'à la réception ----------
@@ -535,7 +535,7 @@ export function reducteurMetier(etat, a) {
       const ligne = { id: sid(a), compte, theorique, ecart, statut: ecart === 0 ? 'ok' : 'ouvert', heure: a.heure, le: a.le }
       const mouvements = [{ id: sid(a, 'm'), type: 'comptage', produitId: a.id, n: ecart, heure: a.heure, le: a.le, comptageId: ligne.id }, ...etat.mouvements]
       const inventaire = { heure: a.heure, lignes: { ...(etat.inventaire?.lignes || {}), [a.id]: ligne } }
-      const u = (p.taille || 1) > 1 ? 'bouteille' : 'unité'
+      const u = p.unite === 'litre' ? 'verre' : (p.taille || 1) > 1 ? 'bouteille' : 'unité'
       const msg = ecart === 0 ? ['Le compte est bon : aucun écart.', 'ok'] : ecart < 0 ? [`Il manque ${-ecart} ${u}${-ecart > 1 ? 's' : ''} de ${p.nom}. Écart noté : à toi de décider.`, 'erreur'] : [`${ecart} ${u}${ecart > 1 ? 's' : ''} de ${p.nom} en plus. Écart noté : à toi de décider.`, 'info']
       return avecToast({ ...etat, mouvements, inventaire }, msg[0], msg[1])
     }
@@ -953,13 +953,22 @@ export function reducteurMetier(etat, a) {
     // ---------- La carte : ajouter / modifier un produit, régler son stock ----------
     case 'PRODUIT_SAUVER': {
       const f = a.produit
-      const nom = f.nom.trim()
+      let nom = f.nom.trim()
       if (!nom) return avecToast(etat, 'Écris le nom du produit.', 'erreur')
       if (!montantOk(f.prix)) return avecToast(etat, 'Écris le prix du produit.', 'erreur')
       const existe = f.id && etat.produits.some((p) => p.id === f.id)
       const id = existe ? f.id : sid(a, 'p')
       const ancien = existe ? etat.produits.find((p) => p.id === id) : null
-      const taille = f.suivi ? f.taille || 1 : undefined
+      // Jus en bidon : le produit « verre » porte le stock (en verres), le produit « litre » lui est rattaché.
+      // On ne passe un produit existant en mode litre qu'à sa création : changer ses unités fausserait son stock.
+      const litre = existe ? ancien.unite === 'litre' : f.unite === 'litre'
+      if (litre && !existe && !f.suivi) return avecToast(etat, 'Un jus au verre et au litre se suit en stock.', 'erreur')
+      let base = nom
+      if (litre) {
+        if (ancien && nom === ancien.nom && ancien.nomBase) base = ancien.nomBase // l'écran Stock renvoie le nom complet
+        nom = `${base} (verre)`
+      }
+      const taille = litre ? (existe ? ancien.taille : Math.min(12, Math.max(2, entier(f.taille) || 4))) : f.suivi ? f.taille || 1 : undefined
       // fournisseur écrit à la main : on retrouve la fiche du même nom, sinon on la crée
       let fournisseurs = etat.fournisseurs
       let fournisseurId = f.fournisseurId
@@ -970,25 +979,44 @@ export function reducteurMetier(etat, a) {
         if (deja) fournisseurId = deja.id
         else { nouveauF = { id: sid(a, 'f'), nom: nomF, tel: '' }; fournisseurs = [...fournisseurs, nouveauF]; fournisseurId = nouveauF.id }
       }
-      const nouveau = { id, nom, prix: montantOk(f.prix), categorie: f.categorie, art: f.art, etiquette: f.etiquette, stockId: f.suivi ? id : undefined, taille, seuil: f.suivi ? f.seuil : undefined, max: f.suivi ? Math.max(f.max ?? 0, (f.seuil ?? 1) + 1) : undefined, achat: f.achat === undefined ? ancien?.achat : f.achat > 0 ? f.achat : undefined, fournisseurId: fournisseurId === undefined ? ancien?.fournisseurId : fournisseurId || undefined, actif: true }
-      const produits = existe ? etat.produits.map((p) => (p.id === id ? { ...p, ...nouveau } : p)) : [...etat.produits, nouveau]
+      const suivi = litre ? true : f.suivi
+      const nouveau = { id, nom, prix: montantOk(f.prix), categorie: f.categorie, art: f.art, etiquette: f.etiquette, ...(litre ? { unite: 'litre', nomBase: base } : {}), stockId: suivi ? id : undefined, taille, seuil: suivi ? f.seuil : undefined, max: suivi ? Math.max(f.max ?? 0, (f.seuil ?? 1) + 1) : undefined, achat: f.achat === undefined ? ancien?.achat : f.achat > 0 ? f.achat : undefined, fournisseurId: fournisseurId === undefined ? ancien?.fournisseurId : fournisseurId || undefined, actif: true }
+      let produits = existe ? etat.produits.map((p) => (p.id === id ? { ...p, ...nouveau } : p)) : [...etat.produits, nouveau]
+      let panierApres = etat.panier
+      if (litre) {
+        // le produit « litre » : son prix à lui, le même prix d'achat (c'est le prix d'un litre), et il suit le produit « verre »
+        const enfant = produits.find((x) => x.lieA === id)
+        const prixLitre = f.prixLitre === undefined ? (enfant && !enfant.sansLitre ? enfant.prix : 0) : montantOk(f.prixLitre)
+        const achatL = produits.find((x) => x.id === id).achat
+        if (prixLitre > 0) {
+          const fiche = { nom: `${base} (litre)`, nomBase: base, prix: prixLitre, categorie: f.categorie, art: nouveau.art, etiquette: f.etiquette, lieA: id, achat: achatL, taille: undefined, actif: true, sansLitre: undefined }
+          produits = enfant ? produits.map((x) => (x.id === enfant.id ? { ...x, ...fiche } : x)) : [...produits, { id: sid(a, 'l'), ...fiche }]
+        } else if (enfant) {
+          produits = produits.map((x) => (x.id === enfant.id ? { ...x, actif: false, sansLitre: true } : x))
+          if (panierApres[enfant.id]) { panierApres = { ...panierApres }; delete panierApres[enfant.id] }
+        }
+      }
       const stock = copie(etat.stock)
       let mouvements = etat.mouvements
-      if (f.suivi) {
+      if (suivi) {
         const avant = stock[id]?.recu
         const recu = Math.max(0, entier(f.recu))
         stock[id] = { recu }
         if (!existe && recu > 0) mouvements = [{ id: sid(a, 'm'), type: 'reception', produitId: id, n: recu, heure: a.heure, le: a.le }, ...mouvements]
         if (existe && avant !== recu) mouvements = [{ id: sid(a, 'm'), type: 'reception', produitId: id, n: recu - (avant ?? 0), heure: a.heure, le: a.le, correction: true }, ...mouvements]
       }
-      return avecToast({ ...etat, produits, stock, mouvements, fournisseurs }, (existe ? `${nom} mis à jour.` : `${nom} ajouté à la carte.`) + (nouveauF ? ` Fournisseur « ${nouveauF.nom} » ajouté.` : ''), 'ok')
+      const nomAffiche = litre ? base : nom
+      return avecToast({ ...etat, produits, stock, mouvements, fournisseurs, panier: panierApres }, (existe ? `${nomAffiche} mis à jour.` : `${nomAffiche} ajouté à la carte.`) + (nouveauF ? ` Fournisseur « ${nouveauF.nom} » ajouté.` : ''), 'ok')
     }
     case 'PRODUIT_ACTIF': {
       const p = produit(etat, a.id)
       const panier = { ...etat.panier }
-      if (!a.actif) delete panier[a.id]
-      const produits = etat.produits.map((x) => (x.id === a.id ? { ...x, actif: a.actif } : x))
-      return avecToast({ ...etat, produits, panier }, a.actif ? `${p.nom} remis sur la carte.` : `${p.nom} retiré de la carte.`, 'info')
+      // le litre d'un jus suit son verre : retirer l'un retire l'autre, remettre l'un remet l'autre (sauf s'il n'a plus de prix au litre)
+      const lie = (x) => x.id === a.id || (x.lieA === a.id && (!a.actif || !x.sansLitre))
+      for (const x of etat.produits) if (!a.actif && lie(x)) delete panier[x.id]
+      const produits = etat.produits.map((x) => (lie(x) ? { ...x, actif: a.actif } : x))
+      const nomP = p.nomBase || p.nom
+      return avecToast({ ...etat, produits, panier }, a.actif ? `${nomP} remis sur la carte.` : `${nomP} retiré de la carte.`, 'info')
     }
     case 'REGLAGE':
       return { ...etat, reglages: { ...etat.reglages, [a.cle]: a.valeur } }

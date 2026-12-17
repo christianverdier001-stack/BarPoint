@@ -4,11 +4,11 @@ import { useStore } from '../store.jsx'
 import { Carte, Bouton, Titre, Feuille, Segment, Puce, Fleche } from '../components/ui.jsx'
 import { Art } from '../components/Art.jsx'
 import ProduitForm from '../components/ProduitForm.jsx'
-import { casiersEtBouteilles, casiersCourt, heureMaintenant, nombre, fcfa } from '../utils'
+import { casiersEtBouteilles, casiersCourt, heureMaintenant, nombre, fcfa, motsDe } from '../utils'
 
 // mots adaptés au conditionnement du produit
-const mot = (s) => ((s.taille || 1) > 1 ? 'casier' : 'unité')
-const motBout = (s) => ((s.taille || 1) > 1 ? 'bouteille' : 'unité')
+const mot = (s) => motsDe(s).gros
+const motBout = (s) => motsDe(s).petit
 const chiffres = (v, n = 4) => v.replace(/\D/g, '').slice(0, n)
 const entier = (v) => parseInt(v, 10) || 0
 
@@ -63,7 +63,7 @@ function GererProduit({ stockId, onFermer, onFiche }) {
   const aCompte = cc !== '' || cb !== ''
   const ecart = compteUnites - Math.max(0, s.reste)
   const choix = [
-    ['recu', '📦', "J'ai reçu des " + (casier ? 'casiers' : 'unités'), 'Une livraison est arrivée'],
+    ['recu', '📦', "J'ai reçu des " + (casier ? `${mot(s)}s` : 'unités'), 'Une livraison est arrivée'],
     ['compte', '🔢', 'Je compte ce qu\'il reste', 'Pour vérifier le stock'],
     ['alertes', '🔔', 'Alertes', 'Quand prévenir ?'],
   ]
@@ -74,7 +74,7 @@ function GererProduit({ stockId, onFermer, onFiche }) {
         <div className={`shrink-0 ${s.art === 'bouteille' ? 'h-12 w-7' : 'h-9 w-12'}`}><Art produit={s} /></div>
         <div className="min-w-0">
           <div className="text-lg text-white/60">Il reste</div>
-          <div className="chiffres text-[22px] font-bold leading-tight text-braise">{casiersEtBouteilles(Math.max(0, s.reste), s.taille)}</div>
+          <div className="chiffres text-[22px] font-bold leading-tight text-braise">{casiersEtBouteilles(Math.max(0, s.reste), s.taille, s.unite)}</div>
         </div>
       </div>
 
@@ -92,8 +92,8 @@ function GererProduit({ stockId, onFermer, onFiche }) {
 
             {ouvert === 'recu' && id === 'recu' && (
               <div className="px-3 pb-3">
-                <Champ id="gs-recu" label={`Combien de ${casier ? 'casiers' : 'unités'} ?`} valeur={nbRecu} set={setNbRecu} suffixe={casier ? 'casiers' : 'unités'} />
-                {casier && entier(nbRecu) > 0 && <div className="mt-1 text-base text-white/55">= {entier(nbRecu) * s.taille} bouteilles</div>}
+                <Champ id="gs-recu" label={`Combien de ${casier ? `${mot(s)}s` : 'unités'} ?`} valeur={nbRecu} set={setNbRecu} suffixe={casier ? `${mot(s)}s` : 'unités'} />
+                {casier && entier(nbRecu) > 0 && <div className="mt-1 text-base text-white/55">= {entier(nbRecu) * s.taille} {motBout(s)}s</div>}
                 <Bouton brille={entier(nbRecu) > 0} className={`mt-3 ${entier(nbRecu) > 0 ? '' : '!bg-none !bg-white/10 !text-white/45 !shadow-none'}`} onClick={() => {
                   if (entier(nbRecu) <= 0) return dispatch({ type: 'TOAST', texte: 'Écris combien tu as reçu.', ton: 'erreur' })
                   dispatch({ type: 'AJOUTER_CASIERS', id: s.id, casiers: entier(nbRecu), heure: heureMaintenant() })
@@ -108,8 +108,8 @@ function GererProduit({ stockId, onFermer, onFiche }) {
                 <p className="mb-2 text-lg text-white/65">Compte ce qu'il y a vraiment au comptoir, puis écris-le.</p>
                 {casier ? (
                   <div className="grid grid-cols-2 gap-2">
-                    <Champ id="gs-cc" label="Casiers pleins" valeur={cc} set={setCc} max={3} />
-                    <Champ id="gs-cb" label="Bouteilles en plus" valeur={cb} set={setCb} max={3} />
+                    <Champ id="gs-cc" label={s.unite === 'litre' ? 'Litres pleins' : 'Casiers pleins'} valeur={cc} set={setCc} max={3} />
+                    <Champ id="gs-cb" label={s.unite === 'litre' ? 'Verres en plus' : 'Bouteilles en plus'} valeur={cb} set={setCb} max={3} />
                   </div>
                 ) : (
                   <Champ id="gs-cc" label="Combien il y en a ?" valeur={cc} set={setCc} suffixe="unités" />
@@ -130,15 +130,15 @@ function GererProduit({ stockId, onFermer, onFiche }) {
 
             {ouvert === 'alertes' && id === 'alertes' && (
               <div className="px-3 pb-3">
-                <div className="mb-2 text-lg font-semibold text-white/75">Comment tu le reçois ?</div>
-                <div className="grid grid-cols-3 gap-2">
-                  {[[12, 'Casier de 12'], [24, 'Casier de 24'], [1, "À l'unité"]].map(([n, l]) => (
+                {s.unite === 'litre' ? <p className="mb-2 text-lg text-white/70">Tu le reçois au litre : 1 litre = {s.taille} verres.</p> : <div className="mb-2 text-lg font-semibold text-white/75">Comment tu le reçois ?</div>}
+                <div className={s.unite === 'litre' ? 'hidden' : 'grid grid-cols-2 gap-2'}>
+                  {[[12, 'Casier de 12'], [24, 'Casier de 24'], [6, 'Pack de 6'], [1, "À l'unité"]].map(([n, l]) => (
                     <button key={n} type="button" onClick={() => setTaille(n)} aria-pressed={taille === n} className={`min-h-11 rounded-xl border-2 px-1 text-lg font-semibold ${taille === n ? 'border-braise bg-braise/15' : 'border-white/10 bg-white/5'}`}>{l}</button>
                   ))}
                 </div>
                 <div className="mt-3 grid gap-3">
-                  <Champ id="gs-bas" label="Prévenir quand il en reste peu" valeur={bas} set={setBas} suffixe={taille > 1 ? 'casiers' : 'unités'} max={3} />
-                  <Champ id="gs-trop" label="Prévenir quand il y en a trop" valeur={haut} set={setHaut} suffixe={taille > 1 ? 'casiers' : 'unités'} max={3} />
+                  <Champ id="gs-bas" label="Prévenir quand il en reste peu" valeur={bas} set={setBas} suffixe={taille > 1 ? `${mot(s)}s` : 'unités'} max={3} />
+                  <Champ id="gs-trop" label="Prévenir quand il y en a trop" valeur={haut} set={setHaut} suffixe={taille > 1 ? `${mot(s)}s` : 'unités'} max={3} />
                 </div>
                 <Bouton brille className="mt-3" onClick={() => {
                   const b = Math.max(1, entier(bas))
@@ -165,7 +165,7 @@ function ElleEstArrivee({ commande, onFermer }) {
   const fo = etat.fournisseurs.find((f) => f.id === commande.fournisseurId)
   const valeur = Object.entries(vals).reduce((t, [pid, v]) => t + entier(v) * (etat.produits.find((p) => p.id === pid)?.achat || 0), 0)
   const nom = (id) => etat.produits.find((p) => p.id === id)?.nom
-  const mt = (id) => ((etat.produits.find((p) => p.id === id)?.taille || 1) > 1 ? 'casier' : 'unité')
+  const mt = (id) => motsDe(etat.produits.find((p) => p.id === id)).gros
   return (
     <Feuille titre="La commande est arrivée" onFermer={onFermer}>
       <p className="mb-3 text-lg text-white/70">Écris ce que tu as vraiment reçu. Si tout est là, touche « Ajouter au stock ».</p>
@@ -216,11 +216,11 @@ function Commander() {
   const lignes = calc.stocks.filter((s) => entier(q[s.id] || '') > 0)
   const attendues = etat.commandesF.filter((c) => c.statut === 'attendue')
   const nom = (id) => etat.produits.find((p) => p.id === id)?.nom
-  const mt = (id) => ((etat.produits.find((p) => p.id === id)?.taille || 1) > 1 ? 'casier' : 'unité')
+  const mt = (id) => motsDe(etat.produits.find((p) => p.id === id)).gros
 
   return (
     <div>
-      <p className="mb-3 text-lg text-white/70">Écris combien de {calc.stocks.some((s) => s.taille > 1) ? 'casiers' : 'unités'} tu veux commander. Laisse vide pour ne rien commander.</p>
+      <p className="mb-3 text-lg text-white/70">Écris combien de {calc.stocks.some((s) => s.unite === 'litre') && calc.stocks.some((s) => s.taille > 1 && s.unite !== 'litre') ? 'casiers ou litres' : calc.stocks.some((s) => s.unite === 'litre') ? 'litres' : calc.stocks.some((s) => s.taille > 1) ? 'casiers' : 'unités'} tu veux commander. Laisse vide pour ne rien commander.</p>
       <div className="flex flex-col gap-2 grille-pc">
         {calc.stocks.map((s) => (
           <Carte key={s.id} className={`!rounded-2xl !p-3 ${s.alerte ? '!border-alerte/60' : ''}`}>
@@ -228,7 +228,7 @@ function Commander() {
               <div className={`shrink-0 ${s.art === 'bouteille' ? 'h-11 w-6' : 'h-8 w-10'}`}><Art produit={s} /></div>
               <div className="min-w-0 flex-1">
                 <div className="text-xl font-bold">{s.nom}</div>
-                <div className={`text-base ${s.alerte ? 'font-semibold text-[#ff7b7b]' : 'text-white/60'}`}>{s.alerte ? 'Presque fini : ' : 'Il reste : '}{casiersEtBouteilles(Math.max(0, s.reste), s.taille)}</div>
+                <div className={`text-base ${s.alerte ? 'font-semibold text-[#ff7b7b]' : 'text-white/60'}`}>{s.alerte ? 'Presque fini : ' : 'Il reste : '}{casiersEtBouteilles(Math.max(0, s.reste), s.taille, s.unite)}</div>
                 <div className="text-base text-white/45">{etat.fournisseurs.find((f) => f.id === s.fournisseurId)?.nom ?? 'Sans fournisseur'}</div>
               </div>
               <div className="text-right">
@@ -441,15 +441,15 @@ export default function Stock({ allerA }) {
                     </div>
                   )}
 
-                  <Ligne label="Reçu ce matin :" valeur={casiersEtBouteilles(s.recu, s.taille)} />
-                  <Ligne label="Vendu :" valeur={s.taille > 1 ? `${s.vendu} bouteilles (${casiersCourt(s.vendu, s.taille)})` : `${s.vendu} unité${s.vendu > 1 ? 's' : ''}`} />
-                  <Ligne label="Il reste :" valeur={casiersEtBouteilles(Math.max(0, s.reste), s.taille)} fort />
+                  <Ligne label="Reçu ce matin :" valeur={casiersEtBouteilles(s.recu, s.taille, s.unite)} />
+                  <Ligne label="Vendu :" valeur={s.taille > 1 ? `${s.vendu} ${motBout(s)}s (${casiersCourt(s.vendu, s.taille, s.unite)})` : `${s.vendu} unité${s.vendu > 1 ? 's' : ''}`} />
+                  <Ligne label="Il reste :" valeur={casiersEtBouteilles(Math.max(0, s.reste), s.taille, s.unite)} fort />
                   {s.enCommande > 0 && (
                     <div className="my-1 rounded-xl border border-dashed border-white/25 bg-white/[0.03] p-2.5 text-lg text-white/50">
-                      Commandé : +{casiersEtBouteilles(s.enCommande, s.taille)} <span className="text-white/35">(pas encore arrivé, pas dans le stock)</span>
+                      Commandé : +{casiersEtBouteilles(s.enCommande, s.taille, s.unite)} <span className="text-white/35">(pas encore arrivé, pas dans le stock)</span>
                     </div>
                   )}
-                  {s.taille > 1 && <Ligne label="Vides à retourner :" valeur={`${s.vendu} bouteilles`} />}
+                  {s.taille > 1 && s.unite !== 'litre' && <Ligne label="Vides à retourner :" valeur={`${s.vendu} bouteilles`} />}
 
                   <div className="mt-2 h-4 w-full overflow-hidden rounded-full bg-white/10" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
                     <div className={`h-full rounded-full transition-all duration-700 ${s.alerte ? 'bg-alerte' : 'bg-gradient-to-r from-[#ff9a3d] to-braise'}`} style={{ width: `${pct}%`, boxShadow: `0 0 16px ${s.alerte ? 'rgba(239,68,68,.8)' : 'rgba(255,122,0,.8)'}` }} />

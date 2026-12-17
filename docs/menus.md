@@ -12,6 +12,13 @@ Carte, prix et stocks, Promotions, Rapports, Journées passées (vrai bar seulem
 
 Sur ordinateur, **Rapports** et **Paramètres** ont leur bouton dans le menu de gauche : la page Menu ne les répète pas.
 
+## Carte, prix et stocks : comment un produit est reçu
+Dans la fiche d'un produit, « Comment tu le reçois ? » propose : casier de 12, casier de 24, pack de 6, à l'unité, et **Bidon / litre (jus)**.
+- **Bouteilles, eau** : un produit par marque (Eau Possotomé 1,5 L, Eau Fifa 0,5 L...), avec son prix, son pack et son stock. La catégorie « Eau » existe d'office.
+- **Jus en bidon** : la fiche crée deux lignes sur la carte, « Jus de gingembre (verre) » et « Jus de gingembre (litre) » (le litre seulement si un prix au litre est écrit).
+  Le stock est un seul, compté en verres : 1 litre vendu retire autant de verres que le nombre choisi à la création (4 au départ). Ce nombre ne change plus après la création,
+  sinon les litres déjà vendus compteraient autrement. Toucher l'une des deux lignes ouvre la fiche du jus entier. On ne passe pas un produit existant en mode litre.
+
 ## Paramètres : configurer le bar
 - Mon bar : nom (modifiable), logo (vrai bar), monnaie
 - Compte et synchronisation

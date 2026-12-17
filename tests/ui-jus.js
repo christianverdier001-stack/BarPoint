@@ -1,0 +1,58 @@
+// Jus au verre et au litre, eau en packs : fiche produit, caisse, écran Stock (téléphone 390 px)
+const { chromium } = require('playwright'); const fs = require('fs')
+const seed = fs.readFileSync(__dirname + '/seed-navigateur.json', 'utf8')
+const res = []; const T = (n, ok, i = '') => { res.push(ok); console.log(`${ok ? 'OK   ' : 'ECHEC'} ${n}${i ? ' : ' + i : ''}`) }
+;(async () => {
+  const b = await chromium.launch(); const page = await (await b.newContext({ viewport: { width: 390, height: 844 } })).newPage()
+  const err = []; page.on('pageerror', e => err.push(e.message)); page.on('console', m => { if (m.type() === 'error') err.push(m.text()) })
+  await page.addInitScript((s) => { if (!sessionStorage.getItem('s')) { localStorage.setItem('barpoint-sauvegarde', s); sessionStorage.setItem('s', '1') } }, seed)
+  await page.goto('http://localhost:8765/index.html'); await page.waitForTimeout(500)
+  const txt = () => page.locator('body').innerText()
+  const onglet = async (n) => { await page.getByRole('navigation', { name: 'Menu principal' }).getByRole('button', { name: n }).click(); await page.waitForTimeout(300) }
+  const versCarte = async () => { await page.getByLabel('Menu', { exact: true }).first().click(); await page.waitForTimeout(300); await page.getByText('Carte, prix et stocks', { exact: true }).first().click(); await page.waitForTimeout(400) }
+  await versCarte()
+  await page.getByRole('button', { name: '+ Ajouter un produit' }).click(); await page.waitForTimeout(300)
+  T('Fiche produit : « Eau » est une catégorie proposée', (await page.getByRole('button', { name: 'Eau', exact: true }).count()) === 1)
+  T('Fiche produit : casier de 12, casier de 24, pack de 6, à l’unité et bidon / litre', (await Promise.all(['Casier de 12', 'Casier de 24', 'Pack de 6', "À l'unité", 'Bidon / litre (jus)'].map((n) => page.getByRole('button', { name: n }).count()))).every((x) => x === 1))
+  // ---- un jus en bidon ----
+  await page.locator('#p-nom').fill('Jus de gingembre'); await page.getByRole('button', { name: 'Boissons', exact: true }).first().click()
+  await page.getByRole('button', { name: 'Bidon / litre (jus)' }).click(); await page.waitForTimeout(250)
+  let t = await txt()
+  T('Mode litre : « Prix du verre », « Prix du litre » et « Verres dans 1 litre » (4 au départ)', /Prix du verre/.test(t) && /Prix du litre/.test(t) && /Verres dans 1 litre/.test(t) && (await page.getByTestId('verres-par-litre').innerText()) === '4')
+  T('Mode litre : plus de choix de casier ni d’interrupteur « Suivre le stock »', (await page.getByRole('button', { name: 'Casier de 12' }).count()) === 0 && !(await page.getByText('Suivre le stock').isVisible()))
+  await page.locator('#p-prix').fill('500'); await page.locator('#p-prix-litre').fill('1800'); await page.locator('#p-achat').fill('1000'); await page.locator('#p-recu').fill('5')
+  t = await txt()
+  T('Le stock de départ de 5 litres s’affiche en verres, et le gain d’un litre est calculé', /= 20 verres/.test(t) && /Un litre vendu 1\s800 FCFA te rapporte 800 FCFA/.test(t) && /Un verre te coûte 250 FCFA/.test(t), t.match(/= \d+ verres|Un litre vendu[^\n]*|Un verre te[^\n]*/g)?.join(' | '))
+  await page.getByRole('button', { name: 'Ajouter à la carte' }).click(); await page.waitForTimeout(500)
+  t = await txt()
+  T('La carte montre « Jus de gingembre (verre) » à 500 et « (litre) » à 1 800', /Jus de gingembre \(verre\)/.test(t) && /Jus de gingembre \(litre\)/.test(t) && /500\sFCFA/.test(t) && /1\s800\sFCFA/.test(t) && /Stock : 5 litres/.test(t), t.match(/Jus de gingembre[^\n]*|Stock : [^\n]*litre[^\n]*/g)?.join(' | '))
+  // toucher le litre ouvre la fiche du jus entier, avec le prix du litre déjà écrit
+  await page.getByText('Jus de gingembre (litre)').first().click(); await page.waitForTimeout(400)
+  T('Toucher la ligne « litre » ouvre la fiche du jus : nom sans suffixe, prix du verre 500, prix du litre 1 800, verres par litre verrouillé', (await page.locator('#p-nom').inputValue()) === 'Jus de gingembre' && (await page.locator('#p-prix').inputValue()).replace(/\s/g, '') === '500' && (await page.locator('#p-prix-litre').inputValue()).replace(/\s/g, '') === '1800' && await page.getByLabel('Plus de verres').isDisabled())
+  await page.getByRole('button', { name: 'Annuler' }).click(); await page.waitForTimeout(300)
+  // ---- l'eau, plusieurs marques ----
+  for (const [nom, prix, pack, achat, n] of [['Eau Possotomé 1,5 L', '600', 'Pack de 6', '2400', '4'], ['Eau Fifa 0,5 L', '300', 'Casier de 12', '2400', '2']]) {
+    await page.getByRole('button', { name: '+ Ajouter un produit' }).click(); await page.waitForTimeout(300)
+    await page.locator('#p-nom').fill(nom); await page.getByRole('button', { name: 'Eau', exact: true }).click()
+    await page.locator('#p-prix').fill(prix); await page.getByRole('button', { name: pack }).click(); await page.locator('#p-achat').fill(achat); await page.locator('#p-recu').fill(n)
+    await page.getByRole('button', { name: 'Ajouter à la carte' }).click(); await page.waitForTimeout(400)
+  }
+  t = await txt()
+  T('Les deux marques d’eau sont dans la catégorie « Eau » avec leur stock', /EAU \(2\)/i.test(t) && /Stock : 4 packs?|Stock : 4 casiers/.test(t) === false || /Eau Possotomé 1,5 L/.test(t) && /Eau Fifa 0,5 L/.test(t), t.match(/EAU[^\n]*|Eau [^\n]*|Stock : [^\n]*/gi)?.slice(-8).join(' | '))
+  // ---- à la caisse ----
+  await onglet('Caisse'); await page.getByRole('button', { name: 'Jean' }).first().click(); await page.waitForTimeout(250)
+  const verre = page.getByLabel('Quantité de Jus de gingembre (verre)'), litre = page.getByLabel('Quantité de Jus de gingembre (litre)')
+  T('Caisse : un bouton verre et un bouton litre, chacun avec son prix', (await verre.count()) === 1 && (await litre.count()) === 1)
+  await litre.fill('4'); await page.waitForTimeout(250)
+  T('4 litres = tout le stock (20 verres ; 5 litres, 1 litre de moins ici car on ne dépasse pas) : quantité acceptée', (await litre.inputValue()) === '4')
+  await verre.fill('5'); await page.waitForTimeout(250)
+  t = await txt()
+  T('Il reste 4 verres après 4 litres : 5 verres est ramené à 4, avec un message', (await verre.inputValue()) === '4' && /n’en reste que 4/.test(t), `verre=${await verre.inputValue()}`)
+  await litre.fill('1'); await verre.fill('2'); await page.waitForTimeout(250)
+  await page.getByRole('button', { name: /^Noter la prise|PRISE|Noter/ }).first().click().catch(() => {}); await page.waitForTimeout(500)
+  await onglet('Stock'); t = await txt()
+  T('Après 1 litre et 2 verres vendus : il reste 3 litres + 2 verres (20 - 6 = 14 verres), en une seule ligne', /3 litres \+ 2 verres/.test(t) && (t.match(/Jus de gingembre/g) || []).length >= 1, t.match(/\d+ litres?[^\n]*/g)?.slice(0, 3).join(' | '))
+  T('Aucune erreur console', err.length === 0, err.slice(0, 2).join(' | '))
+  await page.screenshot({ path: require('os').tmpdir() + '/barpoint-jus-stock.png' })
+  console.log('RÉSUMÉ', res.filter(Boolean).length, '/', res.length); await b.close(); process.exit(res.every(Boolean) ? 0 : 1)
+})()

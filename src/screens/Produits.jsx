@@ -17,7 +17,7 @@ function Ligne({ p, st, onClick, voirGain = true, voirStock = true }) {
       <div className="min-w-0 flex-1">
         <div className="truncate text-xl font-bold">{p.nom}</div>
         <div className="text-base text-white/60">
-          {!p.actif ? 'Retiré de la carte' : !voirStock ? p.categorie : st ? `Stock : ${casiersEtBouteilles(Math.max(0, st.reste), st.taille)}` : 'Stock non suivi'}
+          {!p.actif ? 'Retiré de la carte' : !voirStock ? p.categorie : st ? `Stock : ${casiersEtBouteilles(Math.max(0, st.reste), st.taille, st.unite)}` : 'Stock non suivi'}
         </div>
         {voirGain && p.actif && marge !== null && <div className={`text-base font-semibold ${marge <= 0 ? 'text-[#ff7b7b]' : 'text-argent'}`}>{marge <= 0 ? '⚠ Vendu à perte' : `Tu gagnes ${fcfa(Math.round(marge))} (${Math.round((marge / p.prix) * 100)} %)`}</div>}
         {voirGain && p.actif && marge === null && p.stockId && <div className="text-base font-semibold text-[#ffb36b]">Prix d'achat non noté</div>}
@@ -35,7 +35,7 @@ export default function Produits({ allerA, retour }) {
   const modifier = peut('carte') // sans ce droit, la carte se lit seulement (boissons, plats, prix)
   const [form, setForm] = useState(undefined) // undefined = fermé, null = nouveau, objet = modifier
   const categories = [...new Set([...CATEGORIES_DEPART, ...etat.produits.map((p) => p.categorie)])]
-  const retires = etat.produits.filter((p) => !p.actif)
+  const retires = etat.produits.filter((p) => !p.actif && !p.sansLitre)
   const stockDe = (id) => calc.stocks.find((s) => s.id === id)
 
   return (
@@ -60,7 +60,7 @@ export default function Produits({ allerA, retour }) {
           <div key={c} className="mt-5">
             <h2 className="mb-2 text-lg font-semibold uppercase tracking-wider text-white/50">{c} ({liste.length})</h2>
             <div className="flex flex-col gap-2 grille-pc">
-              {liste.map((p) => <Ligne key={p.id} p={p} st={stockDe(p.id)} onClick={modifier ? () => setForm(p) : undefined} voirGain={peut('benefice')} voirStock={peut('stock')} />)}
+              {liste.map((p) => <Ligne key={p.id} p={p} st={stockDe(p.id)} onClick={modifier ? () => setForm(p.lieA ? etat.produits.find((x) => x.id === p.lieA) : p) : undefined} voirGain={peut('benefice')} voirStock={peut('stock')} />)}
             </div>
           </div>
         )
@@ -70,7 +70,7 @@ export default function Produits({ allerA, retour }) {
         <div className="mt-5">
           <h2 className="mb-2 text-lg font-semibold uppercase tracking-wider text-white/50">Retirés de la carte ({retires.length})</h2>
           <div className="flex flex-col gap-2 grille-pc">
-            {retires.map((p) => <Ligne key={p.id} p={p} st={null} onClick={modifier ? () => setForm(p) : undefined} voirGain={peut('benefice')} voirStock={peut('stock')} />)}
+            {retires.map((p) => <Ligne key={p.id} p={p} st={null} onClick={modifier ? () => setForm(p.lieA ? etat.produits.find((x) => x.id === p.lieA) : p) : undefined} voirGain={peut('benefice')} voirStock={peut('stock')} />)}
           </div>
         </div>
       )}

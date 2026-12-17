@@ -1,5 +1,5 @@
 // Tous les chiffres, calculés à un seul endroit : les écrans, la clôture et les Rapports lisent le même calcul.
-import { caissesDe, detailCaisse, directDe, duClient, estFeminin, estVendeur, maintenant, momoMort, prixEffectif, promoEnCours, resteFacture, totalPanier, vendusTotal, vivante } from './outils.js'
+import { consomme, caissesDe, detailCaisse, directDe, duClient, estFeminin, estVendeur, maintenant, momoMort, prixEffectif, promoEnCours, resteFacture, totalPanier, vendusTotal, vivante } from './outils.js'
 
 // ---- Tous les chiffres, calculés à un seul endroit : les écrans, la clôture et les Rapports lisent le même calcul ----
 export function calculer(etat, now = maintenant()) {
@@ -103,7 +103,7 @@ export function calculer(etat, now = maintenant()) {
   const stocks = produits.filter((p) => p.stockId).map((p) => {
     const taille = p.taille || 1
     const recu = etat.stock[p.stockId]?.recu ?? 0
-    const vendu = vendusTotal(etat, p.id)
+    const vendu = consomme(etat, p.id) // les litres vendus comptent en verres
     const reste = recu - vendu
     const seuilCasiers = p.seuil ?? etat.reglages.seuil
     const casiersEnCommande = (etat.commandesF || []).filter((c) => c.statut === 'attendue').reduce((t, c) => t + (c.lignes[p.id] || 0), 0)

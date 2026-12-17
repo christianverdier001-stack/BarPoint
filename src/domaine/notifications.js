@@ -85,7 +85,7 @@ export function detecter({ avant, apres, calcAvant, calcApres, seuilDepense = SE
   const niveauAvant = new Map((calcAvant?.stocks || []).map((s) => [s.id, s.niveau]))
   for (const s of calcApres?.stocks || []) {
     if (s.niveau === 'bas' && niveauAvant.has(s.id) && niveauAvant.get(s.id) !== 'bas' && !(s.enCommande > 0)) {
-      sorties.push(fait('stock_bas', `stock_bas:${s.id}`, s.nom, casiersEtBouteilles(Math.max(0, s.reste), s.taille)))
+      sorties.push(fait('stock_bas', `stock_bas:${s.id}`, s.nom, casiersEtBouteilles(Math.max(0, s.reste), s.taille, s.unite)))
     }
   }
 

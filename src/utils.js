@@ -4,24 +4,29 @@ export const fcfa = (n) => `${nombre(n)} FCFA`
 
 const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`
 
-// 78 bouteilles (casier de 12) -> "6 casiers + 6 bouteilles". taille = 1 : "78 unités"
-export function casiersEtBouteilles(n, taille = 12) {
+// Les mots d'un produit selon la façon dont il est reçu : casier de bouteilles, bidon de jus (litres et verres) ou unités.
+export const motsDe = (p) => (p?.unite === 'litre' ? { gros: 'litre', petit: 'verre' } : (p?.taille || 1) > 1 ? { gros: 'casier', petit: 'bouteille' } : { gros: 'unité', petit: 'unité' })
+
+// 78 bouteilles (casier de 12) -> "6 casiers + 6 bouteilles". taille = 1 : "78 unités". unite 'litre' : "3 litres + 2 verres"
+export function casiersEtBouteilles(n, taille = 12, unite) {
   if (taille <= 1) return pluriel(n, 'unité')
+  const [gros, petit] = unite === 'litre' ? ['litre', 'verre'] : ['casier', 'bouteille']
   const c = Math.floor(n / taille)
   const b = n % taille
-  if (c === 0) return pluriel(b, 'bouteille')
-  if (b === 0) return pluriel(c, 'casier')
-  return `${pluriel(c, 'casier')} + ${pluriel(b, 'bouteille')}`
+  if (c === 0) return pluriel(b, petit)
+  if (b === 0) return pluriel(c, gros)
+  return `${pluriel(c, gros)} + ${pluriel(b, petit)}`
 }
 
 // 42 -> "3 casiers + 6"
-export function casiersCourt(n, taille = 12) {
+export function casiersCourt(n, taille = 12, unite) {
   if (taille <= 1) return `${n}`
+  const gros = unite === 'litre' ? 'litre' : 'casier'
   const c = Math.floor(n / taille)
   const b = n % taille
   if (c === 0) return `${b}`
-  if (b === 0) return pluriel(c, 'casier')
-  return `${pluriel(c, 'casier')} + ${b}`
+  if (b === 0) return pluriel(c, gros)
+  return `${pluriel(c, gros)} + ${b}`
 }
 
 // Date du jour : "2026-12-03" et "Jeu 3 Déc"

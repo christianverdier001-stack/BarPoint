@@ -7,7 +7,7 @@ import { libelleAcces } from '../domaine/abonnement.js'
 import { Barres, Section, Bouton, Puce, Fleche, Courbe, IconeCaisse, IconePrises, IconeSoir } from '../components/ui.jsx'
 import { Art } from '../components/Art.jsx'
 import { useCompteur } from '../hooks.js'
-import { fcfa, nombre, casiersEtBouteilles, dateLongue } from '../utils'
+import { fcfa, nombre, casiersEtBouteilles, dateLongue, motsDe } from '../utils'
 
 // Une carte chiffrée qu'on peut toucher : pastille de couleur, chiffre, flèche
 function Tuile({ label, valeur, ton = '', sous, pastille = 'bg-braise', onClick, retard = 0 }) {
@@ -43,9 +43,9 @@ export default function Accueil({ allerA }) {
   // Ce qu'il y a à traiter, par ordre d'importance
   const alertes = []
   calc.stocks.filter((s) => s.alerte).forEach((s) => alertes.push(s.enCommande > 0
-    ? { ton: 'neutre', titre: `${s.nom} : commande en attente`, detail: `Il reste ${casiersEtBouteilles(Math.max(0, s.reste), s.taille)}. ${s.casiersEnCommande} ${s.taille > 1 ? 'casier' : 'unité'}${s.casiersEnCommande > 1 ? 's' : ''} attendu${s.casiersEnCommande > 1 ? 's' : ''}.`, vers: ['stock'] }
-    : { ton: 'alerte', titre: `${s.nom} bientôt épuisée`, detail: `Il reste ${casiersEtBouteilles(Math.max(0, s.reste), s.taille)}. Commande demain.`, vers: ['stock'] }))
-  calc.stocks.filter((s) => s.trop).forEach((s) => alertes.push({ ton: 'braise', titre: `${s.nom} : trop de stock`, detail: `Plus de ${s.maxCasiers} ${s.taille > 1 ? 'casier' : 'unité'}s. Évite de commander, ou lance une promo.`, vers: ['stock'] }))
+    ? { ton: 'neutre', titre: `${s.nom} : commande en attente`, detail: `Il reste ${casiersEtBouteilles(Math.max(0, s.reste), s.taille, s.unite)}. ${s.casiersEnCommande} ${motsDe(s).gros}${s.casiersEnCommande > 1 ? 's' : ''} attendu${s.casiersEnCommande > 1 ? 's' : ''}.`, vers: ['stock'] }
+    : { ton: 'alerte', titre: `${s.nom} bientôt épuisée`, detail: `Il reste ${casiersEtBouteilles(Math.max(0, s.reste), s.taille, s.unite)}. Commande demain.`, vers: ['stock'] }))
+  calc.stocks.filter((s) => s.trop).forEach((s) => alertes.push({ ton: 'braise', titre: `${s.nom} : trop de stock`, detail: `Plus de ${s.maxCasiers} ${motsDe(s).gros}s. Évite de commander, ou lance une promo.`, vers: ['stock'] }))
   // les charges du mois (loyer, électricité...) : à partir de 3 jours avant l'échéance, ou en retard
   const urgentes = chargesUrgentes(etat, Date.now())
   if (urgentes.length === 1) {
@@ -197,13 +197,13 @@ export default function Accueil({ allerA }) {
                   <span className="min-w-0 flex-1 truncate text-xl font-semibold">{s.nom}</span>
                   <Puce ton={ton[0]}>{ton[1]}</Puce>
                 </div>
-                <div className="relative mt-2 h-3 overflow-hidden rounded-full bg-white/10" role="img" aria-label={`${s.nom} : ${casiersEtBouteilles(Math.max(0, s.reste), s.taille)}, niveau ${ton[1].toLowerCase()}`}>
+                <div className="relative mt-2 h-3 overflow-hidden rounded-full bg-white/10" role="img" aria-label={`${s.nom} : ${casiersEtBouteilles(Math.max(0, s.reste), s.taille, s.unite)}, niveau ${ton[1].toLowerCase()}`}>
                   <div className={`h-full rounded-full ${ton[2]}`} style={{ width: pct(Math.max(0, s.reste)) }} />
                   <span className="absolute top-0 h-full w-0.5 bg-white/50" style={{ left: pct(s.seuilCasiers * s.taille) }} />
                   <span className="absolute top-0 h-full w-0.5 bg-white/50" style={{ left: pct(s.maxUnites) }} />
                 </div>
                 <div className="mt-1 flex items-baseline justify-between gap-2 text-base text-white/60">
-                  <span className="chiffres font-semibold text-white/85">{casiersEtBouteilles(Math.max(0, s.reste), s.taille)}</span>
+                  <span className="chiffres font-semibold text-white/85">{casiersEtBouteilles(Math.max(0, s.reste), s.taille, s.unite)}</span>
                   <span>{s.niveau === 'bas' ? (s.enCommande > 0 ? 'Commande en attente' : 'À commander') : s.niveau === 'trop' ? 'Évite de commander' : 'Rien à faire'}</span>
                 </div>
               </button>

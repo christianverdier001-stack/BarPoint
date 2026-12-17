@@ -22,13 +22,16 @@ export default function ProduitForm({ produit, onFermer }) {
   const edition = !!produit
   const categories = [...new Set([...CATEGORIES_DEPART, ...etat.produits.map((p) => p.categorie)])]
 
-  const [nom, setNom] = useState(produit?.nom ?? '')
+  const [nom, setNom] = useState(produit?.nomBase ?? produit?.nom ?? '')
   const [categorie, setCategorie] = useState(produit?.categorie ?? 'Bières')
   const [autreCat, setAutreCat] = useState('')
   const [prix, setPrix] = useState(produit ? String(produit.prix) : '')
   const [couleur, setCouleur] = useState(produit?.etiquette ?? COULEURS_ETIQUETTE[0])
   const [suivi, setSuivi] = useState(produit ? !!produit.stockId : true)
+  const [litre, setLitre] = useState(produit?.unite === 'litre') // jus en bidon : vendu au verre et (si le prix est écrit) au litre
   const [taille, setTaille] = useState(produit?.taille ?? 12)
+  const enfantLitre = produit ? etat.produits.find((x) => x.lieA === produit.id && !x.sansLitre) : null
+  const [prixLitreTxt, setPrixLitreTxt] = useState(enfantLitre ? String(enfantLitre.prix) : '')
   const [recuTxt, setRecuTxt] = useState(produit?.stockId ? String(Math.round((etat.stock[produit.id]?.recu ?? 0) / (produit.taille || 1))) : '')
   const [seuil, setSeuil] = useState(produit?.seuil ?? etat.reglages.seuil)
   const [fournisseurId, setFournisseurId] = useState(produit?.fournisseurId ?? '')
@@ -37,15 +40,16 @@ export default function ProduitForm({ produit, onFermer }) {
   const [maxC, setMaxC] = useState(produit?.max ?? (produit?.seuil ?? etat.reglages.seuil) * 4)
 
   const catFinale = categorie === '__autre' ? autreCat.trim() : categorie
-  const art = categorie === 'Bières' ? 'bouteille' : produit?.art && produit.categorie === catFinale ? produit.art : catFinale === 'Cuisine' ? 'plat' : 'jus'
+  const art = litre ? 'jus' : (categorie === 'Bières' || categorie === 'Eau') ? 'bouteille' : produit?.art && produit.categorie === catFinale ? produit.art : catFinale === 'Cuisine' ? 'plat' : 'jus'
   const apercu = { nom, categorie: catFinale, art, etiquette: couleur }
-  const unite = taille > 1 ? 'casier' : 'unité'
+  const unite = litre ? 'litre' : taille > 1 ? 'casier' : 'unité'
+  const petit = litre ? 'verre' : taille > 1 ? 'bouteille' : 'unité'
   const recuUnites = num(recuTxt) * (taille || 1)
   const ok = nom.trim() && num(prix) > 0 && catFinale
 
   const enregistrer = () => {
     if (!ok) return dispatch({ type: 'TOAST', texte: !nom.trim() ? 'Écris le nom du produit.' : !catFinale ? 'Choisis une catégorie.' : 'Écris le prix.', ton: 'erreur' })
-    dispatch({ type: 'PRODUIT_SAUVER', heure: heureMaintenant(), produit: { id: produit?.id, nom, categorie: catFinale, prix: num(prix), art, etiquette: art === 'bouteille' ? couleur : undefined, suivi, taille, recu: recuUnites, seuil, max: Math.max(maxC, seuil + 1), achat: num(achatTxt), fournisseurId, fournisseurNom: fournisseurNom.trim() } })
+    dispatch({ type: 'PRODUIT_SAUVER', heure: heureMaintenant(), produit: { id: produit?.id, nom, categorie: catFinale, prix: num(prix), art, etiquette: art === 'bouteille' ? couleur : undefined, suivi: litre ? true : suivi, taille, unite: litre ? 'litre' : undefined, prixLitre: litre ? num(prixLitreTxt) : undefined, recu: recuUnites, seuil, max: Math.max(maxC, seuil + 1), achat: num(achatTxt), fournisseurId, fournisseurNom: fournisseurNom.trim() } })
     onFermer()
   }
 
@@ -60,23 +64,34 @@ export default function ProduitForm({ produit, onFermer }) {
       </div>
 
       <label htmlFor="p-nom" className="mb-1 mt-3 block text-lg font-semibold text-white/70">Nom</label>
-      <input id="p-nom" value={nom} onChange={(e) => setNom(e.target.value)} placeholder="Ex : Flag, Sodabi, Riz au poulet" autoComplete="off" className="h-12 w-full rounded-xl border-2 border-white/15 bg-white/5 px-3 text-xl font-bold text-white placeholder:text-white/30" />
+      <input id="p-nom" value={nom} onChange={(e) => setNom(e.target.value)} placeholder="Ex : Flag, Sodabi, Eau Possotomé 1,5 L" autoComplete="off" className="h-12 w-full rounded-xl border-2 border-white/15 bg-white/5 px-3 text-xl font-bold text-white placeholder:text-white/30" />
 
       <div className="mb-1 mt-3 text-lg font-semibold text-white/70">Catégorie</div>
       <div className="flex flex-wrap gap-2">
         {[...categories, '__autre'].map((c) => (
-          <button key={c} type="button" onClick={() => setCategorie(c)} aria-pressed={categorie === c} className={`min-h-10 rounded-full border px-4 text-lg font-semibold ${categorie === c ? 'border-braise bg-braise/15 text-braise' : 'border-white/10 bg-white/5 text-white/70'}`}>
+          <button key={c} type="button" onClick={() => { setCategorie(c); if (c === 'Eau' && !produit && couleur === COULEURS_ETIQUETTE[0]) setCouleur('#2a68c9') }} aria-pressed={categorie === c} className={`min-h-10 rounded-full border px-4 text-lg font-semibold ${categorie === c ? 'border-braise bg-braise/15 text-braise' : 'border-white/10 bg-white/5 text-white/70'}`}>
             {c === '__autre' ? '+ Autre' : c}
           </button>
         ))}
       </div>
       {categorie === '__autre' && <input id="p-cat" aria-label="Nom de la nouvelle catégorie" value={autreCat} onChange={(e) => setAutreCat(e.target.value)} placeholder="Ex : Alcools forts, Desserts" autoComplete="off" className="mt-2 h-12 w-full rounded-xl border-2 border-white/15 bg-white/5 px-3 text-xl font-bold text-white placeholder:text-white/30" />}
 
-      <label htmlFor="p-prix" className="mb-1 mt-3 block text-lg font-semibold text-white/70">Prix</label>
+      <label htmlFor="p-prix" className="mb-1 mt-3 block text-lg font-semibold text-white/70">{litre ? 'Prix du verre' : 'Prix'}</label>
       <div className="flex items-center gap-2 rounded-xl border-2 border-white/15 bg-white/5 pr-4 champ-cadre">
         <input id="p-prix" inputMode="numeric" value={num(prix) ? nombre(num(prix)) : ''} onChange={(e) => setPrix(e.target.value)} placeholder="0" className="h-12 min-w-0 flex-1 bg-transparent px-3 text-[22px] font-bold text-white placeholder:text-white/30 focus:outline-none" />
         <span className="text-lg font-bold text-white/60">FCFA</span>
       </div>
+
+      {litre && (
+        <>
+          <label htmlFor="p-prix-litre" className="mb-1 mt-3 block text-lg font-semibold text-white/70">Prix du litre <span className="font-normal text-white/50">(facultatif)</span></label>
+          <div className="flex items-center gap-2 rounded-xl border-2 border-white/15 bg-white/5 pr-4 champ-cadre">
+            <input id="p-prix-litre" inputMode="numeric" value={num(prixLitreTxt) ? nombre(num(prixLitreTxt)) : ''} onChange={(e) => setPrixLitreTxt(e.target.value)} placeholder="0" className="h-12 min-w-0 flex-1 bg-transparent px-3 text-[22px] font-bold text-white placeholder:text-white/30 focus:outline-none" />
+            <span className="text-lg font-bold text-white/60">FCFA</span>
+          </div>
+          <p className="mt-1 text-base text-white/55">Si tu écris un prix, le jus apparaît à la caisse deux fois : au verre et au litre. Les deux puisent dans le même stock. Laisse vide pour ne le vendre qu'au verre.</p>
+        </>
+      )}
 
       {art === 'bouteille' && (
         <>
@@ -113,7 +128,7 @@ export default function ProduitForm({ produit, onFermer }) {
       {fournisseurNom.trim() && <p className="mt-1 text-base text-white/55">Il sera ajouté à ta liste de fournisseurs (Menu, Fournisseurs).</p>}
       <div className="mt-4 rounded-2xl border border-white/10 bg-white/[0.03] p-3">
         <label htmlFor="p-achat" className="block text-xl font-bold">
-          {suivi && taille > 1 ? 'Prix d\u2019un casier chez ton fournisseur' : suivi ? 'Prix d\u2019achat d\u2019une unité' : 'Ce que te coûte une portion (facultatif)'}
+          {litre ? 'Prix d\u2019un litre chez ton fournisseur' : suivi && taille > 1 ? 'Prix d\u2019un casier chez ton fournisseur' : suivi ? 'Prix d\u2019achat d\u2019une unité' : 'Ce que te coûte une portion (facultatif)'}
         </label>
         <div className="mt-2 flex items-center gap-2 rounded-xl border-2 border-white/15 bg-white/5 pr-4 champ-cadre">
           <input id="p-achat" inputMode="numeric" value={num(achatTxt) ? nombre(num(achatTxt)) : ''} onChange={(e) => setAchatTxt(e.target.value)} placeholder="0" className="h-12 min-w-0 flex-1 bg-transparent px-3 text-[22px] font-bold text-white placeholder:text-white/30 focus:outline-none" />
@@ -127,7 +142,8 @@ export default function ProduitForm({ produit, onFermer }) {
           const marge = vente - unitaire
           return (
             <div className={`mt-2 rounded-xl p-3 text-lg font-semibold ${marge <= 0 ? 'bg-alerte/15 text-[#ff7b7b]' : 'bg-argent/12 text-argent'}`}>
-              {suivi && taille > 1 && <div className="text-white/70">Une bouteille te coûte {nombre(Math.round(unitaire))} FCFA</div>}
+              {suivi && taille > 1 && <div className="text-white/70">Un{litre ? ' verre' : 'e bouteille'} te coûte {nombre(Math.round(unitaire))} FCFA</div>}
+              {litre && num(prixLitreTxt) > 0 && <div className="text-white/70">Un litre vendu {nombre(num(prixLitreTxt))} FCFA te rapporte {nombre(num(prixLitreTxt) - achat)} FCFA</div>}
               {vente > 0 ? (marge <= 0 ? '⚠ Tu vends à perte' : `Tu gagnes ${nombre(Math.round(marge))} FCFA par vente (${Math.round((marge / vente) * 100)} %)`) : 'Écris le prix de vente pour voir ce que tu gagnes'}
             </div>
           )
@@ -135,7 +151,7 @@ export default function ProduitForm({ produit, onFermer }) {
       </div>
 
       <div className="mt-4 rounded-2xl border border-white/10 bg-white/[0.03] p-3">
-        <div className="flex items-center justify-between gap-3">
+        <div className={`flex items-center justify-between gap-3 ${litre ? 'hidden' : ''}`}>
           <div>
             <div className="text-xl font-bold">Suivre le stock</div>
             <div className="text-base text-white/55">Le stock baisse à chaque prise et l'app alerte quand il est bas.</div>
@@ -146,15 +162,36 @@ export default function ProduitForm({ produit, onFermer }) {
         {suivi && (
           <div className="mt-3">
             <div className="mb-1 text-lg font-semibold text-white/70">Comment tu le reçois ?</div>
-            <div className="grid grid-cols-3 gap-2">
-              {[[12, 'Casier de 12'], [24, 'Casier de 24'], [1, "À l'unité"]].map(([t, l]) => (
-                <button key={t} type="button" onClick={() => { const unites = num(recuTxt) * (taille || 1); setTaille(t); setRecuTxt(String(Math.round(unites / t))) }} aria-pressed={taille === t} className={`min-h-11 rounded-xl border-2 px-1 text-lg font-semibold ${taille === t ? 'border-braise bg-braise/15' : 'border-white/10 bg-white/5'}`}>{l}</button>
-              ))}
-            </div>
+            {litre ? (
+              <>
+                <div className="flex items-center justify-between gap-2 rounded-xl bg-braise/10 px-3 py-2 text-lg font-semibold text-braise">
+                  <span>Au litre (bidon de jus)</span>
+                  {!edition && <button type="button" onClick={() => { setLitre(false); setTaille(12); setRecuTxt(''); setPrixLitreTxt('') }} className="min-h-9 text-base font-semibold text-white/70 underline">Changer</button>}
+                </div>
+                <div className="mt-2 flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="text-lg font-semibold">Verres dans 1 litre</div>
+                    <div className="text-base text-white/55">{edition ? 'Ce nombre ne change plus une fois le jus créé.' : 'Compte selon la taille de ton verre.'}</div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button type="button" aria-label="Moins de verres" disabled={edition} onClick={() => { setTaille((t) => Math.max(2, t - 1)); setRecuTxt('') }} className="btn-verre h-10 w-10 rounded-xl text-2xl font-bold active:scale-90 disabled:opacity-30">−</button>
+                    <span className="chiffres w-8 text-center text-xl font-bold" data-testid="verres-par-litre">{taille}</span>
+                    <button type="button" aria-label="Plus de verres" disabled={edition} onClick={() => { setTaille((t) => Math.min(12, t + 1)); setRecuTxt('') }} className="btn-braise h-10 w-10 rounded-xl text-2xl font-bold active:scale-90 disabled:opacity-30">+</button>
+                  </div>
+                </div>
+              </>
+            ) : (
+              <div className="grid grid-cols-2 gap-2">
+                {[[12, 'Casier de 12'], [24, 'Casier de 24'], [6, 'Pack de 6'], [1, "À l'unité"]].map(([t, l]) => (
+                  <button key={t} type="button" onClick={() => { const unites = num(recuTxt) * (taille || 1); setTaille(t); setRecuTxt(String(Math.round(unites / t))) }} aria-pressed={taille === t} className={`min-h-11 rounded-xl border-2 px-1 text-lg font-semibold ${taille === t ? 'border-braise bg-braise/15' : 'border-white/10 bg-white/5'}`}>{l}</button>
+                ))}
+                {!edition && <button type="button" onClick={() => { setLitre(true); setSuivi(true); setTaille(4); setRecuTxt('') }} aria-pressed={false} className="min-h-11 rounded-xl border-2 border-white/10 bg-white/5 px-1 text-lg font-semibold">Bidon / litre (jus)</button>}
+              </div>
+            )}
 
             <label htmlFor="p-recu" className="mb-1 mt-3 block text-lg font-semibold text-white/70">{edition ? `Stock actuel reçu (en ${unite}s)` : `Stock de départ (en ${unite}s)`}</label>
             <input id="p-recu" inputMode="numeric" value={recuTxt} onChange={(e) => setRecuTxt(e.target.value.replace(/\D/g, '').slice(0, 4))} placeholder="0" className="h-12 w-full rounded-xl border-2 border-white/15 bg-white/5 px-3 text-xl font-bold text-white placeholder:text-white/30" />
-            {taille > 1 && num(recuTxt) > 0 && <div className="mt-1 text-base text-white/55">= {nombre(recuUnites)} bouteilles</div>}
+            {taille > 1 && num(recuTxt) > 0 && <div className="mt-1 text-base text-white/55">= {nombre(recuUnites)} {petit}s</div>}
 
             <div className="mt-3 flex items-center justify-between gap-3">
               <div className="min-w-0">

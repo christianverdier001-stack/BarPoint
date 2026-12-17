@@ -115,7 +115,7 @@ export default function Caisse({ initial, allerA }) {
           {calc.produits.filter((p) => cat === 'Tout' || p.categorie === cat).map((p) => {
             const q = etat.panier[p.id] || 0
             const st = p.stockId ? calc.stocks.find((x) => x.id === p.id) : null
-            const reste = vendable(etat, p)
+            const reste = vendable(etat, p, etat.panier)
             const epuise = reste === 0
             return (
               <div key={p.id} className={`carte flex items-center gap-3 !rounded-2xl !p-3 transition ${epuise ? 'opacity-60' : ''} ${q ? '!border-braise shadow-[0_0_28px_-10px_rgba(255,122,0,0.7)]' : ''} `}>

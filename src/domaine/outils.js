@@ -120,14 +120,32 @@ export const totalPanier = (etat, now = maintenant()) => {
 // ---- Outils de calcul ----
 export const qteVendue = (etat, sid, pid) => etat.ventes[sid]?.qte?.[pid] || 0
 export const vendusTotal = (etat, pid) => Object.keys(etat.ventes).reduce((s, sid) => s + qteVendue(etat, sid, pid), 0)
+// Jus au verre ET au litre : le produit « verre » porte le stock (compté en verres, `taille` verres par litre).
+// Le produit « litre » lui est rattaché (lieA) : il n'a pas de stock à lui, un litre vendu consomme `taille` verres.
+export const partsDe = (etat, p) => (p?.lieA ? (produit(etat, p.lieA)?.taille || 1) : 1)
+export const racineId = (p) => p?.lieA || p?.id
+// Tout ce qui est sorti du stock de ce produit : ses propres ventes + les litres vendus (en verres)
+export const consomme = (etat, rid) => vendusTotal(etat, rid) + etat.produits.filter((x) => x.lieA === rid).reduce((s, x) => s + vendusTotal(etat, x.id) * partsDe(etat, x), 0)
 // stock restant au comptoir = reçu - sorti (les boissons ne quittent jamais le comptoir sans être notées)
-export const resteDe = (etat, pid) => (etat.stock[pid]?.recu ?? 0) - vendusTotal(etat, pid)
+export const resteDe = (etat, pid) => (etat.stock[pid]?.recu ?? 0) - consomme(etat, pid)
 // Combien on peut encore vendre de ce produit. Sans stock suivi (un plat, par exemple) : pas de limite.
 // Un stock négatif (ancien enregistrement) compte comme zéro : on ne vend pas ce qu'on n'a pas.
 // Tant qu'un comptage a trouvé MOINS que ce que l'app note (écart ouvert), on ne vend que ce que le comptage a réellement trouvé :
 // sinon, au moment de corriger, le stock passerait sous zéro.
+// `panier` : ce qui est déjà dans la commande en cours. Un verre et un litre du même jus puisent dans le même stock.
 export const ecartOuvert = (etat, id) => { const l = etat.inventaire?.lignes?.[id]; return l && l.statut === 'ouvert' ? l.ecart : 0 }
-export const vendable = (etat, p) => (p && p.stockId ? Math.max(0, (etat.stock[p.stockId]?.recu ?? 0) - vendusTotal(etat, p.id) + Math.min(0, ecartOuvert(etat, p.id))) : Infinity)
+export const vendable = (etat, p, panier = {}) => {
+  if (!p) return Infinity
+  const rid = racineId(p)
+  const r = p.lieA ? produit(etat, rid) : p
+  if (!r || !r.stockId) return Infinity
+  const autres = Object.entries(panier).reduce((t, [pid, q]) => {
+    const x = pid === p.id ? null : produit(etat, pid)
+    return x && racineId(x) === rid ? t + q * partsDe(etat, x) : t
+  }, 0)
+  const verres = Math.max(0, (etat.stock[r.stockId]?.recu ?? 0) - consomme(etat, rid) + Math.min(0, ecartOuvert(etat, rid)) - autres)
+  return Math.floor(verres / partsDe(etat, p))
+}
 
 // Retire de la commande ce que le client n'a pas bu : les boissons reviennent dans le stock
 export function appliquerRetours(etat, c, retours) {
