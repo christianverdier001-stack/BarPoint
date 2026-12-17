@@ -28,6 +28,7 @@ export default function ProduitForm({ produit, onFermer }) {
   const [prix, setPrix] = useState(produit ? String(produit.prix) : '')
   const [couleur, setCouleur] = useState(produit?.etiquette ?? COULEURS_ETIQUETTE[0])
   const [suivi, setSuivi] = useState(produit ? !!produit.stockId : true)
+  const [suiviChoisi, setSuiviChoisi] = useState(false) // dès que le promoteur touche lui-même l'interrupteur, on ne décide plus à sa place
   // Deux formats, un seul stock : jus en bidon (verre + litre) ou alcool (dose + bouteille entière). null = produit ordinaire.
   const [mode, setMode] = useState(MODES_LIES[produit?.unite] ? produit.unite : null)
   const litre = !!mode
@@ -72,7 +73,7 @@ export default function ProduitForm({ produit, onFermer }) {
       <div className="mb-1 mt-3 text-lg font-semibold text-white/70">Catégorie</div>
       <div className="flex flex-wrap gap-2">
         {[...categories, '__autre'].map((c) => (
-          <button key={c} type="button" onClick={() => { setCategorie(c); if (!produit && COULEUR_CATEGORIE[c]) setCouleur(COULEUR_CATEGORIE[c]) }} aria-pressed={categorie === c} className={`min-h-10 rounded-full border px-4 text-lg font-semibold ${categorie === c ? 'border-braise bg-braise/15 text-braise' : 'border-white/10 bg-white/5 text-white/70'}`}>
+          <button key={c} type="button" onClick={() => { setCategorie(c); if (!produit && COULEUR_CATEGORIE[c]) setCouleur(COULEUR_CATEGORIE[c]); if (!produit && !mode && !suiviChoisi) setSuivi(c !== 'Cuisine') /* un plat ne se compte pas en casiers : stock non suivi d'office */ }} aria-pressed={categorie === c} className={`min-h-10 rounded-full border px-4 text-lg font-semibold ${categorie === c ? 'border-braise bg-braise/15 text-braise' : 'border-white/10 bg-white/5 text-white/70'}`}>
             {c === '__autre' ? '+ Autre' : c}
           </button>
         ))}
@@ -163,7 +164,7 @@ export default function ProduitForm({ produit, onFermer }) {
             <div className="text-xl font-bold">Suivre le stock</div>
             <div className="text-base text-white/55">Le stock baisse à chaque prise et l'app alerte quand il est bas.</div>
           </div>
-          <Interrupteur actif={suivi} onChange={setSuivi} label="Suivre le stock de ce produit" />
+          <Interrupteur actif={suivi} onChange={(v) => { setSuiviChoisi(true); setSuivi(v) }} label="Suivre le stock de ce produit" />
         </div>
 
         {suivi && (
