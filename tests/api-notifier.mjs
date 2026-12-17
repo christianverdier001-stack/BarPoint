@@ -54,6 +54,8 @@ const faux = (reponses) => { const appels = []; const f = async (url, init) => {
   T('A4e', 'Approvisionnement : accepté, et le message dit « Stock reçu : Béninoise, 2 casiers + 8 bouteilles » (texte fabriqué par le serveur)', '200 et texte exact', `${r.statut} ${vus[0]?.titre}`, r.statut === 200 && vus[0]?.titre === 'Stock reçu : Béninoise, 2 casiers + 8 bouteilles')
   const multi = await traiter({ corps: { ...corps, cle: 'approvisionnement:op2.m0', objet: '3 produits', montant: '' }, jeton: 'j', env: ENV, fetchFn: faux({ destinataires_push: ok(SUBS) }), envoyer: async (ab, ch) => { vus.push(ch) } })
   T('A4f', 'Livraison de plusieurs produits : « Stock reçu : 3 produits »', '200 et texte', `${multi.statut} ${vus.at(-1)?.titre}`, multi.statut === 200 && vus.at(-1)?.titre === 'Stock reçu : 3 produits')
+  const cmd = await traiter({ corps: { etablissement: BAR, type: 'commande_passee', cle: 'commande_passee:c1', objet: 'Béninoise', montant: '5 casiers' }, jeton: 'j', env: ENV, fetchFn: faux({ destinataires_push: ok(SUBS) }), envoyer: async (ab, ch) => { vus.push(ch) } })
+  T('A4h', 'Commande passée : « Commande : Béninoise, 5 casiers »', '200 et texte exact', `${cmd.statut} ${vus.at(-1)?.titre}`, cmd.statut === 200 && vus.at(-1)?.titre === 'Commande : Béninoise, 5 casiers')
   const trop = await traiter({ corps: { ...corps, montant: 'x'.repeat(41) }, jeton: 'j', env: ENV, fetchFn: faux({}), envoyer: async () => {} })
   T('A4g', 'Une quantité de plus de 40 caractères est refusée (400)', '400', `${trop.statut}`, trop.statut === 400)
 }
@@ -106,7 +108,7 @@ const faux = (reponses) => { const appels = []; const f = async (url, init) => {
 }
 {
   // la définition en vigueur de destinataires_push : celle de la DERNIÈRE migration qui la redéfinit
-  const sql = readFileSync(new URL('../supabase/migrations/20261231000400_notifications_push_approvisionnement.sql', import.meta.url), 'utf8')
+  const sql = readFileSync(new URL('../supabase/migrations/20261231000500_notifications_push_commande.sql', import.meta.url), 'utf8')
   const types = Object.keys(TYPES_NOTIF)
   const liste = (sql.match(/p_type not in \(([^)]*)\)/) || [, ''])[1]
   const manque = types.filter((t) => !liste.includes(`'${t}'`))

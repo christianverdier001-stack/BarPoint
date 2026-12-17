@@ -13,6 +13,7 @@ import { fcfa, casiersEtBouteilles } from '../utils.js'
 export const TYPES_NOTIF = {
   stock_bas: { droit: 'stock', sensible: false },
   approvisionnement: { droit: 'stock', sensible: false },
+  commande_passee: { droit: 'stock', sensible: false },
   ecart_stock: { droit: 'stock', sensible: true },
   depense_elevee: { droit: 'benefice', sensible: true },
   ecart_caisse: { droit: 'tiroir', sensible: true },
@@ -39,6 +40,8 @@ export function texteNotif(type, objet = '', montant = 0) {
     case 'stock_bas': return une(`${o || 'Une boisson'} : stock critique`, ['stock'])
     // objet : le produit (ou « 3 produits » pour une livraison de plusieurs) ; montant (texte) : ce qui est arrivé, ex. « 2 casiers + 8 bouteilles »
     case 'approvisionnement': return une(`Stock reçu : ${o || 'un produit'}${montant ? `, ${montant}` : ''}`, ['stock'])
+    // objet : le produit commandé (ou « 3 produits ») ; montant (texte) : la quantité commandée, ex. « 5 casiers »
+    case 'commande_passee': return une(`Commande : ${o || 'un produit'}${montant ? `, ${montant}` : ''}`, ['stock'])
     case 'ecart_stock': return une(montant ? `Stock ${o || 'd’une boisson'} : il en manque ${montant}` : `Écart de stock : ${o || 'une boisson'}`, ['stock'])
     case 'depense_elevee': return une(`Dépense élevée : ${fcfa(montant)}`, ['depenses'])
     case 'ecart_caisse': {
@@ -110,6 +113,21 @@ export function detecter({ avant, apres, calcAvant, calcApres, seuilDepense = SE
       sorties.push(fait('approvisionnement', `approvisionnement:${cle}`, String(p?.nomBase || p?.nom || '').slice(0, 40), casiersEtBouteilles(liste[0].n, p?.taille || 1, p?.unite).slice(0, 40)))
     } else {
       sorties.push(fait('approvisionnement', `approvisionnement:${cle}`, `${liste.length} produits`, ''))
+    }
+  }
+
+  // 1c) une commande vient d'être passée au fournisseur (une notification par commande ; la livraison, elle, est dite par « approvisionnement »)
+  const commandesVues = new Set((avant.commandesF || []).map((c) => c.id))
+  for (const c of apres.commandesF || []) {
+    if (commandesVues.has(c.id) || c.statut !== 'attendue') continue
+    const lignes = Object.entries(c.lignes || {}).filter(([, q]) => q > 0)
+    if (lignes.length === 0) continue
+    if (lignes.length === 1) {
+      const p = produitDe.get(lignes[0][0])
+      const q = lignes[0][1]
+      sorties.push(fait('commande_passee', `commande_passee:${c.id}`, String(p?.nomBase || p?.nom || '').slice(0, 40), casiersEtBouteilles(q * (p?.taille || 1), p?.taille || 1, p?.unite).slice(0, 40)))
+    } else {
+      sorties.push(fait('commande_passee', `commande_passee:${c.id}`, `${lignes.length} produits`, ''))
     }
   }
 

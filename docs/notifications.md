@@ -7,6 +7,7 @@ L'alerte arrive par la notification du téléphone (push), jamais par un bandeau
 | Événement | Quand | Droit nécessaire pour le recevoir |
 |---|---|---|
 | Stock critique | une boisson passe sous son seuil, et aucune commande n'est déjà en route | Stock |
+| Commande passée | une commande est enregistrée chez le fournisseur. Message : « Commande : Béninoise, 5 casiers » ; plusieurs produits = « Commande : 2 produits ». Une commande annulée ne prévient pas ; sa livraison est dite ensuite par « Stock reçu » | Stock |
 | Stock reçu | du stock arrive : « Ajouter du stock » (2 casiers + 8 bouteilles), « J'ai reçu des casiers » dans Stock, ou une commande fournisseur reçue. Message : « Stock reçu : Béninoise, 2 casiers + 8 bouteilles » ; une commande de plusieurs produits = une seule notification (« Stock reçu : 3 produits »). Ni la mise en place du stock d'un produit qui vient d'être créé, ni une correction ou un comptage ne préviennent | Stock |
 | Écart de stock | un comptage trouve moins de bouteilles que prévu | Stock |
 | Dépense élevée | une dépense non annulée atteint le seuil (20 000 FCFA au départ, réglable dans Menu > Notifications, « Jamais » possible) | Bénéfice, rapports et dépenses |

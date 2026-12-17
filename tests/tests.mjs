@@ -1451,6 +1451,17 @@ const payer = (e, who, lignes, pay = 'especes', extra = {}) => { e = prise(e, wh
   T('NA8', 'Jus en bidon : 3 litres et 2 verres arrivent : « Stock reçu : Jus de gingembre, 3 litres + 2 verres »', 'texte en litres', JSON.stringify(nj.map((n) => n.titre)), nj.length === 1 && nj[0].titre === 'Stock reçu : Jus de gingembre, 3 litres + 2 verres')
   T('NA9', 'Qui reçoit : le promoteur seulement, comme toutes les notifications', 'promoteur oui, invité non', `${M.peutRecevoir('approvisionnement', () => true, true)} / ${M.peutRecevoir('approvisionnement', () => true, false)}`, M.peutRecevoir('approvisionnement', () => true, true) === true && M.peutRecevoir('approvisionnement', () => true, false) === false)
   T('NA10', 'Ajouter 2 casiers et 8 bouteilles au stock : message « 2 casiers et 8 bouteilles ajoutés. »', 'message exact', e2.toast?.texte, e2.toast?.texte === '2 casiers et 8 bouteilles ajoutés.')
+  // une commande passée au fournisseur : le promoteur est prévenu tout de suite (la livraison est dite plus tard par « Stock reçu »)
+  const cmdN = (l) => l.filter((n) => n.type === 'commande_passee')
+  const c1 = run(e, { type: 'COMMANDE_ENREGISTRER', lignes: { [id]: 5 } })
+  const n1 = cmdN(dn(e, c1))
+  T('NCM1', 'Commander 5 casiers de Béninoise : « Commande : Béninoise, 5 casiers »', 'texte exact', JSON.stringify(n1.map((n) => n.titre)), n1.length === 1 && n1[0].titre === 'Commande : Béninoise, 5 casiers')
+  const ca = run(e, { type: 'PRODUIT_SAUVER', produit: { nom: 'Castel', prix: 700, categorie: 'Bières', suivi: true, taille: 12, recu: 12, seuil: 2, max: 6, achat: 6600 } })
+  const nc2 = cmdN(dn(ca, run(ca, { type: 'COMMANDE_ENREGISTRER', lignes: { [id]: 2, [ca.produits.find((p) => p.nom === 'Castel').id]: 1 } })))
+  T('NCM2', 'Une commande de 2 produits chez le même fournisseur : « Commande : 2 produits »', '1 notif', JSON.stringify(nc2.map((n) => n.titre)), nc2.length === 1 && nc2[0].titre === 'Commande : 2 produits')
+  T('NCM3', 'Commander n\u2019apporte pas de stock : aucune notification « Stock reçu » à ce moment', '0', `${appro(dn(e, c1)).length}`, appro(dn(e, c1)).length === 0)
+  T('NCM4', 'Annuler la commande ne prévient pas, et recevoir ensuite prévient (« Stock reçu »)', '0 commande, 1 stock reçu', `${cmdN(dn(c1, run(c1, { type: 'COMMANDE_ANNULER', id: c1.commandesF[0].id }))).length}, ${appro(dn(c1, run(c1, { type: 'COMMANDE_RECUE', id: c1.commandesF[0].id }))).length}`, cmdN(dn(c1, run(c1, { type: 'COMMANDE_ANNULER', id: c1.commandesF[0].id }))).length === 0 && appro(dn(c1, run(c1, { type: 'COMMANDE_RECUE', id: c1.commandesF[0].id }))).length === 1)
+  T('NCM5', 'Même commande = même clé ; promoteur seulement', 'clé stable, promoteur oui, invité non', `${n1[0]?.cle} ${M.peutRecevoir('commande_passee', () => true, true)} ${M.peutRecevoir('commande_passee', () => true, false)}`, n1[0]?.cle === `commande_passee:${c1.commandesF[0].id}` && M.peutRecevoir('commande_passee', () => true, true) === true && M.peutRecevoir('commande_passee', () => true, false) === false)
 }
 
 console.log('\nRÉSUMÉ', res.filter((r) => r.ok).length, 'conformes /', res.length)
