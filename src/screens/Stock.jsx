@@ -108,8 +108,8 @@ function GererProduit({ stockId, onFermer, onFiche }) {
                 <p className="mb-2 text-lg text-white/65">Compte ce qu'il y a vraiment au comptoir, puis écris-le.</p>
                 {casier ? (
                   <div className="grid grid-cols-2 gap-2">
-                    <Champ id="gs-cc" label={s.unite === 'litre' ? 'Litres pleins' : 'Casiers pleins'} valeur={cc} set={setCc} max={3} />
-                    <Champ id="gs-cb" label={s.unite === 'litre' ? 'Verres en plus' : 'Bouteilles en plus'} valeur={cb} set={setCb} max={3} />
+                    <Champ id="gs-cc" label={s.unite === 'litre' ? 'Litres pleins' : s.unite === 'bouteille' ? 'Bouteilles pleines' : 'Casiers pleins'} valeur={cc} set={setCc} max={3} />
+                    <Champ id="gs-cb" label={s.unite === 'litre' ? 'Verres en plus' : s.unite === 'bouteille' ? 'Doses en plus' : 'Bouteilles en plus'} valeur={cb} set={setCb} max={3} />
                   </div>
                 ) : (
                   <Champ id="gs-cc" label="Combien il y en a ?" valeur={cc} set={setCc} suffixe="unités" />
@@ -130,8 +130,8 @@ function GererProduit({ stockId, onFermer, onFiche }) {
 
             {ouvert === 'alertes' && id === 'alertes' && (
               <div className="px-3 pb-3">
-                {s.unite === 'litre' ? <p className="mb-2 text-lg text-white/70">Tu le reçois au litre : 1 litre = {s.taille} verres.</p> : <div className="mb-2 text-lg font-semibold text-white/75">Comment tu le reçois ?</div>}
-                <div className={s.unite === 'litre' ? 'hidden' : 'grid grid-cols-2 gap-2'}>
+                {s.unite ? <p className="mb-2 text-lg text-white/70">{s.unite === 'litre' ? `Tu le reçois au litre : 1 litre = ${s.taille} verres.` : `Tu le reçois à la bouteille : 1 bouteille = ${s.taille} doses.`}</p> : <div className="mb-2 text-lg font-semibold text-white/75">Comment tu le reçois ?</div>}
+                <div className={s.unite ? 'hidden' : 'grid grid-cols-2 gap-2'}>
                   {[[12, 'Casier de 12'], [24, 'Casier de 24'], [6, 'Pack de 6'], [1, "À l'unité"]].map(([n, l]) => (
                     <button key={n} type="button" onClick={() => setTaille(n)} aria-pressed={taille === n} className={`min-h-11 rounded-xl border-2 px-1 text-lg font-semibold ${taille === n ? 'border-braise bg-braise/15' : 'border-white/10 bg-white/5'}`}>{l}</button>
                   ))}
@@ -220,7 +220,7 @@ function Commander() {
 
   return (
     <div>
-      <p className="mb-3 text-lg text-white/70">Écris combien de {calc.stocks.some((s) => s.unite === 'litre') && calc.stocks.some((s) => s.taille > 1 && s.unite !== 'litre') ? 'casiers ou litres' : calc.stocks.some((s) => s.unite === 'litre') ? 'litres' : calc.stocks.some((s) => s.taille > 1) ? 'casiers' : 'unités'} tu veux commander. Laisse vide pour ne rien commander.</p>
+      <p className="mb-3 text-lg text-white/70">Écris combien de {[...new Set(calc.stocks.filter((s) => s.taille > 1).map((s) => `${motsDe(s).gros}s`))].join(' ou ') || 'unités'} tu veux commander. Laisse vide pour ne rien commander.</p>
       <div className="flex flex-col gap-2 grille-pc">
         {calc.stocks.map((s) => (
           <Carte key={s.id} className={`!rounded-2xl !p-3 ${s.alerte ? '!border-alerte/60' : ''}`}>
@@ -449,7 +449,7 @@ export default function Stock({ allerA }) {
                       Commandé : +{casiersEtBouteilles(s.enCommande, s.taille, s.unite)} <span className="text-white/35">(pas encore arrivé, pas dans le stock)</span>
                     </div>
                   )}
-                  {s.taille > 1 && s.unite !== 'litre' && <Ligne label="Vides à retourner :" valeur={`${s.vendu} bouteilles`} />}
+                  {s.taille > 1 && !s.unite && <Ligne label="Vides à retourner :" valeur={`${s.vendu} bouteilles`} />}
 
                   <div className="mt-2 h-4 w-full overflow-hidden rounded-full bg-white/10" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
                     <div className={`h-full rounded-full transition-all duration-700 ${s.alerte ? 'bg-alerte' : 'bg-gradient-to-r from-[#ff9a3d] to-braise'}`} style={{ width: `${pct}%`, boxShadow: `0 0 16px ${s.alerte ? 'rgba(239,68,68,.8)' : 'rgba(255,122,0,.8)'}` }} />

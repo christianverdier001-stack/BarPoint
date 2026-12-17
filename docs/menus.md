@@ -16,6 +16,9 @@ Sur ordinateur, **Rapports** et **Paramètres** ont leur bouton dans le menu de 
 Dans la fiche d'un produit, « Comment tu le reçois ? » propose : casier de 12, casier de 24, pack de 6, à l'unité, et **Bidon / litre (jus)**.
 - **Vins, champagnes, whisky, liqueurs** : catégories proposées d'office, avec la bouteille et une couleur d'étiquette. Le promoteur ajoute autant de produits qu'il veut dans chacune (une fiche par marque ou par variété), chacun à son prix.
 - **Bouteilles, eau** : un produit par marque (Eau Possotomé 1,5 L, Eau Fifa 0,5 L...), avec son prix, son pack et son stock. La catégorie « Eau » existe d'office.
+- **Bouteille + dose** (whisky, vin, champagne, liqueur) : même principe que le jus. Le promoteur écrit le prix de la bouteille entière, le prix de la dose et combien de doses
+  il y a dans une bouteille (12 au départ). La carte affiche « Hennessy VS (dose) » et « Hennessy VS (bouteille) » ; le stock est un seul, compté en doses, et s'affiche
+  « 1 bouteille + 15 doses ». Comme pour le jus, ce nombre est fixé à la création et un produit déjà créé ne passe pas dans ce mode (il faut en créer un nouveau).
 - **Jus en bidon** : la fiche crée deux lignes sur la carte, « Jus de gingembre (verre) » et « Jus de gingembre (litre) » (le litre seulement si un prix au litre est écrit).
   Le stock est un seul, compté en verres : 1 litre vendu retire autant de verres que le nombre choisi à la création (4 au départ). Ce nombre ne change plus après la création,
   sinon les litres déjà vendus compteraient autrement. Toucher l'une des deux lignes ouvre la fiche du jus entier. On ne passe pas un produit existant en mode litre.

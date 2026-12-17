@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useStore, resteFacture } from '../store.jsx'
 import { Retour, Bouton, Feuille, Puce, Fleche } from '../components/ui.jsx'
-import { fcfa, nombre, heureMaintenant, casiersEtBouteilles } from '../utils'
+import { fcfa, nombre, heureMaintenant, casiersEtBouteilles, MODES_LIES } from '../utils'
 
 const num = (t) => parseInt(String(t).replace(/\D/g, ''), 10) || 0
 
@@ -172,7 +172,7 @@ function Fiche({ id, allerA }) {
           {produits.map((p) => (
             <div key={p.id} className="flex items-baseline justify-between gap-2 py-2.5">
               <span className="min-w-0 flex-1 truncate text-xl font-semibold">{p.nom}</span>
-              <span className="chiffres text-lg text-white/65">{p.achat ? `${fcfa(p.achat)} ${p.unite === 'litre' ? 'le litre' : (p.taille || 1) > 1 ? 'le casier' : "l'unité"}` : "Prix d'achat non noté"}</span>
+              <span className="chiffres text-lg text-white/65">{p.achat ? `${fcfa(p.achat)} ${MODES_LIES[p.unite] ? `le ${MODES_LIES[p.unite].gros}` : (p.taille || 1) > 1 ? 'le casier' : "l'unité"}` : "Prix d'achat non noté"}</span>
             </div>
           ))}
         </div>

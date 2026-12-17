@@ -1357,5 +1357,45 @@ const payer = (e, who, lignes, pay = 'especes', extra = {}) => { e = prise(e, wh
   T('JU19', 'Les mots du stock : « litres » et « verres » pour le jus en bidon, « casiers » et « bouteilles » pour les autres', '3 litres + 2 verres | 2 casiers + 3 bouteilles', `${casiersEtBouteilles(14, 4, 'litre')} | ${casiersEtBouteilles(27, 12)}`, casiersEtBouteilles(14, 4, 'litre') === '3 litres + 2 verres' && casiersEtBouteilles(27, 12) === '2 casiers + 3 bouteilles')
 }
 
+// ---------- Whisky, vin, liqueur : la bouteille entière ET la dose, un seul stock (en doses) ----------
+{
+  const wk = (extra = {}) => {
+    let e = run(etatVide('Neuf', { carteVide: true }), { type: 'AJOUTER_SERVEUR', nom: 'Jean', role: 'serveur' })
+    return run(e, { type: 'PRODUIT_SAUVER', produit: { nom: 'Johnnie Walker Black', prix: 2000, categorie: 'Whisky', art: 'bouteille', etiquette: '#e0a23b', suivi: true, unite: 'bouteille', taille: 17, prixLitre: 25000, recu: 51, seuil: 1, max: 6, achat: 17000, ...extra } })
+  }
+  const gens = (e) => ({ d: e.produits.find((p) => p.nom === 'Johnnie Walker Black (dose)'), b: e.produits.find((p) => p.nom === 'Johnnie Walker Black (bouteille)') })
+  const jean = (e) => e.serveurs[0].id
+  const prendre = (e, panier) => run(e, { type: 'PRISE', serveurId: jean(e), panier })
+  let e = wk(); let { d, b } = gens(e)
+  T('DO1', 'Créer un whisky avec dose et bouteille : deux produits liés, le stock est compté en doses (3 bouteilles de 17 doses = 51)', 'dose 2000 stock 51 taille 17 ; bouteille 25000 liée, sans stock, achat 17000', `${d?.prix}/stock ${e.stock[d?.id]?.recu}/taille ${d?.taille}/${d?.unite} ; ${b?.prix}/lié ${b?.lieA === d?.id}/stockId ${b?.stockId}/achat ${b?.achat}`,
+    !!d && !!b && d.prix === 2000 && e.stock[d.id].recu === 51 && d.taille === 17 && d.unite === 'bouteille' && b.prix === 25000 && b.lieA === d.id && !b.stockId && b.achat === 17000 && e.produits.length === 2)
+  e = prendre(e, { [b.id]: 1 }); e = prendre(e, { [d.id]: 5 })
+  const st = calculer(e).stocks
+  T('DO2', 'Vendre 1 bouteille puis 5 doses : il reste 51 - 17 - 5 = 29 doses, en une seule ligne de stock', 'reste 29, vendu 22, 1 ligne', `reste ${resteDe(e, d.id)}, vendu ${st[0]?.vendu}, ${st.length} ligne(s)`, resteDe(e, d.id) === 29 && st.length === 1 && st[0].vendu === 22)
+  const w2 = wk({ recu: 20 }); ;({ d, b } = gens(w2))
+  const mel = prendre(w2, { [d.id]: 5, [b.id]: 1 })
+  T('DO3', 'Avec 20 doses, une prise de 5 doses + 1 bouteille (22 doses) est refusée en entier', '0 vente, 20 doses', `${mel.journal.length} vente, ${resteDe(mel, d.id)} doses`, mel.journal.length === 0 && resteDe(mel, d.id) === 20)
+  let c = wk(); ;({ d, b } = gens(c))
+  c = prendre(c, { [b.id]: 1, [d.id]: 2 })
+  c = run(c, { type: 'ENCAISSER_COMMANDE', id: c.journal[0].id, paiementId: 'especes' })
+  const cal = calculer(c)
+  T('DO4', 'Encaisser 1 bouteille (25 000) + 2 doses (4 000) : 29 000 FCFA ; coût 17 000 + 2 x 1 000 = 19 000 ; bénéfice 10 000', 'espèces 29000, coût 19000, bénéfice 10000', `espèces ${c.ventes[jean(c)].espece}, coût ${cal.coutMarchandises}, bénéfice ${cal.benefice}`, c.ventes[jean(c)].espece === 29000 && cal.coutMarchandises === 19000 && cal.benefice === 10000)
+  const tailles = [wk({ taille: 100 }), wk({ taille: 1 }), wk({ taille: undefined })].map((x) => gens(x).d.taille)
+  T('DO5', 'Doses par bouteille : plafonné à 40, au moins 2, 12 si rien n’est écrit', '40 / 2 / 12', tailles.join(' / '), tailles.join('/') === '40/2/12')
+  T('DO6', 'Les mots du stock pour l’alcool : « bouteilles » et « doses »', '2 bouteilles + 6 doses', casiersEtBouteilles(40, 17, 'bouteille'), casiersEtBouteilles(40, 17, 'bouteille') === '2 bouteilles + 6 doses')
+  let m = wk(); ;({ d, b } = gens(m))
+  m = run(m, { type: 'PRODUIT_SAUVER', produit: { id: d.id, nom: d.nom, categorie: d.categorie, prix: 2500, art: d.art, suivi: true, taille: 12, recu: 51, seuil: 2, max: 8 } })
+  ;({ d, b } = gens(m))
+  T('DO7', 'Régler les alertes depuis l’écran Stock : le nom, le mode, les 17 doses et la bouteille à 25 000 restent', 'nom gardé, taille 17, bouteille 25000, dose 2500', `${d.nom}, ${d.taille}, ${b.prix}, ${d.prix}`, d.nom === 'Johnnie Walker Black (dose)' && d.taille === 17 && b.actif && b.prix === 25000 && d.prix === 2500)
+  m = run(m, { type: 'PRODUIT_ACTIF', id: d.id, actif: false })
+  T('DO8', 'Retirer le whisky de la carte retire la dose et la bouteille', 'les deux inactifs', gens(m).d.actif + ',' + gens(m).b.actif, gens(m).d.actif === false && gens(m).b.actif === false)
+  // un jus (litre) et un whisky (bouteille) dans le même bar ne se mélangent pas
+  let mix = wk()
+  mix = run(mix, { type: 'PRODUIT_SAUVER', produit: { nom: 'Jus de gingembre', prix: 500, categorie: 'Boissons', art: 'jus', suivi: true, unite: 'litre', taille: 4, prixLitre: 1800, recu: 20, seuil: 1, max: 6, achat: 1000 } })
+  const jv = mix.produits.find((p) => p.nom === 'Jus de gingembre (verre)'), jl = mix.produits.find((p) => p.nom === 'Jus de gingembre (litre)')
+  mix = prendre(mix, { [jl.id]: 1 })
+  T('DO9', 'Dans le même bar, 1 litre de jus retire 4 verres de jus et rien au whisky', 'jus 16, whisky 51', `jus ${resteDe(mix, jv.id)}, whisky ${resteDe(mix, gens(mix).d.id)}`, resteDe(mix, jv.id) === 16 && resteDe(mix, gens(mix).d.id) === 51)
+}
+
 console.log('\nRÉSUMÉ', res.filter((r) => r.ok).length, 'conformes /', res.length)
 import { writeFileSync } from 'node:fs'; writeFileSync('tests-result.json', JSON.stringify(res, null, 1))

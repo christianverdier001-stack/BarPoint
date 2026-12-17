@@ -5,12 +5,19 @@ export const fcfa = (n) => `${nombre(n)} FCFA`
 const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`
 
 // Les mots d'un produit selon la façon dont il est reçu : casier de bouteilles, bidon de jus (litres et verres) ou unités.
-export const motsDe = (p) => (p?.unite === 'litre' ? { gros: 'litre', petit: 'verre' } : (p?.taille || 1) > 1 ? { gros: 'casier', petit: 'bouteille' } : { gros: 'unité', petit: 'unité' })
+// Produits vendus en deux formats qui partagent un seul stock : le jus (litre et verre) et les alcools (bouteille et dose).
+// Le stock est compté dans le petit format ; `defaut` = combien de petits dans un gros au départ.
+export const MODES_LIES = {
+  litre: { gros: 'litre', petit: 'verre', min: 2, max: 12, defaut: 4 },
+  bouteille: { gros: 'bouteille', petit: 'dose', min: 2, max: 40, defaut: 12 },
+}
+export const motsDe = (p) => (MODES_LIES[p?.unite] ? { gros: MODES_LIES[p.unite].gros, petit: MODES_LIES[p.unite].petit } : (p?.taille || 1) > 1 ? { gros: 'casier', petit: 'bouteille' } : { gros: 'unité', petit: 'unité' })
 
-// 78 bouteilles (casier de 12) -> "6 casiers + 6 bouteilles". taille = 1 : "78 unités". unite 'litre' : "3 litres + 2 verres"
+// 78 bouteilles (casier de 12) -> "6 casiers + 6 bouteilles". taille = 1 : "78 unités". unite 'litre' : "3 litres + 2 verres", unite 'bouteille' : "3 bouteilles + 2 doses"
 export function casiersEtBouteilles(n, taille = 12, unite) {
   if (taille <= 1) return pluriel(n, 'unité')
-  const [gros, petit] = unite === 'litre' ? ['litre', 'verre'] : ['casier', 'bouteille']
+  const m = MODES_LIES[unite]
+  const [gros, petit] = m ? [m.gros, m.petit] : ['casier', 'bouteille']
   const c = Math.floor(n / taille)
   const b = n % taille
   if (c === 0) return pluriel(b, petit)
@@ -21,7 +28,7 @@ export function casiersEtBouteilles(n, taille = 12, unite) {
 // 42 -> "3 casiers + 6"
 export function casiersCourt(n, taille = 12, unite) {
   if (taille <= 1) return `${n}`
-  const gros = unite === 'litre' ? 'litre' : 'casier'
+  const gros = MODES_LIES[unite]?.gros || 'casier'
   const c = Math.floor(n / taille)
   const b = n % taille
   if (c === 0) return `${b}`
