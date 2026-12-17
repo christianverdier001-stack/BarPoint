@@ -56,6 +56,15 @@ Aucune clé « service_role » n'est utilisée. Si le réseau coupe, l'appareil 
 
 Sans ces clés, la carte Notifications le dit simplement et le reste fonctionne.
 
+## « BarPoint est déjà installée, ouvre-la depuis l'icône »
+
+Les notifications n'arrivent que dans l'app installée. Quand quelqu'un ouvre BarPoint dans un navigateur alors qu'il l'a déjà installée, un bandeau en bas le lui dit (« Compris » le cache 3 jours). Deux façons de le savoir :
+
+- **Android (Chrome)** : le navigateur sait lui-même si l'app est installée (`getInstalledRelatedApps`, grâce à la ligne `related_applications` du manifeste, qui contient l'adresse de production `bar-poiint.vercel.app`). Ça marche même sans compte connecté.
+- **iPhone, et tout le reste** : Safari ne dit rien. L'app installée se signale au compte quand elle s'ouvre (au plus une fois par jour : table `app_installee`, compte + genre d'appareil `ios`/`android`/`pc` + date). Si le même compte ouvre ensuite BarPoint dans un navigateur du même genre d'appareil, le bandeau s'affiche. Une app jamais rouverte depuis 90 jours est oubliée. Le bouton « Je ne l'ai plus sur ton téléphone » efface la ligne et rend la proposition d'installer.
+
+Limites : sur iPhone, le bandeau n'apparaît qu'une fois connecté dans Safari avec le même compte (avant, rien ne permet de savoir). Si quelqu'un a installé l'app sur un iPhone et se connecte avec le même compte dans Safari sur un autre iPhone, le bandeau s'affiche à tort ; il appuie sur « Compris ». Quand l'app est détectée, la grande fenêtre « Installe BarPoint » ne s'affiche plus.
+
 ## Limites à connaître
 
 - **iPhone** : le push ne marche que si BarPoint est installé sur l'écran d'accueil (iOS 16.4 ou plus).

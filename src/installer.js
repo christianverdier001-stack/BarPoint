@@ -40,6 +40,7 @@ export const peutProposer = () => {
   if (typeof window === 'undefined' || dejaInstallee()) return false
   if (!/^https?:$/.test(location.protocol)) return false
   if (navigator.webdriver && !window.__forcerInstallation) return false // navigateur piloté par un test : pas de fenêtre qui gêne
+  if (appDetectee) return false
   const m = lire()
   if (m.installe) return false
   if (m.plusTard && Date.now() - m.plusTard < RAPPEL_JOURS * 86400000) return false
@@ -53,6 +54,10 @@ export const reproposer = () => { ecrire({ plusTard: 0, installe: false }); dema
 
 export const plusTard = () => ecrire({ plusTard: Date.now() })
 export const marquerInstallee = () => ecrire({ installe: true })
+// L'app est déjà installée sur cet appareil (détectée depuis le navigateur) : inutile de proposer de l'installer.
+let appDetectee = false
+export const marquerAppDetectee = (v) => { if (appDetectee !== v) { appDetectee = v; prevenir() } }
+
 export const aBoutonNatif = () => !!evenement
 
 // Ouvre la vraie fenêtre d'installation du navigateur. Renvoie 'accepted' | 'dismissed' | null.

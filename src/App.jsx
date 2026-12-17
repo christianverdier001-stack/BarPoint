@@ -30,6 +30,7 @@ import Comptes from './screens/Comptes.jsx'
 import Notifications from './screens/Notifications.jsx'
 import ChoixBar from './screens/ChoixBar.jsx'
 import InstallerApp from './components/InstallerApp.jsx'
+import OuvrirDansApp from './components/OuvrirDansApp.jsx'
 import MiseAJour from './components/MiseAJour.jsx'
 import BandeauBarSuspendu from './components/BandeauBarSuspendu.jsx'
 import MurFinEssai from './components/MurFinEssai.jsx'
@@ -281,6 +282,7 @@ export default function App() {
         {modeConnexion && <Connexion key={modeConnexion} mode={modeConnexion} allerA={allerA} onRetour={retourConnexion} onSansCompte={sorti ? sansCompte : null} onTermine={(vers) => { setConnexion(null); if (vers) allerA(vers) }} />}
         <ChoixBar />
         <InstallerApp />
+        <OuvrirDansApp userId={nuage.session?.user?.id || ''} />
         <RappelEssai masque={accueil || !!modeConnexion || sorti} />
         <MurFinEssai />
         <MiseAJour masque={accueil || !!modeConnexion} />

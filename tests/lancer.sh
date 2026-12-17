@@ -7,7 +7,7 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 W="$(mktemp -d)"
 mkdir -p "$W/src"
 # le domaine seul : pas de store.jsx, pas de React, pas de node_modules (si le domaine en dépendait, la construction échouerait)
-cp -r "$P"/src/domaine "$P"/src/data.js "$P"/src/utils.js "$P"/src/droitsEcrans.js "$W/src"/
+cp -r "$P"/src/domaine "$P"/src/data.js "$P"/src/utils.js "$P"/src/droitsEcrans.js "$P"/src/appInstallee.js "$W/src"/
 cp "$HERE"/*.mjs "$W"/
 cd "$W"
 cat > build.mjs <<JS
@@ -19,4 +19,5 @@ node build.mjs || { echo 'ÉCHEC : le domaine n’a pas pu être construit seul'
 echo "=== Scénarios métier ==="; node tests.mjs
 echo; echo "=== Cohérence aléatoire (5 tirages x 400 actions) ==="; for s in 1 2 3 4 5; do node fuzz.mjs $s; done
 echo; echo "=== Cas particuliers ==="; node repro.mjs; node stale.mjs
+echo; echo "=== App déjà installée ==="; node app-installee.mjs
 cp tests-result.json "$HERE"/resultat-tests.json
