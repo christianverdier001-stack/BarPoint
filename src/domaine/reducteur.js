@@ -1002,7 +1002,8 @@ export function reducteurMetier(etat, a) {
       let mouvements = etat.mouvements
       if (suivi) {
         const avant = stock[id]?.recu
-        const recu = Math.max(0, entier(f.recu))
+        // sans quantité envoyée (fiche enregistrée sans toucher au stock), le stock d'un produit existant ne bouge pas
+        const recu = existe && f.recu === undefined ? (avant ?? 0) : Math.max(0, entier(f.recu))
         stock[id] = { recu }
         if (!existe && recu > 0) mouvements = [{ id: sid(a, 'm'), type: 'reception', produitId: id, n: recu, heure: a.heure, le: a.le }, ...mouvements]
         if (existe && avant !== recu) mouvements = [{ id: sid(a, 'm'), type: 'reception', produitId: id, n: recu - (avant ?? 0), heure: a.heure, le: a.le, correction: true }, ...mouvements]

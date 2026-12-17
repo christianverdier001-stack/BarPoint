@@ -15,6 +15,7 @@ Sur ordinateur, **Rapports** et **Paramètres** ont leur bouton dans le menu de 
 ## Carte, prix et stocks : comment un produit est reçu
 Dans la fiche d'un produit, « Comment tu le reçois ? » propose : casier de 12, casier de 24, pack de 6, à l'unité, et **Bidon / litre (jus)**.
 - **Vins, champagnes, whisky, liqueurs** : catégories proposées d'office, avec la bouteille et une couleur d'étiquette. Le promoteur ajoute autant de produits qu'il veut dans chacune (une fiche par marque ou par variété), chacun à son prix.
+- **Ajouter du stock à un produit existant** : en haut de la fiche d'un produit dont le stock est suivi, le bloc « Ajouter du stock » montre ce qu'il reste et demande combien de casiers (ou de bouteilles, de litres) sont arrivés. Le total est augmenté, rien n'est écrasé. Enregistrer la fiche sans toucher à la case « Stock reçu » ne change plus le stock.
 - **Plats (catégorie Cuisine)** : le stock n'est pas suivi d'office (pas de casier). Le promoteur peut écrire ce que lui coûte une portion pour voir son gain, ou le laisser vide et noter ses achats dans les dépenses du jour. Il peut activer le suivi lui-même ; l'app ne le lui retire plus ensuite.
 - **Bouteilles, eau** : un produit par marque (Eau Possotomé 1,5 L, Eau Fifa 0,5 L...), avec son prix, son pack et son stock. La catégorie « Eau » existe d'office.
 - **Bouteille + dose** (whisky, vin, champagne, liqueur) : même principe que le jus. Le promoteur écrit le prix de la bouteille entière, le prix de la dose et combien de doses

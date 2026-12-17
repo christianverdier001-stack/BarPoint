@@ -1,9 +1,9 @@
 import { useState } from 'react'
-import { useStore } from '../store.jsx'
+import { useStore, useDroits } from '../store.jsx'
 import { COULEURS_ETIQUETTE, CATEGORIES_DEPART, COULEUR_CATEGORIE } from '../data'
 import { Feuille, Bouton } from './ui.jsx'
 import { Art } from './Art.jsx'
-import { nombre, heureMaintenant, MODES_LIES } from '../utils'
+import { nombre, heureMaintenant, MODES_LIES, casiersEtBouteilles, motsDe } from '../utils'
 
 function Interrupteur({ actif, onChange, label }) {
   return (
@@ -18,7 +18,8 @@ const num = (t) => parseInt(String(t).replace(/\D/g, ''), 10) || 0
 // Ajouter ou modifier un produit de la carte, avec ses réglages de stock.
 // `produit` = null : nouveau produit.
 export default function ProduitForm({ produit, onFermer }) {
-  const { etat, dispatch } = useStore()
+  const { etat, calc, dispatch } = useStore()
+  const { peut } = useDroits()
   const edition = !!produit
   const categories = [...new Set([...CATEGORIES_DEPART, ...etat.produits.map((p) => p.categorie)])]
 
@@ -36,6 +37,8 @@ export default function ProduitForm({ produit, onFermer }) {
   const [taille, setTaille] = useState(produit?.taille ?? 12)
   const enfantLitre = produit ? etat.produits.find((x) => x.lieA === produit.id && !x.sansLitre) : null
   const [prixLitreTxt, setPrixLitreTxt] = useState(enfantLitre ? String(enfantLitre.prix) : '')
+  const [recuTouche, setRecuTouche] = useState(false) // tant que le promoteur ne change pas lui-même ce chiffre, enregistrer la fiche ne touche pas au stock
+  const [ajoutTxt, setAjoutTxt] = useState('')
   const [recuTxt, setRecuTxt] = useState(produit?.stockId ? String(Math.round((etat.stock[produit.id]?.recu ?? 0) / (produit.taille || 1))) : '')
   const [seuil, setSeuil] = useState(produit?.seuil ?? etat.reglages.seuil)
   const [fournisseurId, setFournisseurId] = useState(produit?.fournisseurId ?? '')
@@ -51,9 +54,22 @@ export default function ProduitForm({ produit, onFermer }) {
   const recuUnites = num(recuTxt) * (taille || 1)
   const ok = nom.trim() && num(prix) > 0 && catFinale && (mode !== 'bouteille' || num(prixLitreTxt) > 0)
 
+  // Du stock est arrivé : on l'ajoute à ce qu'il y a déjà (sans ouvrir l'écran Stock)
+  const stockDe = produit?.stockId ? calc.stocks.find((x) => x.id === produit.id) : null
+  const mots = motsDe(produit)
+  const ajouter = () => {
+    const n = num(ajoutTxt)
+    if (n <= 0) return dispatch({ type: 'TOAST', texte: 'Écris combien tu as reçu.', ton: 'erreur' })
+    dispatch({ type: 'AJOUTER_CASIERS', id: produit.id, casiers: n, heure: heureMaintenant() })
+    // la case « stock reçu » plus bas reste juste : elle montre le nouveau total
+    setRecuTxt(String(Math.round(((etat.stock[produit.id]?.recu ?? 0) + n * (produit.taille || 1)) / (produit.taille || 1))))
+    setRecuTouche(false)
+    setAjoutTxt('')
+  }
+
   const enregistrer = () => {
     if (!ok) return dispatch({ type: 'TOAST', texte: !nom.trim() ? 'Écris le nom du produit.' : !catFinale ? 'Choisis une catégorie.' : mode === 'bouteille' && !(num(prixLitreTxt) > 0) ? 'Écris le prix de la bouteille.' : mode === 'bouteille' ? 'Écris le prix de la dose.' : 'Écris le prix.', ton: 'erreur' })
-    dispatch({ type: 'PRODUIT_SAUVER', heure: heureMaintenant(), produit: { id: produit?.id, nom, categorie: catFinale, prix: num(prix), art, etiquette: art === 'bouteille' ? couleur : undefined, suivi: litre ? true : suivi, taille, unite: mode || undefined, prixLitre: litre ? num(prixLitreTxt) : undefined, recu: recuUnites, seuil, max: Math.max(maxC, seuil + 1), achat: num(achatTxt), fournisseurId, fournisseurNom: fournisseurNom.trim() } })
+    dispatch({ type: 'PRODUIT_SAUVER', heure: heureMaintenant(), produit: { id: produit?.id, nom, categorie: catFinale, prix: num(prix), art, etiquette: art === 'bouteille' ? couleur : undefined, suivi: litre ? true : suivi, taille, unite: mode || undefined, prixLitre: litre ? num(prixLitreTxt) : undefined, recu: edition && !recuTouche ? undefined : recuUnites, seuil, max: Math.max(maxC, seuil + 1), achat: num(achatTxt), fournisseurId, fournisseurNom: fournisseurNom.trim() } })
     onFermer()
   }
 
@@ -66,6 +82,19 @@ export default function ProduitForm({ produit, onFermer }) {
           <div className="chiffres text-lg font-semibold text-braise">{num(prix) ? `${nombre(num(prix))} FCFA` : 'Prix'}</div>
         </div>
       </div>
+
+      {edition && stockDe && peut('stock') && (
+        <div className="mt-3 rounded-2xl border border-braise/40 bg-braise/[0.06] p-3" data-testid="ajouter-stock">
+          <div className="text-xl font-bold">Ajouter du stock</div>
+          <div className="text-lg text-white/70">Il reste : <b className="chiffres text-braise">{casiersEtBouteilles(Math.max(0, stockDe.reste), stockDe.taille, stockDe.unite)}</b></div>
+          <label htmlFor="p-ajout" className="mb-1 mt-2 block text-lg font-semibold text-white/75">{`Combien de ${mots.gros}s as-tu reçu${mots.gros === 'bouteille' || mots.gros === 'unité' ? 'es' : 's'} ?`}</label>
+          <div className="flex items-center gap-2">
+            <input id="p-ajout" inputMode="numeric" autoComplete="off" value={ajoutTxt} onChange={(e) => setAjoutTxt(e.target.value.replace(/\D/g, '').slice(0, 4))} placeholder="0" className="h-12 min-w-0 flex-1 rounded-xl border-2 border-white/15 bg-white/5 px-3 text-[22px] font-bold text-white placeholder:text-white/30" />
+            <button type="button" onClick={ajouter} className={`min-h-12 shrink-0 rounded-xl px-4 text-lg font-bold active:scale-95 ${num(ajoutTxt) > 0 ? 'btn-braise' : 'bg-white/10 text-white/45'}`}>Ajouter au stock</button>
+          </div>
+          {stockDe.taille > 1 && num(ajoutTxt) > 0 && <div className="mt-1 text-base text-white/55">= {nombre(num(ajoutTxt) * stockDe.taille)} {mots.petit}s</div>}
+        </div>
+      )}
 
       <label htmlFor="p-nom" className="mb-1 mt-3 block text-lg font-semibold text-white/70">Nom</label>
       <input id="p-nom" value={nom} onChange={(e) => setNom(e.target.value)} placeholder="Ex : Flag, Johnnie Walker, Eau Possotomé 1,5 L" autoComplete="off" className="h-12 w-full rounded-xl border-2 border-white/15 bg-white/5 px-3 text-xl font-bold text-white placeholder:text-white/30" />
@@ -203,7 +232,7 @@ export default function ProduitForm({ produit, onFermer }) {
             )}
 
             <label htmlFor="p-recu" className="mb-1 mt-3 block text-lg font-semibold text-white/70">{edition ? `Stock actuel reçu (en ${unite}s)` : `Stock de départ (en ${unite}s)`}</label>
-            <input id="p-recu" inputMode="numeric" value={recuTxt} onChange={(e) => setRecuTxt(e.target.value.replace(/\D/g, '').slice(0, 4))} placeholder="0" className="h-12 w-full rounded-xl border-2 border-white/15 bg-white/5 px-3 text-xl font-bold text-white placeholder:text-white/30" />
+            <input id="p-recu" inputMode="numeric" value={recuTxt} onChange={(e) => { setRecuTouche(true); setRecuTxt(e.target.value.replace(/\D/g, '').slice(0, 4)) }} placeholder="0" className="h-12 w-full rounded-xl border-2 border-white/15 bg-white/5 px-3 text-xl font-bold text-white placeholder:text-white/30" />
             {taille > 1 && num(recuTxt) > 0 && <div className="mt-1 text-base text-white/55">= {nombre(recuUnites)} {petit}s</div>}
 
             <div className="mt-3 flex items-center justify-between gap-3">

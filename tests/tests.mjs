@@ -1397,5 +1397,22 @@ const payer = (e, who, lignes, pay = 'especes', extra = {}) => { e = prise(e, wh
   T('DO9', 'Dans le même bar, 1 litre de jus retire 4 verres de jus et rien au whisky', 'jus 16, whisky 51', `jus ${resteDe(mix, jv.id)}, whisky ${resteDe(mix, gens(mix).d.id)}`, resteDe(mix, jv.id) === 16 && resteDe(mix, gens(mix).d.id) === 51)
 }
 
+// ---------- Fiche d'un produit existant : on ajoute du stock sans l'effacer ----------
+{
+  let e = run(etatVide('Neuf', { carteVide: true }), { type: 'PRODUIT_SAUVER', produit: { nom: 'Béninoise', prix: 700, categorie: 'Bières', suivi: true, taille: 12, recu: 36, seuil: 2, max: 6, achat: 6000 } })
+  const id = e.produits[0].id
+  e = run(e, { type: 'AJOUTER_CASIERS', id, casiers: 2 })
+  T('AJ1', 'Ajouter 2 casiers de 12 à un stock de 36 : le stock passe à 60', '60', `${e.stock[id].recu}`, e.stock[id].recu === 60)
+  const sans = run(e, { type: 'PRODUIT_SAUVER', produit: { id, nom: 'Béninoise 65cl', prix: 750, categorie: 'Bières', suivi: true, taille: 12, seuil: 2, max: 6, achat: 6000 } })
+  T('AJ2', 'Enregistrer la fiche sans toucher au stock (aucune quantité envoyée) : le stock reste 60, aucun mouvement de correction', 'stock 60, nom changé, 0 correction', `${sans.stock[id].recu}, ${sans.produits[0].nom}, ${sans.mouvements.filter((m) => m.correction).length} correction(s)`, sans.stock[id].recu === 60 && sans.produits[0].nom === 'Béninoise 65cl' && sans.mouvements.filter((m) => m.correction).length === 0)
+  const corr = run(e, { type: 'PRODUIT_SAUVER', produit: { id, nom: 'Béninoise', prix: 700, categorie: 'Bières', suivi: true, taille: 12, recu: 48, seuil: 2, max: 6 } })
+  T('AJ3', 'Corriger volontairement le stock reçu (écrit 48) : le stock devient 48 avec un mouvement de correction', '48, 1 correction', `${corr.stock[id].recu}, ${corr.mouvements.filter((m) => m.correction).length}`, corr.stock[id].recu === 48 && corr.mouvements.filter((m) => m.correction).length === 1)
+  // un whisky en bouteille + dose : ajouter 2 bouteilles ajoute 2 x 17 doses
+  let w = run(etatVide('Neuf', { carteVide: true }), { type: 'PRODUIT_SAUVER', produit: { nom: 'Hennessy', prix: 2000, categorie: 'Whisky', art: 'bouteille', suivi: true, unite: 'bouteille', taille: 17, prixLitre: 25000, recu: 17, seuil: 1, max: 6, achat: 17000 } })
+  const d = w.produits.find((x) => x.nom === 'Hennessy (dose)')
+  w = run(w, { type: 'AJOUTER_CASIERS', id: d.id, casiers: 2 })
+  T('AJ4', 'Whisky en bouteille + dose : ajouter 2 bouteilles ajoute 34 doses (17 + 34 = 51)', '51', `${w.stock[d.id].recu}`, w.stock[d.id].recu === 51)
+}
+
 console.log('\nRÉSUMÉ', res.filter((r) => r.ok).length, 'conformes /', res.length)
 import { writeFileSync } from 'node:fs'; writeFileSync('tests-result.json', JSON.stringify(res, null, 1))
