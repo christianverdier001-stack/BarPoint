@@ -47,6 +47,17 @@ const faux = (reponses) => { const appels = []; const f = async (url, init) => {
   T('A4d', 'La base reçoit le bar, le type et la clé', 'bar, stock_bas, stock_bas:castel', JSON.stringify(body), body.p_etablissement === BAR && body.p_type === 'stock_bas' && body.p_cle === 'stock_bas:castel')
 }
 {
+  // l'approvisionnement : le téléphone envoie le produit et ce qui est arrivé ; le texte du message est fabriqué par le serveur
+  const f = faux({ destinataires_push: ok(SUBS) }); const vus = []
+  const corps = { etablissement: BAR, type: 'approvisionnement', cle: 'approvisionnement:op1.m', objet: 'Béninoise', montant: '2 casiers + 8 bouteilles', titre: 'PIRATE' }
+  const r = await traiter({ corps, jeton: 'j', env: ENV, fetchFn: f, envoyer: async (ab, ch) => { vus.push(ch) } })
+  T('A4e', 'Approvisionnement : accepté, et le message dit « Stock reçu : Béninoise, 2 casiers + 8 bouteilles » (texte fabriqué par le serveur)', '200 et texte exact', `${r.statut} ${vus[0]?.titre}`, r.statut === 200 && vus[0]?.titre === 'Stock reçu : Béninoise, 2 casiers + 8 bouteilles')
+  const multi = await traiter({ corps: { ...corps, cle: 'approvisionnement:op2.m0', objet: '3 produits', montant: '' }, jeton: 'j', env: ENV, fetchFn: faux({ destinataires_push: ok(SUBS) }), envoyer: async (ab, ch) => { vus.push(ch) } })
+  T('A4f', 'Livraison de plusieurs produits : « Stock reçu : 3 produits »', '200 et texte', `${multi.statut} ${vus.at(-1)?.titre}`, multi.statut === 200 && vus.at(-1)?.titre === 'Stock reçu : 3 produits')
+  const trop = await traiter({ corps: { ...corps, montant: 'x'.repeat(41) }, jeton: 'j', env: ENV, fetchFn: faux({}), envoyer: async () => {} })
+  T('A4g', 'Une quantité de plus de 40 caractères est refusée (400)', '400', `${trop.statut}`, trop.statut === 400)
+}
+{
   const r = await traiter({ corps: demande, jeton: 'j', env: ENV, fetchFn: faux({ destinataires_push: ko(400, 'pas_membre') }), envoyer: async () => {} })
   T('A5', 'La base dit « pas membre » : 403, rien n\'est envoyé', '403 refuse', `${r.statut} ${r.corps.raison}`, r.statut === 403 && r.corps.raison === 'refuse')
   const r2 = await traiter({ corps: demande, jeton: 'j', env: ENV, fetchFn: faux({ destinataires_push: ko(401, 'JWT expired') }), envoyer: async () => {} })
@@ -95,7 +106,7 @@ const faux = (reponses) => { const appels = []; const f = async (url, init) => {
 }
 {
   // la définition en vigueur de destinataires_push : celle de la DERNIÈRE migration qui la redéfinit
-  const sql = readFileSync(new URL('../supabase/migrations/20261222000000_notifications_push_caisse_cloturee.sql', import.meta.url), 'utf8')
+  const sql = readFileSync(new URL('../supabase/migrations/20261231000400_notifications_push_approvisionnement.sql', import.meta.url), 'utf8')
   const types = Object.keys(TYPES_NOTIF)
   const liste = (sql.match(/p_type not in \(([^)]*)\)/) || [, ''])[1]
   const manque = types.filter((t) => !liste.includes(`'${t}'`))

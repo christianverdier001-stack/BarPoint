@@ -52,6 +52,7 @@ function GererProduit({ stockId, onFermer, onFiche }) {
   const produit = etat.produits.find((p) => p.id === stockId)
   const [ouvert, setOuvert] = useState(null) // 'recu' | 'compte' | 'alertes'
   const [nbRecu, setNbRecu] = useState('')
+  const [plusRecu, setPlusRecu] = useState('') // bouteilles seules en plus des casiers
   const [cc, setCc] = useState('') // casiers comptés
   const [cb, setCb] = useState('') // bouteilles en plus
   const [bas, setBas] = useState(String(s.seuilCasiers))
@@ -92,11 +93,14 @@ function GererProduit({ stockId, onFermer, onFiche }) {
 
             {ouvert === 'recu' && id === 'recu' && (
               <div className="px-3 pb-3">
-                <Champ id="gs-recu" label={`Combien de ${casier ? `${mot(s)}s` : 'unités'} ?`} valeur={nbRecu} set={setNbRecu} suffixe={casier ? `${mot(s)}s` : 'unités'} />
-                {casier && entier(nbRecu) > 0 && <div className="mt-1 text-base text-white/55">= {entier(nbRecu) * s.taille} {motBout(s)}s</div>}
-                <Bouton brille={entier(nbRecu) > 0} className={`mt-3 ${entier(nbRecu) > 0 ? '' : '!bg-none !bg-white/10 !text-white/45 !shadow-none'}`} onClick={() => {
-                  if (entier(nbRecu) <= 0) return dispatch({ type: 'TOAST', texte: 'Écris combien tu as reçu.', ton: 'erreur' })
-                  dispatch({ type: 'AJOUTER_CASIERS', id: s.id, casiers: entier(nbRecu), heure: heureMaintenant() })
+                <div className={casier ? 'grid grid-cols-2 gap-2' : ''}>
+                  <Champ id="gs-recu" label={`Combien de ${casier ? `${mot(s)}s` : 'unités'} ?`} valeur={nbRecu} set={setNbRecu} suffixe={casier ? undefined : 'unités'} />
+                  {casier && <Champ id="gs-recu-plus" label={`${motBout(s)[0].toUpperCase()}${motBout(s).slice(1)}s en plus`} valeur={plusRecu} set={setPlusRecu} />}
+                </div>
+                {casier && entier(nbRecu) + entier(plusRecu) > 0 && <div className="mt-1 text-base text-white/55">= {entier(nbRecu) * s.taille + entier(plusRecu)} {motBout(s)}s au total</div>}
+                <Bouton brille={entier(nbRecu) + (casier ? entier(plusRecu) : 0) > 0} className={`mt-3 ${entier(nbRecu) + (casier ? entier(plusRecu) : 0) > 0 ? '' : '!bg-none !bg-white/10 !text-white/45 !shadow-none'}`} onClick={() => {
+                  if (entier(nbRecu) + (casier ? entier(plusRecu) : 0) <= 0) return dispatch({ type: 'TOAST', texte: 'Écris combien tu as reçu.', ton: 'erreur' })
+                  dispatch({ type: 'AJOUTER_CASIERS', id: s.id, casiers: entier(nbRecu), plus: casier ? entier(plusRecu) : 0, heure: heureMaintenant() })
                   onFermer()
                 }}>Ajouter au stock</Bouton>
                 <p className="mt-2 text-base text-white/50">Tu avais passé une commande ? Va plutôt dans « À commander » et touche « Elle est arrivée ».</p>

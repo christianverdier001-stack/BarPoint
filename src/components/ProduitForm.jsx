@@ -39,6 +39,7 @@ export default function ProduitForm({ produit, onFermer }) {
   const [prixLitreTxt, setPrixLitreTxt] = useState(enfantLitre ? String(enfantLitre.prix) : '')
   const [recuTouche, setRecuTouche] = useState(false) // tant que le promoteur ne change pas lui-même ce chiffre, enregistrer la fiche ne touche pas au stock
   const [ajoutTxt, setAjoutTxt] = useState('')
+  const [plusTxt, setPlusTxt] = useState('') // bouteilles seules arrivées en plus des casiers (2 casiers et 8 bouteilles)
   const [recuTxt, setRecuTxt] = useState(produit?.stockId ? String(Math.round((etat.stock[produit.id]?.recu ?? 0) / (produit.taille || 1))) : '')
   const [seuil, setSeuil] = useState(produit?.seuil ?? etat.reglages.seuil)
   const [fournisseurId, setFournisseurId] = useState(produit?.fournisseurId ?? '')
@@ -59,12 +60,14 @@ export default function ProduitForm({ produit, onFermer }) {
   const mots = motsDe(produit)
   const ajouter = () => {
     const n = num(ajoutTxt)
-    if (n <= 0) return dispatch({ type: 'TOAST', texte: 'Écris combien tu as reçu.', ton: 'erreur' })
-    dispatch({ type: 'AJOUTER_CASIERS', id: produit.id, casiers: n, heure: heureMaintenant() })
+    const plus = (produit.taille || 1) > 1 ? num(plusTxt) : 0
+    if (n + plus <= 0) return dispatch({ type: 'TOAST', texte: 'Écris combien tu as reçu.', ton: 'erreur' })
+    dispatch({ type: 'AJOUTER_CASIERS', id: produit.id, casiers: n, plus, heure: heureMaintenant() })
     // la case « stock reçu » plus bas reste juste : elle montre le nouveau total
-    setRecuTxt(String(Math.round(((etat.stock[produit.id]?.recu ?? 0) + n * (produit.taille || 1)) / (produit.taille || 1))))
+    setRecuTxt(String(Math.round(((etat.stock[produit.id]?.recu ?? 0) + n * (produit.taille || 1) + plus) / (produit.taille || 1))))
     setRecuTouche(false)
     setAjoutTxt('')
+    setPlusTxt('')
   }
 
   const enregistrer = () => {
@@ -87,12 +90,20 @@ export default function ProduitForm({ produit, onFermer }) {
         <div className="mt-3 rounded-2xl border border-braise/40 bg-braise/[0.06] p-3" data-testid="ajouter-stock">
           <div className="text-xl font-bold">Ajouter du stock</div>
           <div className="text-lg text-white/70">Il reste : <b className="chiffres text-braise">{casiersEtBouteilles(Math.max(0, stockDe.reste), stockDe.taille, stockDe.unite)}</b></div>
-          <label htmlFor="p-ajout" className="mb-1 mt-2 block text-lg font-semibold text-white/75">{`Combien de ${mots.gros}s as-tu reçu${mots.gros === 'bouteille' || mots.gros === 'unité' ? 'es' : 's'} ?`}</label>
-          <div className="flex items-center gap-2">
-            <input id="p-ajout" inputMode="numeric" autoComplete="off" value={ajoutTxt} onChange={(e) => setAjoutTxt(e.target.value.replace(/\D/g, '').slice(0, 4))} placeholder="0" className="h-12 min-w-0 flex-1 rounded-xl border-2 border-white/15 bg-white/5 px-3 text-[22px] font-bold text-white placeholder:text-white/30" />
-            <button type="button" onClick={ajouter} className={`min-h-12 shrink-0 rounded-xl px-4 text-lg font-bold active:scale-95 ${num(ajoutTxt) > 0 ? 'btn-braise' : 'bg-white/10 text-white/45'}`}>Ajouter au stock</button>
+          <div className={`mt-2 grid items-end gap-2 ${stockDe.taille > 1 ? 'grid-cols-2' : 'grid-cols-1'}`}>
+            <div>
+              <label htmlFor="p-ajout" className="mb-1 block text-lg font-semibold text-white/75">{`Combien de ${mots.gros}s ?`}</label>
+              <input id="p-ajout" inputMode="numeric" autoComplete="off" value={ajoutTxt} onChange={(e) => setAjoutTxt(e.target.value.replace(/\D/g, '').slice(0, 4))} placeholder="0" className="h-12 w-full rounded-xl border-2 border-white/15 bg-white/5 px-3 text-[22px] font-bold text-white placeholder:text-white/30" />
+            </div>
+            {stockDe.taille > 1 && (
+              <div>
+                <label htmlFor="p-ajout-plus" className="mb-1 block text-lg font-semibold text-white/75">{`${mots.petit === 'bouteille' ? 'Bouteilles' : mots.petit === 'dose' ? 'Doses' : 'Verres'} en plus`}</label>
+                <input id="p-ajout-plus" inputMode="numeric" autoComplete="off" value={plusTxt} onChange={(e) => setPlusTxt(e.target.value.replace(/\D/g, '').slice(0, 4))} placeholder="0" className="h-12 w-full rounded-xl border-2 border-white/15 bg-white/5 px-3 text-[22px] font-bold text-white placeholder:text-white/30" />
+              </div>
+            )}
           </div>
-          {stockDe.taille > 1 && num(ajoutTxt) > 0 && <div className="mt-1 text-base text-white/55">= {nombre(num(ajoutTxt) * stockDe.taille)} {mots.petit}s</div>}
+          {stockDe.taille > 1 && num(ajoutTxt) + num(plusTxt) > 0 && <div className="mt-1 text-base text-white/55">= {nombre(num(ajoutTxt) * stockDe.taille + num(plusTxt))} {mots.petit}s au total</div>}
+          <button type="button" onClick={ajouter} className={`mt-2 min-h-12 w-full rounded-xl px-4 text-lg font-bold active:scale-95 ${num(ajoutTxt) + (stockDe.taille > 1 ? num(plusTxt) : 0) > 0 ? 'btn-braise' : 'bg-white/10 text-white/45'}`}>Ajouter au stock</button>
         </div>
       )}
 

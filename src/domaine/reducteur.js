@@ -458,14 +458,23 @@ export function reducteurMetier(etat, a) {
     // ---------- Stock ----------
     case 'AJOUTER_CASIERS': {
       const p = produit(etat, a.id)
-      const casiers = entier(a.casiers)
-      if (!p || casiers <= 0 || casiers > 100000) return avecToast(etat, 'Écris le nombre de casiers.', 'erreur')
-      const unites = casiers * (p.taille || 1)
+      // des casiers entiers, et/ou des bouteilles seules en plus (2 casiers et 8 bouteilles) : `plus` compte dans la plus petite unité
+      const casiers = Math.max(0, entier(a.casiers))
+      const plus = (p?.taille || 1) > 1 ? Math.max(0, entier(a.plus)) : 0
+      if (!p || casiers + plus <= 0 || casiers > 100000 || plus > 100000) return avecToast(etat, 'Écris combien tu as reçu.', 'erreur')
+      const unites = casiers * (p.taille || 1) + plus
       const stock = copie(etat.stock)
       stock[a.id] = { recu: (stock[a.id]?.recu ?? 0) + unites }
       const mouvements = [{ id: sid(a, 'm'), serveurId: null, produitId: a.id, n: unites, type: 'reception', heure: a.heure, le: a.le }, ...etat.mouvements]
       const mot = MODES_LIES[p.unite]?.gros || ((p.taille || 1) > 1 ? 'casier' : 'unité')
-      return avecToast({ ...etat, stock, mouvements }, `${casiers} ${mot}${casiers > 1 ? 's' : ''} ajouté${casiers > 1 ? 's' : ''}.`, 'ok')
+      const petit = MODES_LIES[p.unite]?.petit || 'bouteille'
+      const fem = (m) => m === 'bouteille' || m === 'unité'
+      const parts = []
+      if (casiers > 0) parts.push(`${casiers} ${mot}${casiers > 1 ? 's' : ''}`)
+      if (plus > 0) parts.push(`${plus} ${petit}${plus > 1 ? 's' : ''}`)
+      const accord = (m, n) => `ajouté${fem(m) ? 'e' : ''}${n > 1 ? 's' : ''}`
+      const fin = casiers > 0 && plus > 0 ? 'ajoutés' : plus > 0 ? accord(petit, plus) : accord(mot, casiers)
+      return avecToast({ ...etat, stock, mouvements }, `${parts.join(' et ')} ${fin}.`, 'ok')
     }
     // ---------- Commandes au fournisseur : le stock ne bouge qu'à la réception ----------
     case 'COMMANDE_ENREGISTRER': {

@@ -77,10 +77,10 @@ const noms = (r) => (r.rows || []).map((x) => x.endpoint.split('/').pop().split(
 // ---------- Un invité n'est jamais destinataire, même abonné, même avec tous les droits ----------
 {
   await admin("update public.adhesion set droits = array['caisse','stock','benefice','tiroir','momo','ardoise','point'] where utilisateur = $1 and etablissement_id = $2", [C, bar])
-  const types = ['stock_bas', 'ecart_stock', 'depense_elevee', 'ecart_caisse', 'caisse_cloturee', 'invitation_acceptee', 'remise_serveur', 'paiement_serveur', 'retour_boisson', 'ardoise_prise', 'ardoise_remboursee']
+  const types = ['stock_bas', 'approvisionnement', 'ecart_stock', 'depense_elevee', 'ecart_caisse', 'caisse_cloturee', 'invitation_acceptee', 'remise_serveur', 'paiement_serveur', 'retour_boisson', 'ardoise_prise', 'ardoise_remboursee']
   const vus = new Set()
   for (const [i, t] of types.entries()) { const r = await dest(P, bar, t, `seul:${i}`); for (const n of noms(r).split(',')) vus.add(n) }
-  T('W2m', 'Les 11 types, le caissier abonné avec TOUS les droits et le gérant abonné : seul le promoteur reçoit (jamais C ni G)', 'P', [...vus].sort().join(','), vus.size === 1 && vus.has('P'))
+  T('W2m', 'Les 12 types, le caissier abonné avec TOUS les droits et le gérant abonné : seul le promoteur reçoit (jamais C ni G)', 'P', [...vus].sort().join(','), vus.size === 1 && vus.has('P'))
   await admin("update public.adhesion set droits = array['caisse','ardoise','momo','point'] where utilisateur = $1 and etablissement_id = $2", [C, bar])
 }
 

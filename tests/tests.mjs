@@ -1414,5 +1414,44 @@ const payer = (e, who, lignes, pay = 'especes', extra = {}) => { e = prise(e, wh
   T('AJ4', 'Whisky en bouteille + dose : ajouter 2 bouteilles ajoute 34 doses (17 + 34 = 51)', '51', `${w.stock[d.id].recu}`, w.stock[d.id].recu === 51)
 }
 
+// ---------- Notification au promoteur à chaque approvisionnement ----------
+{
+  const dn = (a, b) => M.detecter({ avant: a, apres: b, calcAvant: calculer(a, LE0 + 5000), calcApres: calculer(b, LE0 + 5000), seuilDepense: 20000 })
+  const appro = (l) => l.filter((n) => n.type === 'approvisionnement')
+  let e = run(etatVide('Neuf', { carteVide: true }), { type: 'PRODUIT_SAUVER', produit: { nom: 'Béninoise', prix: 700, categorie: 'Bières', suivi: true, taille: 12, recu: 12, seuil: 2, max: 6, achat: 6000 } })
+  const id = e.produits[0].id
+  const creation = dn(etatVide('Neuf', { carteVide: true }), e)
+  T('NA1', 'Créer un produit avec son stock de départ ne déclenche pas de notification d’approvisionnement', '0', `${appro(creation).length}`, appro(creation).length === 0)
+  const e2 = run(e, { type: 'AJOUTER_CASIERS', id, casiers: 2, plus: 8 })
+  const n2 = appro(dn(e, e2))
+  T('NA2', '2 casiers et 8 bouteilles arrivent : UNE notification, « Stock reçu : Béninoise, 2 casiers + 8 bouteilles », qui mène à Stock', '1 notif, texte exact, vers stock', JSON.stringify(n2.map((n) => [n.titre, n.vers])), n2.length === 1 && n2[0].titre === 'Stock reçu : Béninoise, 2 casiers + 8 bouteilles' && n2[0].vers[0] === 'stock' && e2.stock[id].recu === 12 + 32)
+  const a1 = appro(dn(e, e2))[0], a2 = appro(dn(e, e2))[0]
+  T('NA3', 'La même arrivée donne toujours la même clé (la base n’envoie pas deux fois)', 'clés égales', `${a1.cle} / ${a2.cle}`, a1.cle === a2.cle)
+  const encore = run(e2, { type: 'AJOUTER_CASIERS', id, casiers: 1 })
+  const n3 = appro(dn(e2, encore))
+  T('NA4', 'Une deuxième arrivée plus tard : une nouvelle notification, avec une autre clé', '1 notif, clé différente', `${n3.length}, ${n3[0]?.cle !== a1.cle}`, n3.length === 1 && n3[0].cle !== a1.cle && n3[0].titre === 'Stock reçu : Béninoise, 1 casier')
+  const corr = run(e, { type: 'PRODUIT_SAUVER', produit: { id, nom: 'Béninoise', prix: 700, categorie: 'Bières', suivi: true, taille: 12, recu: 30, seuil: 2, max: 6 } })
+  const cnt = run(e, { type: 'STOCK_COMPTER', id, compte: 20 })
+  T('NA5', 'Une correction du stock reçu ou un comptage n’est pas un approvisionnement', '0 et 0', `${appro(dn(e, corr)).length} et ${appro(dn(e, cnt)).length}`, appro(dn(e, corr)).length === 0 && appro(dn(e, cnt)).length === 0)
+  // une commande reçue de plusieurs produits = une seule notification
+  let c = run(e, { type: 'PRODUIT_SAUVER', produit: { nom: 'Castel', prix: 700, categorie: 'Bières', suivi: true, taille: 12, recu: 12, seuil: 2, max: 6, achat: 6600 } })
+  const idC = c.produits.find((p) => p.nom === 'Castel').id
+  c = run(c, { type: 'COMMANDE_ENREGISTRER', lignes: { [id]: 2, [idC]: 1 } })
+  const cmd = c.commandesF[0].id
+  const recue = run(c, { type: 'COMMANDE_RECUE', id: cmd })
+  const nr = appro(dn(c, recue))
+  T('NA6', 'Une commande de 2 produits reçue : UNE seule notification « Stock reçu : 2 produits »', '1 notif', JSON.stringify(nr.map((n) => n.titre)), nr.length === 1 && nr[0].titre === 'Stock reçu : 2 produits')
+  const un = run(c, { type: 'COMMANDE_ANNULER', id: cmd })
+  T('NA7', 'Annuler une commande n’apporte pas de stock : pas de notification', '0', `${appro(dn(c, un)).length}`, appro(dn(c, un)).length === 0)
+  // un jus en bidon : le texte parle de litres (le promoteur lit « litres », pas « casiers »)
+  let j = run(etatVide('Neuf', { carteVide: true }), { type: 'PRODUIT_SAUVER', produit: { nom: 'Jus de gingembre', prix: 500, categorie: 'Boissons', art: 'jus', suivi: true, unite: 'litre', taille: 4, prixLitre: 1800, recu: 8, seuil: 1, max: 6, achat: 1000 } })
+  const idJ = j.produits.find((p) => p.nom === 'Jus de gingembre (verre)').id
+  const j2 = run(j, { type: 'AJOUTER_CASIERS', id: idJ, casiers: 3, plus: 2 })
+  const nj = appro(dn(j, j2))
+  T('NA8', 'Jus en bidon : 3 litres et 2 verres arrivent : « Stock reçu : Jus de gingembre, 3 litres + 2 verres »', 'texte en litres', JSON.stringify(nj.map((n) => n.titre)), nj.length === 1 && nj[0].titre === 'Stock reçu : Jus de gingembre, 3 litres + 2 verres')
+  T('NA9', 'Qui reçoit : le promoteur seulement, comme toutes les notifications', 'promoteur oui, invité non', `${M.peutRecevoir('approvisionnement', () => true, true)} / ${M.peutRecevoir('approvisionnement', () => true, false)}`, M.peutRecevoir('approvisionnement', () => true, true) === true && M.peutRecevoir('approvisionnement', () => true, false) === false)
+  T('NA10', 'Ajouter 2 casiers et 8 bouteilles au stock : message « 2 casiers et 8 bouteilles ajoutés. »', 'message exact', e2.toast?.texte, e2.toast?.texte === '2 casiers et 8 bouteilles ajoutés.')
+}
+
 console.log('\nRÉSUMÉ', res.filter((r) => r.ok).length, 'conformes /', res.length)
 import { writeFileSync } from 'node:fs'; writeFileSync('tests-result.json', JSON.stringify(res, null, 1))

@@ -12,6 +12,7 @@ import { fcfa, casiersEtBouteilles } from '../utils.js'
 // sensible : touche à l'argent ou aux comptes (affiché en orange dans la liste)
 export const TYPES_NOTIF = {
   stock_bas: { droit: 'stock', sensible: false },
+  approvisionnement: { droit: 'stock', sensible: false },
   ecart_stock: { droit: 'stock', sensible: true },
   depense_elevee: { droit: 'benefice', sensible: true },
   ecart_caisse: { droit: 'tiroir', sensible: true },
@@ -36,6 +37,8 @@ export function texteNotif(type, objet = '', montant = 0) {
   const une = (phrase, vers) => ({ titre: phrase, detail: '', vers })
   switch (type) {
     case 'stock_bas': return une(`${o || 'Une boisson'} : stock critique`, ['stock'])
+    // objet : le produit (ou « 3 produits » pour une livraison de plusieurs) ; montant (texte) : ce qui est arrivé, ex. « 2 casiers + 8 bouteilles »
+    case 'approvisionnement': return une(`Stock reçu : ${o || 'un produit'}${montant ? `, ${montant}` : ''}`, ['stock'])
     case 'ecart_stock': return une(montant ? `Stock ${o || 'd’une boisson'} : il en manque ${montant}` : `Écart de stock : ${o || 'une boisson'}`, ['stock'])
     case 'depense_elevee': return une(`Dépense élevée : ${fcfa(montant)}`, ['depenses'])
     case 'ecart_caisse': {
@@ -86,6 +89,27 @@ export function detecter({ avant, apres, calcAvant, calcApres, seuilDepense = SE
   for (const s of calcApres?.stocks || []) {
     if (s.niveau === 'bas' && niveauAvant.has(s.id) && niveauAvant.get(s.id) !== 'bas' && !(s.enCommande > 0)) {
       sorties.push(fait('stock_bas', `stock_bas:${s.id}`, s.nom, casiersEtBouteilles(Math.max(0, s.reste), s.taille, s.unite)))
+    }
+  }
+
+  // 1b) du stock vient d'arriver (casiers, bouteilles, litres ajoutés ; livraison d'une commande reçue). Pas la mise en place du stock d'un produit
+  // qui vient d'être créé, ni une correction de comptage : seulement un vrai approvisionnement. Une livraison de plusieurs produits = une seule notification.
+  const mouvementsVus = new Set((avant.mouvements || []).map((m) => m.id))
+  const produitsAvant = new Set((avant.produits || []).map((p) => p.id))
+  const produitDe = new Map((apres.produits || []).map((p) => [p.id, p]))
+  const arrivees = new Map()
+  for (const m of apres.mouvements || []) {
+    if (m.type !== 'reception' || m.correction || !(m.n > 0) || mouvementsVus.has(m.id) || !produitsAvant.has(m.produitId)) continue
+    const k = m.commandeId || String(m.le)
+    arrivees.set(k, [...(arrivees.get(k) || []), m])
+  }
+  for (const liste of arrivees.values()) {
+    const cle = [...liste].map((m) => String(m.id)).sort()[0]
+    if (liste.length === 1) {
+      const p = produitDe.get(liste[0].produitId)
+      sorties.push(fait('approvisionnement', `approvisionnement:${cle}`, String(p?.nomBase || p?.nom || '').slice(0, 40), casiersEtBouteilles(liste[0].n, p?.taille || 1, p?.unite).slice(0, 40)))
+    } else {
+      sorties.push(fait('approvisionnement', `approvisionnement:${cle}`, `${liste.length} produits`, ''))
     }
   }
 
