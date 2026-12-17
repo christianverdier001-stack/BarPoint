@@ -25,7 +25,10 @@ const res = []; const T = (n, ok, i = '') => { res.push(ok); console.log(`${ok ?
   T('Le stock de départ de 5 litres s’affiche en verres, et le gain d’un litre est calculé', /= 20 verres/.test(t) && /Un litre vendu 1\s800 FCFA te rapporte 800 FCFA/.test(t) && /Un verre te coûte 250 FCFA/.test(t), t.match(/= \d+ verres|Un litre vendu[^\n]*|Un verre te[^\n]*/g)?.join(' | '))
   await page.getByRole('button', { name: 'Ajouter à la carte' }).click(); await page.waitForTimeout(500)
   t = await txt()
-  T('La carte montre « Jus de gingembre (verre) » à 500 et « (litre) » à 1 800', /Jus de gingembre \(verre\)/.test(t) && /Jus de gingembre \(litre\)/.test(t) && /500\sFCFA/.test(t) && /1\s800\sFCFA/.test(t) && /Stock : 5 litres/.test(t), t.match(/Jus de gingembre[^\n]*|Stock : [^\n]*litre[^\n]*/g)?.join(' | '))
+  T('La carte montre « Jus de gingembre (verre) » à 500 et « (litre) » à 1 800', /Jus de gingembre \(verre\)/.test(t) && /Jus de gingembre \(litre\)/.test(t) && /500\sFCFA/.test(t) && /1\s800\sFCFA/.test(t), t.match(/Jus de gingembre[^\n]*|Stock : [^\n]*litre[^\n]*/g)?.join(' | '))
+  const ligneJus = async (nom) => (await page.locator('button.carte', { hasText: nom }).first().innerText()).replace(/\n/g, ' | ')
+  const lv = await ligneJus('Jus de gingembre (verre)'), ll = await ligneJus('Jus de gingembre (litre)')
+  T('La ligne « verre » dit son stock en verres (20) et la ligne « litre » le dit en litres (5), pas « non suivi »', /Stock : 20 verres/.test(lv) && /Stock : 5 litres/.test(ll) && !/non suivi/.test(ll), `${lv} // ${ll}`)
   // toucher le litre ouvre la fiche du jus entier, avec le prix du litre déjà écrit
   await page.getByText('Jus de gingembre (litre)').first().click(); await page.waitForTimeout(400)
   T('Toucher la ligne « litre » ouvre la fiche du jus : nom sans suffixe, prix du verre 500, prix du litre 1 800, verres par litre verrouillé', (await page.locator('#p-nom').inputValue()) === 'Jus de gingembre' && (await page.locator('#p-prix').inputValue()).replace(/\s/g, '') === '500' && (await page.locator('#p-prix-litre').inputValue()).replace(/\s/g, '') === '1800' && await page.getByLabel('Plus de verres').isDisabled())

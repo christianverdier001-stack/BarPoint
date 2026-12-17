@@ -4,7 +4,14 @@ import { CATEGORIES_DEPART } from '../data'
 import { Retour, Bouton, Fleche } from '../components/ui.jsx'
 import { Art } from '../components/Art.jsx'
 import ProduitForm from '../components/ProduitForm.jsx'
-import { fcfa, casiersEtBouteilles } from '../utils'
+import { fcfa, casiersEtBouteilles, MODES_LIES, pluriel } from '../utils'
+
+// Le stock d'un produit à deux formats se dit dans CHAQUE format : le petit (verre, dose) en nombre de petits, le gros (litre, bouteille) en gros + petits qui restent.
+const texteStock = (p, st, petitLie) => {
+  if (!st) return 'Stock non suivi'
+  if (petitLie) return `Stock : ${pluriel(Math.max(0, st.reste), petitLie)}`
+  return `Stock : ${casiersEtBouteilles(Math.max(0, st.reste), st.taille, st.unite)}`
+}
 
 function Ligne({ p, st, onClick, voirGain = true, voirStock = true }) {
   const cu = p.achat > 0 ? p.achat / ((p.taille || 1) > 1 ? p.taille : 1) : 0
@@ -17,7 +24,7 @@ function Ligne({ p, st, onClick, voirGain = true, voirStock = true }) {
       <div className="min-w-0 flex-1">
         <div className="truncate text-xl font-bold">{p.nom}</div>
         <div className="text-base text-white/60">
-          {!p.actif ? 'Retiré de la carte' : !voirStock ? p.categorie : st ? `Stock : ${casiersEtBouteilles(Math.max(0, st.reste), st.taille, st.unite)}` : 'Stock non suivi'}
+          {!p.actif ? 'Retiré de la carte' : !voirStock ? p.categorie : texteStock(p, st, p.lieA ? null : MODES_LIES[p.unite]?.petit)}
         </div>
         {voirGain && p.actif && marge !== null && <div className={`text-base font-semibold ${marge <= 0 ? 'text-[#ff7b7b]' : 'text-argent'}`}>{marge <= 0 ? '⚠ Vendu à perte' : `Tu gagnes ${fcfa(Math.round(marge))} (${Math.round((marge / p.prix) * 100)} %)`}</div>}
         {voirGain && p.actif && marge === null && p.stockId && <div className="text-base font-semibold text-[#ffb36b]">Prix d'achat non noté</div>}
@@ -60,7 +67,7 @@ export default function Produits({ allerA, retour }) {
           <div key={c} className="mt-5">
             <h2 className="mb-2 text-lg font-semibold uppercase tracking-wider text-white/50">{c} ({liste.length})</h2>
             <div className="flex flex-col gap-2 grille-pc">
-              {liste.map((p) => <Ligne key={p.id} p={p} st={stockDe(p.id)} onClick={modifier ? () => setForm(p.lieA ? etat.produits.find((x) => x.id === p.lieA) : p) : undefined} voirGain={peut('benefice')} voirStock={peut('stock')} />)}
+              {liste.map((p) => <Ligne key={p.id} p={p} st={stockDe(p.lieA || p.id)} onClick={modifier ? () => setForm(p.lieA ? etat.produits.find((x) => x.id === p.lieA) : p) : undefined} voirGain={peut('benefice')} voirStock={peut('stock')} />)}
             </div>
           </div>
         )

@@ -2,7 +2,7 @@
 export const nombre = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ')
 export const fcfa = (n) => `${nombre(n)} FCFA`
 
-const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`
+export const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`
 
 // Les mots d'un produit selon la façon dont il est reçu : casier de bouteilles, bidon de jus (litres et verres) ou unités.
 // Produits vendus en deux formats qui partagent un seul stock : le jus (litre et verre) et les alcools (bouteille et dose).
