@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import Motif from './Motif.jsx'
+import Facture from './Facture.jsx'
 import { useStore, useDroits } from '../store.jsx'
 import { PAIEMENTS } from '../data'
 import { Feuille, Bouton } from './ui.jsx'
@@ -67,7 +68,7 @@ const ModeArdoise = ({ mode, setMode }) => (
 )
 
 // Le client paie : il n'a peut-être pas bu tout ce qu'il a pris
-function Encaisser({ commande, onFermer }) {
+function Encaisser({ commande, onFermer, onEncaisse }) {
   const { etat, dispatch } = useStore()
   const { serveur } = useDroits()
   const { nomProduit, prixDe } = useCarte()
@@ -154,7 +155,9 @@ function Encaisser({ commande, onFermer }) {
         className={`mt-3 ${!toutRetourne && surArdoise && !ar.ok ? '!bg-none !bg-white/10 !text-white/45 !shadow-none' : ''}`}
         onClick={() => {
           if (!toutRetourne && surArdoise && !ar.ok) return dispatch({ type: 'TOAST', texte: ar.depasse ? 'La limite du client est dépassée.' : 'Choisis le client.', ton: 'erreur' })
-          dispatch({ type: 'ENCAISSER_COMMANDE', id: commande.id, paiementId: mode, retours, reference: ref, clientId: ar.clientId, nouveauClient: ar.nom, heure: heureMaintenant(), tiroir: !serveur }); onFermer()
+          const ok = dispatch({ type: 'ENCAISSER_COMMANDE', id: commande.id, paiementId: mode, retours, reference: ref, clientId: ar.clientId, nouveauClient: ar.nom, heure: heureMaintenant(), tiroir: !serveur })
+          if (ok && onEncaisse && !toutRetourne) onEncaisse(commande.id)
+          onFermer()
         }}
       >
         {toutRetourne ? 'Tout est retourné : annuler la commande' : surArdoise ? `Mettre ${fcfa(aPayer)} sur l'ardoise` : `Encaisser ${fcfa(aPayer)}`}
@@ -241,7 +244,7 @@ function ModifTable({ commande, onFermer }) {
 }
 
 // Le client d'une table paie tout d'un coup
-export function EncaisserTable({ groupe, onFermer }) {
+export function EncaisserTable({ groupe, onFermer, onEncaisse }) {
   const { etat, dispatch } = useStore()
   const { serveur } = useDroits()
   const { texteLignes } = useCarte()
@@ -282,7 +285,9 @@ export function EncaisserTable({ groupe, onFermer }) {
       {surArdoise ? <PanneauArdoise ar={ar} montant={total} /> : PAIEMENTS.find((p) => p.id === mode).momo && <ChampReference valeur={ref} set={setRef} />}
       <Bouton variante="argent" brille={!surArdoise || ar.ok} className={`mt-3 ${surArdoise && !ar.ok ? '!bg-none !bg-white/10 !text-white/45 !shadow-none' : ''}`} onClick={() => {
         if (surArdoise && !ar.ok) return dispatch({ type: 'TOAST', texte: ar.depasse ? 'La limite du client est dépassée.' : 'Choisis le client.', ton: 'erreur' })
-        dispatch({ type: 'ENCAISSER_TABLE', cle: groupe.cle, paiementId: mode, reference: ref, clientId: ar.clientId, nouveauClient: ar.nom, heure: heureMaintenant(), tiroir: !serveur }); onFermer()
+        const ok = dispatch({ type: 'ENCAISSER_TABLE', cle: groupe.cle, paiementId: mode, reference: ref, clientId: ar.clientId, nouveauClient: ar.nom, heure: heureMaintenant(), tiroir: !serveur })
+        if (ok && onEncaisse) onEncaisse(ouvertes.map((c) => c.id))
+        onFermer()
       }}>
         {surArdoise ? `Mettre ${fcfa(total)} sur l'ardoise` : `Encaisser ${fcfa(total)}`}
       </Bouton>
@@ -292,14 +297,15 @@ export function EncaisserTable({ groupe, onFermer }) {
 }
 
 // Toutes les feuilles d'action d'un ticket, au même endroit
-export function FeuillesCommande({ action, setAction }) {
+export function FeuillesCommande({ action, setAction, onEncaisse }) {
   const { dispatch } = useStore()
   const { texteLignes } = useCarte()
   if (!action) return null
   const fermer = () => setAction(null)
-  if (action.type === 'encaisser') return <Encaisser commande={action.c} onFermer={fermer} />
+  if (action.type === 'encaisser') return <Encaisser commande={action.c} onFermer={fermer} onEncaisse={onEncaisse} />
   if (action.type === 'retour') return <Retour commande={action.c} onFermer={fermer} />
   if (action.type === 'table') return <ModifTable commande={action.c} onFermer={fermer} />
+  if (action.type === 'facture') return <Facture priseId={action.c.id} onFermer={fermer} />
   const vente = action.type === 'annuler'
   // annuler une vente déjà payée demande un motif : la vente reste dans le journal, marquée « annulée »
   if (vente) {
@@ -406,9 +412,12 @@ export function Ticket({ c, onAction, cloture, montrerServeur = false }) {
       )}
 
       {c.statut === 'payee' && (
-        <div className="mt-1 flex items-center justify-between text-lg text-white/60">
-          <span>{c.ardoise ? `Sur l'ardoise de ${nomClient(c.ardoise)}` : c.paiement}{c.heurePaiement ? ` · ${c.ardoise ? 'noté' : 'payé'} à ${c.heurePaiement}` : ''}</span>
-          {!cloture && <button onClick={() => onAction('annuler', c)} className="min-h-10 rounded-lg px-1 font-semibold text-[#ff7b7b]">Annuler</button>}
+        <div className="mt-1 flex items-center justify-between gap-1 text-lg text-white/60">
+          <span className="min-w-0 flex-1 truncate">{c.ardoise ? `Sur l'ardoise de ${nomClient(c.ardoise)}` : c.paiement}{c.heurePaiement ? ` · ${c.ardoise ? 'noté' : 'payé'} à ${c.heurePaiement}` : ''}</span>
+          <div className="flex shrink-0 items-center gap-1">
+            {typeof c.lePaiement === 'number' && <button onClick={() => onAction('facture', c)} className="min-h-10 rounded-lg px-2 font-semibold text-braise">Facture</button>}
+            {!cloture && <button onClick={() => onAction('annuler', c)} className="min-h-10 rounded-lg px-2 font-semibold text-[#ff7b7b]">Annuler</button>}
+          </div>
         </div>
       )}
 
@@ -434,6 +443,7 @@ export default function Commandes({ serveurId = null, limite = 6 }) {
   const { etat } = useStore()
   const [action, setAction] = useState(null)
   const [tout, setTout] = useState(false)
+  const [aFacturer, setAFacturer] = useState(null)
   const liste = trierPrises(etat.journal.filter((c) => !serveurId || c.serveurId === serveurId))
   const visibles = tout ? liste : liste.slice(0, limite)
   return (
@@ -450,7 +460,8 @@ export default function Commandes({ serveurId = null, limite = 6 }) {
           {tout ? 'Réduire la liste' : `Voir les ${liste.length - limite} autres prises`}
         </button>
       )}
-      <FeuillesCommande action={action} setAction={setAction} />
+      <FeuillesCommande action={action} setAction={setAction} onEncaisse={setAFacturer} />
+      {aFacturer && <Facture ids={aFacturer} onFermer={() => setAFacturer(null)} />}
     </div>
   )
 }
