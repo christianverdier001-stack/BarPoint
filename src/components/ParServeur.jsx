@@ -128,4 +128,38 @@ export default function ParServeur({ initialTous = false }) {
                       {regroupe === 'table' && g.serveurs.length > 0 && <> · {g.serveurs.join(', ')}</>}
                     </div>
                     <div className="mt-1.5 flex h-1.5 overflow-hidden rounded-full bg-white/10" aria-hidden="true">
-                      <div className="bg-argent" style={{ width: `${part}%` }}
+                      <div className="bg-argent" style={{ width: `${part}%` }} />
+                      <div className="bg-braise" style={{ width: `${100 - part}%` }} />
+                    </div>
+                  </div>
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" className={`shrink-0 text-white/50 transition-transform ${ouvert ? 'rotate-180' : ''}`} aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+                </button>
+
+                {ouvert && (
+                  <div id={`prises-${g.cle}`} className="px-3 pb-3">
+                    {regroupe === 'table' && g.nbOuvertes > 0 && !etat.cloture && (
+                      <button onClick={() => setTablePaie(g)} className="btn-argent brille mb-2.5 flex min-h-11 w-full items-center justify-center rounded-2xl px-3 text-[15px] font-semibold active:scale-[0.97]">
+                        Encaisser toute la table · {fcfa(g.aEncaisser)}
+                      </button>
+                    )}
+                    <ul className="flex flex-col gap-2.5">
+                      {visibles.map((c) => <Ticket key={c.id} c={c} cloture={etat.cloture && !etat.correction} montrerServeur={regroupe === 'table'} onAction={(type, cc) => setAction({ type, c: cc })} />)}
+                    </ul>
+                    {g.prises.length > LIMITE && (
+                      <button onClick={() => setTousAffiches((t) => ({ ...t, [g.cle]: !t[g.cle] }))} className="btn-verre mt-2 min-h-10 w-full rounded-xl text-lg font-semibold text-braise active:scale-[0.98]">
+                        {tousAffiches[g.cle] ? 'Réduire' : `Voir les ${g.prises.length - LIMITE} autres prises`}
+                      </button>
+                    )}
+                  </div>
+                )}
+              </li>
+            )
+          })}
+        </ul>
+      )}
+      <FeuillesCommande action={action} setAction={setAction} onEncaisse={setAFacturer} />
+      {tablePaie && <EncaisserTable groupe={tablePaie} onFermer={() => setTablePaie(null)} onEncaisse={setAFacturer} />}
+      {aFacturer && <Facture ids={aFacturer} onFermer={() => setAFacturer(null)} />}
+    </div>
+  )
+}
