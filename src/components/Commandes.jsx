@@ -379,3 +379,134 @@ export function FeuillesCommande({ action, setAction, onEncaisse }) {
     </Feuille>
   )
 }
+// ================= Le ticket =================
+const TAMPON = { payee: ['Encaissé', 'text-argent'], impayee: ['Impayée', 'text-[#ff7b7b]'], annulee: ['Annulée', 'text-white/45'] }
+
+export function Ticket({ c, onAction, cloture, montrerServeur = false }) {
+  const { nomProduit, prixDe } = useCarte()
+  const { etat } = useStore()
+  const nomClient = (id) => etat.clients.find((x) => x.id === id)?.nom ?? 'un client'
+  const tampon = c.statut === 'payee' && c.ardoise ? ['Ardoise', 'text-braise'] : TAMPON[c.statut]
+  const ouverte = c.statut === 'ouverte'
+  return (
+    <li className={`ticket-papier relative overflow-hidden rounded-2xl border p-3 ${ouverte ? 'border-braise/45 shadow-[0_0_26px_-12px_rgba(255,122,0,0.7)]' : 'border-white/10'} ${c.statut === 'annulee' ? 'opacity-60' : ''}`}>
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <div className="text-base font-semibold uppercase tracking-[0.14em] text-white/50">
+            Prise n°{c.num ?? c.id} · <span className="chiffres">{c.heure}</span>
+          </div>
+          <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xl font-bold leading-tight">
+            {ouverte ? (
+              <button onClick={() => onAction('table', c)} aria-label="Changer la table ou le client" className={`min-h-9 rounded-lg px-1 text-left ${c.table ? 'text-braise' : 'text-white/45'}`}>
+                {c.table || '+ Ajouter une table'} <span className="text-base text-white/35">✎</span>
+              </button>
+            ) : (
+              c.table && <span className="text-braise">{c.table}</span>
+            )}
+            {montrerServeur && <span className="text-lg font-semibold text-white/70">· {c.serveur}</span>}
+          </div>
+        </div>
+        {tampon ? (
+          <span className={`tampon shrink-0 ${tampon[1]}`}>{tampon[0]}</span>
+        ) : (
+          <span className="shrink-0 rounded-md border border-braise/50 bg-braise/10 px-2 py-0.5 text-sm font-bold uppercase tracking-wider text-braise">En attente</span>
+        )}
+      </div>
+
+      <div className="mt-2 flex flex-col gap-0.5">
+        {Object.entries(c.lignes).map(([pid, q]) => (
+          <div key={pid} className="flex items-center gap-1 text-lg">
+            <span className="min-w-0 flex-1">{q} × {nomProduit(pid)}</span>
+            {c.promo?.[pid] && <span className="rounded bg-braise/20 px-1.5 text-sm font-bold uppercase tracking-wider text-braise">Promo</span>}
+            <span className="pointille" />
+            <span className="chiffres text-white/75">{nombre(q * prixDe(c, pid))}</span>
+            {ouverte && (
+              <button
+                type="button"
+                onClick={() => onAction('retirer', c, { produitId: pid, maxQte: q, nomProduit: nomProduit(pid) })}
+                aria-label={`Retirer ${nomProduit(pid)} de la commande`}
+                className="ml-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/15 bg-white/5 text-base font-bold text-[#ff7b7b] active:scale-90"
+              >×</button>
+            )}
+          </div>
+        ))}
+      </div>
+
+      {/* bord perforé */}
+      <div className="relative my-2.5 border-t-2 border-dashed border-white/15">
+        <span className="absolute -left-[21px] -top-[10px] h-[18px] w-[18px] rounded-full border border-white/10 bg-[#141414]" />
+        <span className="absolute -right-[21px] -top-[10px] h-[18px] w-[18px] rounded-full border border-white/10 bg-[#141414]" />
+      </div>
+
+      <div className="flex items-baseline justify-between">
+        <span className="text-base font-semibold uppercase tracking-[0.14em] text-white/50">Total</span>
+        <span className={`chiffres text-[19px] font-bold ${c.statut === 'annulee' ? 'line-through' : ''}`}>{fcfa(c.total)}</span>
+      </div>
+
+      {c.origine && (
+        <div className="mt-1 text-base text-white/55">
+          Commande d'origine : {fcfa(c.origine.total)} · rendu : {c.retours?.map((r) => Object.entries(r.lignes).map(([pid, q]) => `${q} ${nomProduit(pid)}`).join(', ')).join(' ; ')}
+        </div>
+      )}
+      {c.statut === 'annulee' && c.annulation?.motif && (
+        <div className="mt-1 text-base text-[#ff7b7b]/90">Annulée à {c.annulation.heure} : {c.annulation.motif}</div>
+      )}
+
+      {c.statut === 'payee' && (
+        <div className="mt-1 flex items-center justify-between gap-1 text-lg text-white/60">
+          <span className="min-w-0 flex-1 truncate">{c.ardoise ? `Sur l'ardoise de ${nomClient(c.ardoise)}` : c.paiement}{c.heurePaiement ? ` · ${c.ardoise ? 'noté' : 'payé'} à ${c.heurePaiement}` : ''}</span>
+          <div className="flex shrink-0 items-center gap-1">
+            {typeof c.lePaiement === 'number' && <button onClick={() => onAction('facture', c)} className="min-h-10 rounded-lg px-2 font-semibold text-braise">Facture</button>}
+            {!cloture && <button onClick={() => onAction('annuler', c)} className="min-h-10 rounded-lg px-2 font-semibold text-[#ff7b7b]">Annuler</button>}
+          </div>
+        </div>
+      )}
+
+      {ouverte && (
+        <div className="mt-2 flex flex-col gap-2">
+          <div className="grid grid-cols-2 gap-2">
+            <Bouton variante="argent" className="min-h-11" onClick={() => onAction('encaisser', c)}>Encaisser</Bouton>
+            <Bouton variante="neutre" className="min-h-11" onClick={() => onAction('encaisser', c, { initialMode: 'ardoise' })}>Ardoise</Bouton>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <button onClick={() => onAction('retour', c)} className="btn-verre min-h-10 rounded-xl px-3 text-base font-semibold active:scale-95">Retour</button>
+            <button onClick={() => onAction('annuler-commande', c)} className="min-h-10 rounded-lg px-3 text-base font-semibold text-[#ff7b7b]">Annuler</button>
+          </div>
+        </div>
+      )}
+    </li>
+  )
+}
+
+// ================= Liste simple (fiche d'un serveur) =================
+const ORDRE = { ouverte: 0, payee: 1, impayee: 2, annulee: 3 }
+const rang = (c) => c.le ?? 0
+const numero = (c) => (typeof c.num === 'number' ? c.num : typeof c.id === 'number' ? c.id : 0)
+export const trierPrises = (liste) => [...liste].sort((a, b) => ORDRE[a.statut] - ORDRE[b.statut] || rang(b) - rang(a) || numero(b) - numero(a))
+
+export default function Commandes({ serveurId = null, limite = 6 }) {
+  const { etat } = useStore()
+  const [action, setAction] = useState(null)
+  const [tout, setTout] = useState(false)
+  const [aFacturer, setAFacturer] = useState(null)
+  const liste = trierPrises(etat.journal.filter((c) => !serveurId || c.serveurId === serveurId))
+  const visibles = tout ? liste : liste.slice(0, limite)
+  return (
+    <div>
+      {liste.length === 0 ? (
+        <p className="carte p-4 text-xl text-white/55">Rien pour le moment.</p>
+      ) : (
+        <ul className="flex flex-col gap-2.5 grille-pc">
+          {visibles.map((c) => <Ticket key={c.id} c={c} cloture={etat.cloture && !etat.correction} onAction={(type, cc, extra) => setAction({ type, c: cc, ...(extra || {}) })} />)}
+        </ul>
+      )}
+      {liste.length > limite && (
+        <button onClick={() => setTout(!tout)} className="btn-verre mt-2 min-h-11 w-full rounded-xl text-lg font-semibold text-braise active:scale-[0.98]">
+          {tout ? 'Réduire la liste' : `Voir les ${liste.length - limite} autres prises`}
+        </button>
+      )}
+      <FeuillesCommande action={action} setAction={setAction} onEncaisse={setAFacturer} />
+      {aFacturer && <Facture ids={aFacturer} onFermer={() => setAFacturer(null)} />}
+    </div>
+  )
+}
