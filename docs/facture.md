@@ -18,9 +18,9 @@ Une facture est construite **à partir du journal** (jamais stockée) dès qu'un
 - Sur un ticket **payé** : bouton **« Facture »** à côté d'« Annuler ».
 - Après un **encaissement** (prise ou table) : la facture **s'ouvre automatiquement**, avec **Imprimer** (`window.print()` + CSS `@media print`) et **Fermer**.
 - Imprimer fait apparaître la boîte d'impression du navigateur : **« Enregistrer en PDF »** est proposé par le navigateur, sans rien installer.
+- **Impression : deux exemplaires sur A4 paysage.** À l'écran, une seule copie. Quand on imprime, la même facture sort **deux fois côte à côte** sur une page A4 en paysage (le classique « double exemplaire » : un pour le client, un pour le bar). Chaque exemplaire a un fin cadre gris pour découper aux ciseaux. Le navigateur ouvre la boîte d'impression directement en **A4 paysage** (grâce à `@page { size: A4 landscape }`) — si ta boîte d'impression s'ouvre en portrait, choisis « Paysage » manuellement.
 - **Hors ligne** : oui. Le logo du bar est dans l'état (`data:`), rien à télécharger.
 - **Démo** : oui. Les prises créées dans la démo ont une facture. Les prises d'exemple au départ (sans `lePaiement`) n'en ont pas — c'est voulu.
-- - **Impression : deux exemplaires sur A4 paysage.** À l'écran, une seule copie. Quand on imprime, la même facture sort **deux fois côte à côte** sur une page A4 en paysage (le classique « double exemplaire » : un pour le client, un pour le bar). Chaque exemplaire a un fin cadre gris pour découper aux ciseaux. Le navigateur ouvre la boîte d'impression directement en **A4 paysage** (grâce à `@page { size: A4 landscape }`) — si ta boîte d'impression s'ouvre en portrait, choisis « Paysage » manuellement.
 
 ## Décisions (D17–D20)
 
@@ -35,6 +35,7 @@ Une facture est construite **à partir du journal** (jamais stockée) dès qu'un
 - Pas de **PDF stocké** sur un serveur : l'impression/PDF se fait dans le navigateur.
 - Pas de **numéro en base** : rien à migrer, rien à synchroniser.
 - Pas de **renumérotation** après suppression d'une vente annulée : les numéros sautent (F-0001, F-0003 si F-0002 est annulée) — c'est voulu pour que les numéros restent stables.
+- Pas de **mise en page pour rouleau thermique** (ticket 58/80 mm) : l'impression est prévue pour du papier A4 (deux exemplaires côte à côte, paysage). Un ticket thermique demanderait une seconde mise en page.
 
 ## Tests
 
