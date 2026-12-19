@@ -166,9 +166,10 @@ export function appliquerRetours(etat, c, retours) {
 }
 
 // Le ticket garde sa version d'origine (origine) et la liste de ce qui a été rendu (retours)
+// `silencieux` : un retrait fait par erreur de saisie (marqué par l'écran) ne prévient pas le promoteur — voir notifications.js
 export const suiteRetour = (c, r, a) => ({
   origine: c.origine || { lignes: { ...c.lignes }, total: c.total },
-  retours: [...(c.retours || []), { id: sid(a, 'rt'), le: a.le, heure: a.heure, lignes: r.rendus, valeur: r.valeur }],
+  retours: [...(c.retours || []), { id: sid(a, 'rt'), le: a.le, heure: a.heure, lignes: r.rendus, valeur: r.valeur, ...(a.silencieux ? { silencieux: true } : {}) }],
 })
 
 // ---- Caisse du gérant : l'argent qui doit être dans le tiroir ----
