@@ -6,7 +6,6 @@ import { PAIEMENTS } from '../data'
 import { Feuille, Bouton } from './ui.jsx'
 import { fcfa, nombre, heureMaintenant, cleTable } from '../utils'
 
-// noms et prix lus dans la carte (les produits retirés restent lisibles dans l'historique)
 function useCarte() {
   const { etat } = useStore()
   const nomProduit = (id) => etat.produits.find((p) => p.id === id)?.nom ?? id
@@ -15,10 +14,6 @@ function useCarte() {
   return { nomProduit, prixDe, texteLignes }
 }
 
-// ================= Feuilles d'action =================
-
-// Petite fenêtre de retrait d'une ligne avec confirmation (A1 : panier en cours, A2 : prise déjà validée).
-// Rend le nombre à retirer via onConfirmer(n).
 export function RetirerLigne({ maxQte, nomProduit, onConfirmer, onFermer }) {
   const [txt, setTxt] = useState(String(maxQte))
   const n = Math.min(maxQte, Math.max(0, parseInt(txt, 10) || 0))
@@ -55,7 +50,6 @@ export function RetirerLigne({ maxQte, nomProduit, onConfirmer, onFermer }) {
   )
 }
 
-// Quand le client paie en Mobile Money : le numéro du SMS de confirmation, pour retrouver le paiement sur le téléphone
 function ChampReference({ valeur, set }) {
   return (
     <div className="mt-2 rounded-xl border border-white/10 bg-white/[0.03] p-3">
@@ -66,7 +60,6 @@ function ChampReference({ valeur, set }) {
   )
 }
 
-// ---- Sur l'ardoise : le client paiera plus tard ----
 function useArdoise(montant, table) {
   const { calc } = useStore()
   const trouve = table ? calc.clients.find((c) => c.nom.toLowerCase() === table.trim().toLowerCase()) : null
@@ -79,6 +72,7 @@ function useArdoise(montant, table) {
   const depasse = limite > 0 && apres > limite
   return { clientId, setClientId, nouveau, setNouveau, nom, cl, limite, apres, depasse, ok: (!!cl || !!nom) && !depasse }
 }
+
 function PanneauArdoise({ ar, montant }) {
   const { calc } = useStore()
   return (
@@ -99,14 +93,13 @@ function PanneauArdoise({ ar, montant }) {
     </div>
   )
 }
+
 const ModeArdoise = ({ mode, setMode }) => (
   <button onClick={() => setMode('ardoise')} aria-pressed={mode === 'ardoise'} className={`col-span-2 flex min-h-11 items-center justify-center gap-2 rounded-xl border-2 border-dashed px-2 text-xl font-bold transition active:scale-95 ${mode === 'ardoise' ? 'border-braise bg-braise/15 shadow-[0_0_22px_-8px_rgba(255,122,0,0.8)]' : 'border-white/20 bg-white/5'}`}>
     <span>📒</span>Sur l'ardoise (il paiera plus tard)
   </button>
 )
 
-// Le client paie : il n'a peut-être pas bu tout ce qu'il a pris
-// initialMode : 'especes' (défaut) ou 'ardoise' (bouton Ardoise à côté d'Encaisser)
 function Encaisser({ commande, onFermer, onEncaisse, initialMode = 'especes' }) {
   const { etat, dispatch } = useStore()
   const { serveur } = useDroits()
@@ -129,7 +122,6 @@ function Encaisser({ commande, onFermer, onEncaisse, initialMode = 'especes' }) 
         <div className="chiffres degrade-argent text-[27px] font-bold leading-tight">{fcfa(Math.max(0, aPayer))}</div>
         {valeurRetour > 0 && <div className="text-base text-white/55 line-through">{fcfa(commande.total)}</div>}
       </div>
-
       <h3 className="mb-1 mt-4 text-xl font-bold">A-t-il tout bu ?</h3>
       <p className="mb-2 text-lg text-white/60">S'il en rend, écris la quantité qu'il n'a pas bue. Elle retourne au stock et il ne la paie pas.</p>
       <div className="flex flex-col gap-2">
@@ -158,7 +150,6 @@ function Encaisser({ commande, onFermer, onEncaisse, initialMode = 'especes' }) 
           )
         })}
       </div>
-
       {!toutRetourne && (
         <>
           <h3 className="mb-2 mt-4 text-xl font-bold">Il paie comment ?</h3>
@@ -187,7 +178,6 @@ function Encaisser({ commande, onFermer, onEncaisse, initialMode = 'especes' }) 
           )}
         </>
       )}
-
       <Bouton
         variante={toutRetourne ? 'alerte' : 'argent'}
         brille={!toutRetourne && (!surArdoise || ar.ok)}
@@ -195,7 +185,7 @@ function Encaisser({ commande, onFermer, onEncaisse, initialMode = 'especes' }) 
         onClick={() => {
           if (!toutRetourne && surArdoise && !ar.ok) return dispatch({ type: 'TOAST', texte: ar.depasse ? 'La limite du client est dépassée.' : 'Choisis le client.', ton: 'erreur' })
           const ok = dispatch({ type: 'ENCAISSER_COMMANDE', id: commande.id, paiementId: mode, retours, reference: ref, clientId: ar.clientId, nouveauClient: ar.nom, heure: heureMaintenant(), tiroir: !serveur })
-          if (ok && onEncaisse && !toutRetourne) onEncaisse(commande.id)
+          if (ok && onEncaisse && !toutRetourne) onEncaisse([commande.id])
           onFermer()
         }}
       >
@@ -205,8 +195,6 @@ function Encaisser({ commande, onFermer, onEncaisse, initialMode = 'especes' }) 
     </Feuille>
   )
 }
-
-// Retour sans encaisser (le client change d'avis en cours de journée)
 function Retour({ commande, onFermer }) {
   const { dispatch } = useStore()
   const { nomProduit } = useCarte()
@@ -248,7 +236,6 @@ function Retour({ commande, onFermer }) {
   )
 }
 
-// Raccourcis : les tables qui ont des prises en cours
 export function TablesEnCours({ onChoisir, actuelle = '' }) {
   const { etat } = useStore()
   const vues = new Map()
@@ -267,7 +254,6 @@ export function TablesEnCours({ onChoisir, actuelle = '' }) {
   )
 }
 
-// Écrire ou changer la table d'une prise pas encore payée
 function ModifTable({ commande, onFermer }) {
   const { dispatch } = useStore()
   const [txt, setTxt] = useState(commande.table || '')
@@ -282,8 +268,6 @@ function ModifTable({ commande, onFermer }) {
   )
 }
 
-// Le client d'une table paie tout d'un coup
-// initialMode : 'especes' (défaut) ou 'ardoise' (bouton Ardoise)
 export function EncaisserTable({ groupe, onFermer, onEncaisse, initialMode = 'especes' }) {
   const { etat, dispatch } = useStore()
   const { serveur } = useDroits()
@@ -336,7 +320,6 @@ export function EncaisserTable({ groupe, onFermer, onEncaisse, initialMode = 'es
   )
 }
 
-// Toutes les feuilles d'action d'un ticket, au même endroit
 export function FeuillesCommande({ action, setAction, onEncaisse }) {
   const { dispatch } = useStore()
   const { texteLignes } = useCarte()
@@ -359,9 +342,7 @@ export function FeuillesCommande({ action, setAction, onEncaisse }) {
       />
     )
   }
-  const vente = action.type === 'annuler'
-  // annuler une vente déjà payée demande un motif : la vente reste dans le journal, marquée « annulée »
-  if (vente) {
+  if (action.type === 'annuler') {
     return (
       <Motif
         titre="Annuler cette vente ?"
@@ -380,3 +361,21 @@ export function FeuillesCommande({ action, setAction, onEncaisse }) {
         onFermer={fermer}
       />
     )
+  }
+  return (
+    <Feuille titre="Annuler cette commande ?" onFermer={fermer}>
+      <div className="rounded-xl bg-black/25 p-3">
+        <div className="text-lg text-white/65">{action.c.heure} · {action.c.serveur}</div>
+        <div className="text-xl font-semibold">{texteLignes(action.c.lignes)}</div>
+        <div className="chiffres text-[19px] font-bold">{fcfa(action.c.total)}</div>
+      </div>
+      <p className="mt-3 text-lg text-white/70">
+        Toutes les boissons reviennent dans le stock. Le client ne doit rien.
+      </p>
+      <Bouton variante="alerte" className="mt-4" onClick={() => { dispatch({ type: 'ANNULER_COMMANDE', id: action.c.id, heure: heureMaintenant() }); fermer() }}>
+        Oui, annuler
+      </Bouton>
+      <Bouton variante="fantome" className="mt-2" onClick={fermer}>Non, garder</Bouton>
+    </Feuille>
+  )
+}
