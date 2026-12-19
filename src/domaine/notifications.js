@@ -186,11 +186,12 @@ export function detecter({ avant, apres, calcAvant, calcApres, seuilDepense = SE
   }
 
   // 7) un client rend une boisson qu'il n'a pas bue (à l'encaissement ou avant) : chaque retour noté sur une prise
+  // Les retours marqués `silencieux` (retrait par erreur de saisie du caissier) ne préviennent PAS le promoteur.
   const retoursVus = new Set((avant.journal || []).flatMap((c) => (c.retours || []).map((r) => r.id)))
   const nomProduit = new Map((apres.produits || []).map((p) => [p.id, p.nom]))
   for (const c of apres.journal || []) {
     for (const r of c.retours || []) {
-      if (retoursVus.has(r.id) || !(r.valeur > 0)) continue
+      if (retoursVus.has(r.id) || !(r.valeur > 0) || r.silencieux) continue
       const nom = (nomDe.get(c.serveurId) || c.serveur || '').replace(/\|/g, ' ').slice(0, 14)
       const table = (c.table || '').replace(/\|/g, ' ').slice(0, 10)
       let boissons = Object.entries(r.lignes || {}).map(([pid, n]) => `${n} ${(nomProduit.get(pid) || 'boisson').replace(/\|/g, ' ')}`).join(', ')
