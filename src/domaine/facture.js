@@ -115,9 +115,12 @@ export function factureDe(etat, priseId) {
 }
 
 // La facture d'une liste de prises (pratique pour l'UI : après un encaissement, on connaît les ids).
+// Accepte aussi un identifiant seul (l'UI peut envoyer une chaîne au lieu d'une liste) : dans ce cas, on le met dans une liste.
 export function factureDepuisIds(etat, ids) {
-  if (!ids || !ids.length) return null
-  const prises = ids.map((id) => (etat.journal || []).find((c) => c.id === id)).filter(Boolean)
+  if (!ids) return null
+  const liste = Array.isArray(ids) ? ids : [ids]
+  if (!liste.length) return null
+  const prises = liste.map((id) => (etat.journal || []).find((c) => c.id === id)).filter(Boolean)
   if (!prises.length || prises.some((c) => c.statut !== 'payee')) return null
   const lePaiement = prises[0].lePaiement
   if (typeof lePaiement !== 'number' || prises.some((c) => c.lePaiement !== lePaiement)) return null
