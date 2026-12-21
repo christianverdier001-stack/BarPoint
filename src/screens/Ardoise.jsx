@@ -20,7 +20,7 @@ function Montant({ id, label, valeur, set, autoFocus, suffixe = 'FCFA' }) {
 }
 
 // ---- Ajouter ou modifier un client ----
-function ClientForm({ client, onFermer }) {
+function ClientForm({ client, onFermer, onSupprime }) {
   const { dispatch } = useStore()
   const [nom, setNom] = useState(client?.nom ?? '')
   const [tel, setTel] = useState(client?.tel ?? '')
@@ -34,7 +34,7 @@ function ClientForm({ client, onFermer }) {
       <div className="mt-3"><Montant id="cl-lim" label="Jusqu'à combien tu lui fais confiance ?" valeur={limite} set={setLimite} /></div>
       <p className="mt-1 text-base text-white/55">Laisse vide si tu ne veux pas de limite. Au-delà, l'app refuse de mettre sur son ardoise.</p>
       <Bouton brille className="mt-4" onClick={() => { dispatch({ type: 'CLIENT_SAUVER', client: { id: client?.id, nom, tel, limite: num(limite) } }); if (nom.trim()) onFermer() }}>Enregistrer</Bouton>
-      {client && <Bouton variante="fantome" className="mt-2 text-[#ff7b7b]" onClick={() => { dispatch({ type: 'CLIENT_SUPPRIMER', id: client.id }); onFermer() }}>Retirer ce client</Bouton>}
+      {client && <Bouton variante="fantome" className="mt-2 text-[#ff7b7b]" onClick={() => { dispatch({ type: 'CLIENT_SUPPRIMER', id: client.id }); onSupprime ? onSupprime() : onFermer() }}>Retirer ce client</Bouton>}
       <Bouton variante="fantome" className="mt-2" onClick={onFermer}>Annuler</Bouton>
     </Feuille>
   )
@@ -155,7 +155,7 @@ function Fiche({ id, allerA }) {
         </div>
       )}
 
-      {feuille?.type === 'modif' && <ClientForm client={cl} onFermer={() => setFeuille(null)} />}
+      {feuille?.type === 'modif' && <ClientForm client={cl} onFermer={() => setFeuille(null)} onSupprime={() => allerA('ardoise')} />}
       {feuille?.type === 'payer' && <PayerSheet client={cl} onFermer={() => setFeuille(null)} />}
       {feuille?.type === 'dette' && <DetteSheet client={cl} onFermer={() => setFeuille(null)} />}
       {feuille?.type === 'avoir' && (
