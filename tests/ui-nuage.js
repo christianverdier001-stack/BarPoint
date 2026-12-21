@@ -149,6 +149,30 @@ const attendre = async (f, ms = 20000, pas = 250) => { const t0 = Date.now(); fo
   await a.reload(); await a.waitForTimeout(1500)
   T('C9g Après reconnexion et rechargement, plus de page d\'accueil', (await a.getByTestId('landing').count()) === 0)
 
+  // ---------- C12 : renommer le bar met à jour « Compte et synchronisation » (et la base) ----------
+  const nomRenomme = `Bar renommé ${suffixe}`
+  await a.getByRole('button', { name: 'Menu', exact: true }).click(); await a.waitForTimeout(300)
+  await a.getByText('Paramètres', { exact: true }).first().click(); await a.waitForTimeout(300)
+  await a.locator('#param-nom-bar').fill(nomRenomme); await a.getByRole('button', { name: 'Enregistrer' }).click(); await a.waitForTimeout(600)
+  T('C12a Le nouveau nom du bar est en haut de l’écran', (await a.getByTestId('nom-du-bar').innerText().catch(() => '')).trim() === nomRenomme)
+  const lienCompte = await a.getByRole('button', { name: /Compte et synchronisation/ }).first().innerText().catch(() => '')
+  T('C12b Paramètres : le lien « Compte et synchronisation » montre le nouveau nom', lienCompte.includes(nomRenomme) && !lienCompte.includes(nomBar), lienCompte.replace(/\n+/g, ' / '))
+  await a.getByRole('button', { name: /Compte et synchronisation/ }).first().click(); await a.waitForTimeout(400)
+  const blocM = await a.getByTestId('bloc-synchro').innerText().catch(() => '')
+  T('C12c « Compte et synchronisation » : le bar ouvert porte le nouveau nom, pas l’ancien', blocM.includes(nomRenomme) && !blocM.includes(nomBar), blocM.replace(/\n+/g, ' / ').slice(0, 140))
+  T('C12d La base a reçu le nouveau nom du bar', await attendre(async () => { const r = await verif.from('etablissement').select('nom').eq('id', barId).maybeSingle(); return r.data?.nom === nomRenomme }, 15000))
+  T('C12e Aucune erreur JavaScript en renommant', A.page.erreurs.length === 0, A.page.erreurs.slice(0, 2).join(' | '))
+  await a.reload(); await a.waitForTimeout(1500)
+  await attendre(async () => /Synchronisé/.test(await pastille(a)), 20000)
+  await a.getByRole('button', { name: 'Menu', exact: true }).click(); await a.waitForTimeout(300)
+  await a.getByText('Paramètres', { exact: true }).first().click(); await a.waitForTimeout(300)
+  await a.getByRole('button', { name: /Compte et synchronisation/ }).first().click(); await a.waitForTimeout(400)
+  T('C12f Après rechargement, « Compte et synchronisation » garde le nouveau nom', (await a.getByTestId('bloc-synchro').innerText().catch(() => '')).includes(nomRenomme))
+  // on remet le nom de départ pour la suite du test
+  await a.getByRole('button', { name: /Paramètres/ }).first().click(); await a.waitForTimeout(300)
+  await a.locator('#param-nom-bar').fill(nomBar); await a.getByRole('button', { name: 'Enregistrer' }).click(); await a.waitForTimeout(600)
+  T('C12g Le nom de départ est remis (la suite du test garde ses repères)', await attendre(async () => { const r = await verif.from('etablissement').select('nom').eq('id', barId).maybeSingle(); return r.data?.nom === nomBar }, 15000))
+
   // ---------- C10 : « Créer mon bar » depuis la page d'accueil : un seul formulaire, compte + bar ----------
   const C = await nouveau(); const c = C.page
   const email2 = `test-barpoint-ui-b${suffixe}@gmail.com`, nomBar2 = `Bar neuf ${suffixe}`

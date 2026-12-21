@@ -80,6 +80,16 @@ export function StoreProvider({ children }) {
   })
   const ref = useRef(etat)
   useEffect(() => { if (N) depot.effacerDemo() }, [N]) // un bar avec compte est ouvert sur ce téléphone : la démo gardée n'a plus lieu d'être
+  // Le nom du bar change (geste NOM_BAR) : la mémoire du téléphone (config « barpoint-nuage ») doit suivre,
+  // sinon « Compte et synchronisation » et un démarrage sans copie resteraient sur l'ancien nom.
+  const nomGarde = useRef(cfg?.nom || '')
+  useEffect(() => {
+    if (!N || !cfg || !etat.reel) return
+    const nom = etat.nomBar || ''
+    if (!nom || nom === nomGarde.current) return
+    nomGarde.current = nom
+    ecrireConfig(localStorage, { etablissementId: cfg.etablissementId, nom })
+  }, [etat.nomBar, etat.reel, N, cfg])
   const [tick, setTick] = useState(0)
   const [sauvegarde, setSauvegarde] = useState({ ok: true, heure: null })
   const [sync, setSync] = useState(N ? N.sync.etat() : SYNC_VIDE)
@@ -317,7 +327,7 @@ export function StoreProvider({ children }) {
   const nuageInfo = useMemo(() => ({
     disponible: !!client,                 // l'app a-t-elle été construite avec la connexion ?
     actif: !!N,                           // ce téléphone ouvre-t-il un bar du nuage ?
-    bar: cfg,
+    bar: cfg && { ...cfg, nom: etat.nomBar || cfg.nom }, // le nom suit l'état (geste NOM_BAR), pas celui noté à l'ouverture
     aCopie: aCopie.current,
     session,                              // undefined | null | { user: { email } }
     lecture,
@@ -336,7 +346,7 @@ export function StoreProvider({ children }) {
       const cfg = c ? { etablissementId: c.etablissementId, nom: c.nom } : c
       if (ecrireConfig(localStorage, cfg)) window.location.reload(); else return false
     },
-  }), [N, cfg, session, lecture, sync, recaler, acces, abo])
+  }), [N, cfg, etat.nomBar, session, lecture, sync, recaler, acces, abo])
 
   const value = useMemo(() => ({ etat: etatVu, calc, dispatch, sauvegarde, nuage: nuageInfo, notifications }), [etatVu, calc, dispatch, sauvegarde, nuageInfo, notifications])
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
