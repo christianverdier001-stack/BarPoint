@@ -7,6 +7,7 @@ import { messageAuth } from '../auth.js'
 import { Retour, Bouton } from '../components/ui.jsx'
 import { marquerSortie } from '../deconnexion.js'
 import { depotLocal } from '../donnees/depotLocal.js'
+import { barsUniques } from '../donnees/adhesion.js'
 import { prenomPropre, resumeBarLocal, identifiantLisible, codeOuverture } from '../domaine/index.js'
 import { lienCodeOuverture } from './Offre.jsx'
 
@@ -101,9 +102,7 @@ export default function Compte({ allerA, onConnexion }) {
     if (!client || !connecte) return
     const a = await client.from('adhesion').select('role, libelle, actif, etablissement_id, etablissement(id, nom, type)')
     if (a.error) { setErreur(messageAuth(a.error)); return }
-    const uniques = new Map()
-    for (const x of (a.data || []).filter((y) => y.etablissement)) { if (!uniques.has(x.etablissement.id) || x.role === 'gerant') uniques.set(x.etablissement.id, { id: x.etablissement.id, nom: x.etablissement.nom, role: x.role, libelle: x.libelle }) }
-    setBars([...uniques.values()])
+    setBars(barsUniques(a.data))
   }, [connecte])
   useEffect(() => { lireBars() }, [lireBars])
 
@@ -134,9 +133,11 @@ export default function Compte({ allerA, onConnexion }) {
   const horsReseau = actif && (!reseau || sync.horsLigne || (lecture.phase === 'copie' && lecture.erreur !== 'non_connecte'))
   // Un compte = un bar = un abonnement. On ne propose de créer un bar qu'à un compte qui n'en a aucun (la base refuse de toute façon un deuxième).
   const peutCreer = bars !== null && bars.length === 0
-  // Un compte avec un seul bar n'a jamais de choix à faire : ce bar s'ouvre tout seul à la connexion. La liste n'existe que pour le cas rare
-  // d'un compte qui est dans plusieurs bars (le sien et celui où on l'a invité).
-  const listeBars = bars !== null && bars.length > 1
+  // Un compte avec un seul bar n'a jamais de choix à faire : ce bar s'ouvre tout seul à la connexion.
+  // Filet de sécurité : s'il n'a pas pu s'ouvrir (connexion lancée depuis la démo, etc.), on propose quand même de l'ouvrir ici.
+  // La liste « Changer de bar » n'existe que pour le cas rare d'un compte qui est dans plusieurs bars.
+  const barUniqueFerme = bars !== null && bars.length === 1 && !(actif && bar?.etablissementId === bars[0].id)
+  const listeBars = bars !== null && (bars.length > 1 || barUniqueFerme)
 
   return (
     <div className="flex-1 overflow-y-auto px-4 pb-6 pt-1 sans-barre col-etroite">
@@ -199,7 +200,7 @@ export default function Compte({ allerA, onConnexion }) {
             <>
               {listeBars && (
                 <>
-                  <div className="mb-2 text-xl font-bold">Changer de bar</div>
+                  <div className="mb-2 text-xl font-bold">{bars.length > 1 ? 'Changer de bar' : 'Ton bar en ligne'}</div>
                   <div className="mb-3 flex flex-col gap-2">
                     {bars.map((b) => {
                       const ouvert = actif && bar?.etablissementId === b.id

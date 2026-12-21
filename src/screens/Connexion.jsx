@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useStore } from '../store.jsx'
 import { client } from '../donnees/clientSupabase.js'
 import { signalerAppareil } from '../donnees/appareil.js'
+import { barsUniques } from '../donnees/adhesion.js'
 import { signaler } from '../donnees/push.js'
 import { messageAuth } from '../auth.js'
 import { prenomPropre, PAYS, lireTelephone, emailDeTelephone, telephoneLisible, MESSAGES_TEL, codeOuverture } from '../domaine/index.js'
@@ -81,16 +82,17 @@ export default function Connexion({ mode: modeDepart = 'connexion', allerA, onRe
       }
       setMdp('')
       const a = await client.from('adhesion').select('etablissement_id, etablissement(id, nom)')
-      const bars = (a.data || []).filter((x) => x.etablissement)
+      // Un promoteur reçoit une ligne par membre de son bar : on regroupe par bar avant de compter.
+      const bars = barsUniques(a.data)
       // Le téléphone a déjà un bar ouvert. Si ce compte n'en fait pas partie (autre compte sur le même téléphone), on ouvre le sien s'il n'en a qu'un ;
       // s'il en a plusieurs, l'écran « ChoixBar » (App) lui laisse choisir.
       if (nuage.actif) {
-        if (!a.error && bars.length === 1 && bars[0].etablissement.id !== nuage.bar.etablissementId) nuage.choisirBar({ etablissementId: bars[0].etablissement.id, nom: bars[0].etablissement.nom })
+        if (!a.error && bars.length === 1 && bars[0].id !== nuage.bar.etablissementId) nuage.choisirBar({ etablissementId: bars[0].id, nom: bars[0].nom })
         onTermine(null); return
       }
       // un seul bar en ligne : on l'ouvre direct, quoi qu'il y ait d'autre sur ce téléphone (un ancien bar sans compte reste proposé dans Compte).
       // Plusieurs bars (rare) ou aucun : l'écran Compte laisse choisir ou créer.
-      if (bars.length === 1) { onTermine(null); nuage.choisirBar({ etablissementId: bars[0].etablissement.id, nom: bars[0].etablissement.nom }); return }
+      if (bars.length === 1) { onTermine(null); nuage.choisirBar({ etablissementId: bars[0].id, nom: bars[0].nom }); return }
       onTermine('compte')
     } catch (e) { setErreur(messageAuth(e)) } finally { setOccupe(false) }
   }

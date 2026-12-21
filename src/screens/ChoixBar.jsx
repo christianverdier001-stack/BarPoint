@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { identifiantLisible } from '../domaine/index.js'
 import { client } from '../donnees/clientSupabase.js'
+import { barsUniques } from '../donnees/adhesion.js'
 import { useStore } from '../store.jsx'
 import { Bouton, LogoHorizontal } from '../components/ui.jsx'
 import { marquerSortie } from '../deconnexion.js'
@@ -20,7 +21,7 @@ export default function ChoixBar() {
     let vivant = true
     client.from('adhesion').select('etablissement(id, nom)').then((a) => {
       if (!vivant || a.error) return
-      const liste = (a.data || []).filter((x) => x.etablissement).map((x) => x.etablissement)
+      const liste = barsUniques(a.data)
       if (liste.some((b) => b.id === courant)) { nuage.recaler(); return } // c'est bien son bar : on relit, pas d'écran
       if (liste.length === 1) { nuage.choisirBar({ etablissementId: liste[0].id, nom: liste[0].nom }); return }
       setBars(liste)
